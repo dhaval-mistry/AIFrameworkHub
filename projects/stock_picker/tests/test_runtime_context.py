@@ -1,16 +1,16 @@
-
 """Offline tests for research context isolation and cleanup."""
 
 import unittest
-
-from datetime import date
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from threading import Barrier
 
 from projects.stock_picker.runtime_context import (
-    initialize_research_context,
     get_research_context,
+    get_validated_result,
+    initialize_research_context,
     research_execution_scope,
+    save_validated_result,
 )
 
 
@@ -28,12 +28,40 @@ def create_inputs(industry: str) -> dict:
 
 
 class TestRuntimeContext(unittest.TestCase):
+    def test_replacing_each_stage_invalidates_its_complete_downstream_suffix(self):
+        order = (
+            "find_trending_companies",
+            "research_financials",
+            "analyze_market",
+            "evaluate_risks",
+            "hybrid_scoring",
+            "rank_companies",
+            "generate_final_report",
+        )
+        for index, stage in enumerate(order):
+            with self.subTest(stage=stage), research_execution_scope():
+                initialize_research_context(create_inputs("Technology"))
+                # Storage accepts BaseModel snapshots; reuse the context model
+                # because payload shape is irrelevant to dependency invalidation.
+                original = get_research_context().model_copy(deep=True)
+                for name in order:
+                    save_validated_result(name, original)
+                save_validated_result("unrelated_snapshot", original)
+
+                updated = original.model_copy(update={"industry": "Updated research"})
+                save_validated_result(stage, updated)
+
+                self.assertEqual(get_validated_result(stage), updated)
+                for name in order[:index]:
+                    self.assertEqual(get_validated_result(name), original)
+                for name in order[index + 1 :]:
+                    with self.assertRaisesRegex(RuntimeError, name):
+                        get_validated_result(name)
+                self.assertEqual(get_validated_result("unrelated_snapshot"), original)
 
     def test_context_initialization(self):
         with research_execution_scope():
-            initialize_research_context(
-                create_inputs("Technology")
-            )
+            initialize_research_context(create_inputs("Technology"))
 
             self.assertEqual(
                 get_research_context().industry,
@@ -42,38 +70,26 @@ class TestRuntimeContext(unittest.TestCase):
 
     def test_context_cleanup(self):
         with research_execution_scope():
-            initialize_research_context(
-                create_inputs("Technology")
-            )
+            initialize_research_context(create_inputs("Technology"))
 
         with self.assertRaises(RuntimeError):
             get_research_context()
 
     def test_cleanup_after_exception(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError), research_execution_scope():
+            initialize_research_context(create_inputs("Banking"))
 
-            with research_execution_scope():
-                initialize_research_context(
-                    create_inputs("Banking")
-                )
-
-                raise ValueError("Simulated execution failure")
+            raise ValueError("Simulated execution failure")
 
         with self.assertRaises(RuntimeError):
             get_research_context()
 
     def test_nested_context_isolation(self):
         with research_execution_scope():
-
-            initialize_research_context(
-                create_inputs("Technology")
-            )
+            initialize_research_context(create_inputs("Technology"))
 
             with research_execution_scope():
-
-                initialize_research_context(
-                    create_inputs("Banking")
-                )
+                initialize_research_context(create_inputs("Banking"))
 
                 self.assertEqual(
                     get_research_context().industry,
@@ -90,10 +106,7 @@ class TestRuntimeContext(unittest.TestCase):
 
         def execute(industry: str) -> str:
             with research_execution_scope():
-
-                initialize_research_context(
-                    create_inputs(industry)
-                )
+                initialize_research_context(create_inputs(industry))
 
                 # Ensure both requests are active simultaneously.
                 barrier.wait(timeout=5)
@@ -101,7 +114,6 @@ class TestRuntimeContext(unittest.TestCase):
                 return get_research_context().industry
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-
             first = executor.submit(execute, "Technology")
             second = executor.submit(execute, "Banking")
 

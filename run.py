@@ -1,49 +1,58 @@
 """Launch Stock Picker or a Python UI script with repository-root settings."""
 
+import argparse
+import json
 import os
 import runpy
 import sys
 from pathlib import Path
-import json
-from datetime import date
 
 from shared.environment import REPOSITORY_ROOT, load_environment
 
 
-def prepare_crew_args(args: list[str]) -> list[str]:
-    """Prepare CrewAI CLI arguments with dynamic research context."""
+def run_stock_picker(args: list[str]) -> None:
+    """Parse transport arguments; leave research validation to the service."""
+    parser = argparse.ArgumentParser(
+        prog="python run.py stock-picker", allow_abbrev=False
+    )
+    parser.add_argument(
+        "--inputs", default="{}", help="Research inputs as a JSON object"
+    )
+    options = parser.parse_args(args)
+    try:
+        inputs = json.loads(options.inputs)
+    except json.JSONDecodeError as exc:
+        raise SystemExit("Invalid JSON: --inputs requires a JSON object.") from exc
+    if not isinstance(inputs, dict):
+        raise SystemExit("--inputs must contain a JSON object.")
 
-    args = list(args)
-    inputs = {}
+    from pydantic import ValidationError
 
-    # Preserve any runtime inputs supplied by the caller.
-    if "--inputs" in args:
-        index = args.index("--inputs")
+    from projects.stock_picker.services.execution import execute_stock_picker
 
-        if index + 1 >= len(args):
-            raise SystemExit("--inputs requires a JSON object.")
-
-        try:
-            inputs = json.loads(args[index + 1])
-        except json.JSONDecodeError as exc:
-            raise SystemExit(f"Invalid JSON inputs: {exc}") from exc
-
-        if not isinstance(inputs, dict):
-            raise SystemExit("--inputs must contain a JSON object.")
-
-        del args[index:index + 2]
-
-    # Always use the actual execution date for research.
-    inputs["current_date"] = date.today().isoformat()
-
-    return [*args, "--inputs", json.dumps(inputs)]
+    try:
+        report = execute_stock_picker(inputs)
+    except ValidationError as exc:
+        # Do not echo user values or provider configuration in error messages.
+        issues = "; ".join(
+            f"{'.'.join(map(str, error['loc']))}: {error['msg']}"
+            for error in exc.errors(include_input=False)
+        )
+        raise SystemExit(f"Stock Picker validation failed: {issues}") from exc
+    except Exception as exc:
+        raise SystemExit(
+            f"Stock Picker execution failed ({type(exc).__name__}); "
+            "no approved report was returned. Check configuration and retry."
+        ) from exc
+    print("Guardrail-approved Stock Picker report")
+    print(report.model_dump_json(indent=2))
 
 
 def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         raise SystemExit(
-            "Usage: python run.py stock-picker [CLI options] | <script.py> [args] | --check-env"
+            "Usage: python run.py stock-picker [--inputs JSON] | <script.py> [args] | --check-env"
         )
 
     load_environment()
@@ -54,11 +63,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit("--check-env does not accept arguments")
         print("Root environment loader ready; no application or crew was started.")
     elif target == "stock-picker":
-        from crewai_cli.cli import crewai
-
-        # Enrich runtime inputs before invoking the native CrewAI CLI.
-        crew_args = prepare_crew_args(remaining)
-        crewai(args=["run", *crew_args], prog_name="crewai")
+        run_stock_picker(remaining)
 
     else:
         script = Path(target).resolve()

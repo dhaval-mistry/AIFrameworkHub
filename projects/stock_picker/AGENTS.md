@@ -27,6 +27,6 @@ Teach the important concepts using practical examples. Add comments/docstrings e
 
 ## After a change
 
-Explain native CrewAI behavior versus custom code, tests performed, remaining limitations and the next learning topic. Update existing documentation and preserve requirement IDs. Do not treat planned cross-task guardrails or the execution service as implemented.
+Explain native CrewAI behavior versus custom code, tests performed, remaining limitations and the next learning topic. Update existing documentation and preserve requirement IDs. The six guardrails and synchronous execution service are implemented and offline-tested. Do not present live hierarchical execution or the planned Gradio portal as verified.
 
 Start with the [project overview](README.md), [shared architecture](../../docs/ARCHITECTURE.md) and [setup/test guidance](../../docs/GETTING_STARTED.md).

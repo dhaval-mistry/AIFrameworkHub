@@ -8,19 +8,19 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 Reviewed **2026-12-08**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 109 Stock Picker tests and six root tests pass (115 total): the previous 103 plus 12 new ranking/report tests. Both configuration validators pass with temporary workspace-local storage and blocked network access. No live smoke tests or research crew were executed.
+**Offline tested:** 120 Stock Picker tests and seven root tests pass (127 total), including ten new execution/CLI tests and the two earlier date/invalidation regression tests. Both validators pass with workspace-local storage. A focused native synchronous crew uses mocked agent responses; no live research or paid requests were executed.
 
-**Planned:** a scoped execution service and Gradio portal; ranking/report guards are now implemented and offline-tested. Configured tools and passing unit tests do not establish end-to-end research quality.
+**Implemented:** a scoped synchronous execution service and CLI integration. **Planned:** Gradio portal. Configured tools and passing unit tests do not establish end-to-end research quality.
 
 ## Inputs and expected outputs
 
-Inputs: industry; company count (default 5); news days (90); risk tolerance (Moderate); investment horizon (Long). The launcher injects `current_date` from the host date and replaces any caller-supplied date. Native CLI execution bypasses that custom enrichment.
+Inputs: industry; company count (default 5); news days (90); risk tolerance (Moderate); investment horizon (Long). The execution service injects `current_date` from the host date and replaces any caller-supplied date. Native CLI execution bypasses this service. Every task explicitly uses `{current_date}` as its as-of date; financial research must verify the latest reporting period published on or before that date and disclose when it cannot be verified.
 
 Example request: **Semiconductors / 5 companies / 90 days / Moderate / Long**. No sample here represents live research.
 
 The intended report includes company profiles/tickers, dated financials, market analysis, bull/bear cases, risks, comparison, scores, up to three research candidates, sources and limitations. The current final Pydantic model caps the shortlist at three, but does not explicitly model every promised Markdown section.
 
-Input gaps: `ResearchContext` checks positive counts/news days, but not the requested maximum of 10, allowed preference choices or whitespace-only industry. These remain validation work.
+`ResearchContext` rejects blank industry, unknown keys, non-integer counts, company counts outside 1-10 and nonpositive news days. Choices are `Low/Moderate/High` risk and `Short/Medium/Long` horizon. The service merges JSONC defaults with caller inputs and validates before kickoff; the existing kickoff callback validates again when initializing task context.
 
 ## Team and controlled workflow
 
@@ -52,12 +52,12 @@ Installed CrewAI 1.15.50 routes hierarchical tasks through the manager. Explicit
 
 ## Guided code walkthrough
 
-1. [Root launcher](../../run.py): `load_environment()` then `prepare_crew_args()` and native CLI dispatch. Date enrichment is custom application behavior.
+1. [Root launcher](../../run.py): loads settings, parses `--inputs` JSON and calls [execute_stock_picker()](services/execution.py). The service enters an isolated scope, loads a fresh crew using native JSONC loading, merges defaults, forces the date and validates inputs before synchronous kickoff.
 2. [LLM configuration](llm_config.py): JSONC Python references resolve `specialist_llm` and `manager_llm` through the [shared factory](../../shared/frameworks/crewai/llm_factory.py). Environment variables are `STOCK_PICKER_MODEL` and `STOCK_PICKER_MANAGER_MODEL`; the DeepSeek V3.2 compatibility route is preserved.
 3. [Models](models/company.py): six task outputs cover discovery, financials, market, risks, ranking and final reporting. Pydantic enforces structure/types/ranges, not factual accuracy. Financial metrics can be null when unavailable.
 4. [Lifecycle callback](lifecycle.py): re-exports `initialize_research_context`, registered through `before_kickoff_callbacks`. The callback validates runtime inputs, initializes ContextVar state and clears accepted results.
 5. [Discovery guardrail](guardrails/company_discovery.py): accepts a Pydantic result or raw JSON, checks schema and business rules, then returns `(True, result)` or `(False, feedback)`. JSONC allows two guardrail retries. It checks requested date/industry/count, duplicate/empty tickers, source evidence, future dates and explained empty results; it does not independently verify listings or sources.
-6. [Runtime context](runtime_context.py): stores trusted inputs separately from model output. Accepted discovery is saved under `find_trending_companies`; save/read return deep copies. This is in-memory, execution-context-local storage, not a persistent database. `research_execution_scope()` restores previous state on exit, including errors. Unit tests cover nested and independent threaded scopes; the launcher does not yet wrap a real run in that scope, and framework thread propagation is not established by those tests.
+6. [Runtime context](runtime_context.py): stores trusted inputs separately from model output. Accepted discovery is saved under `find_trending_companies`; save/read return deep copies. This is in-memory, execution-context-local storage, not a persistent database. `research_execution_scope()` restores previous state on exit, including errors. Unit tests cover nested and independent threaded scopes; the service now wraps loading, validation, kickoff and approved-result retrieval in that scope. A native synchronous lifecycle test confirms same-context access; framework worker-thread propagation remains unverified.
 7. [Business validation](services/validation.py) and [scoring](services/scoring.py): reusable Python with no CrewAI dependency. [Scoring tool](tools/scoring_tool.py) adapts these rules to CrewAI. Discovery, financial, market and risk guardrails validate and save accepted research. Financial/market/risk stages enforce consistency with discovery; both company and industry risk findings are checked. The [ranking](guardrails/stock_ranking.py) and [report](guardrails/final_report.py) adapters separately preserve authoritative numerical results.
 
 Example: duplicate tickers `AAA` and `aaa` fail discovery validation; downstream financial/market/risk checks reject unexpected or missing companies. Schema validation alone still cannot prove a cited claim is true.
@@ -132,11 +132,11 @@ Research guards check evidence structure and business rules. The final two guard
 
 [Runtime state](runtime_context.py) still saves and returns deep copies. The latest **successful** tool save under `hybrid_scoring` is authoritative; a failed call leaves the previous successful result intact. Scoring caching is disabled because identical arguments can refer to different stored research.
 
-New accepted research invalidates prior scoring/ranking/report approvals. A successful scoring save invalidates ranking/report approvals; a successful ranking save invalidates report approval. The final task must not call scoring again, since that requires ranking to pass again first. This is conservative invalidation, not a new execution service.
+Successful saves invalidate the complete downstream suffix of discovery -> financials -> market -> risks -> hybrid_scoring -> ranking -> report. Discovery replacement therefore clears financial/market/risk snapshots too, preventing stale intermediate research from being reused. Earlier stages and unrelated snapshots remain available; equivalent successful resaves are conservatively treated as replacements. The final task must not call scoring again, since that requires ranking to pass again first. This conservative invalidation prevents downstream consumers from reusing stale research.
 
 Thin adapters retrieve canonical models, accept raw JSON or `TaskOutput.pydantic`, call pure validation and return `(False, feedback)` or `(True, validated_model)`. Missing authority produces actionable feedback: run Stock Scoring Tool, or complete `rank_companies` first. Only passing results are saved under `rank_companies` and `generate_final_report`.
 
-Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks now configure `guardrail_max_retries=2`. Offline checks exercise adapter calls and registration; they do not prove actual manager delegation, thread/context propagation, model retry behavior or paid-provider behavior.
+Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks now configure `guardrail_max_retries=2`. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. It does not verify manager delegation, worker-context propagation or paid-provider behavior.
 
 ```mermaid
 sequenceDiagram
@@ -176,7 +176,8 @@ Synthetic example, exercised with simulated TaskOutput: Python saves AAA at **63
 ## Development roadmap and next learning milestone
 
 - **Implemented/tested:** six task guardrails and accepted-result storage; hybrid methodology; deterministic quantitative engine; evidence-bound qualitative input schema; existing weighted/ranking integration. Ten new tests cover rules, missing data, invalid valuation, boundaries/configuration, determinism, peer compatibility, eligibility, evidence identity, override rejection and stored-input integration. Existing adapter tests were updated for its intentional qualitative-only API. Twelve new tests cover rank/report consistency, successful and rejected storage, invalid JSON, exclusions, metadata, shortlist rules and repeated scoring calls.
-- **Next, with approval:** a small execution service wrapping the full run in `research_execution_scope()`, and later Gradio integration.
+- **Implemented/offline-tested:** `execute_stock_picker()` wraps the full request, returns only the saved approved final report and resets state on success/failure. CLI JSON parsing and readable approved-report output use the same service.
+- **Next, with approval:** live hierarchical validation, then Gradio integration.
 - **Deferred:** bounded live validation, financial-provider evaluation, global execution/cost limits and stronger source verification. No observability infrastructure.
 
 Study `calculate_quantitative_scores()` and `rank_hybrid_companies()` in [hybrid_scoring.py](services/hybrid_scoring.py), the narrow [_run adapter](tools/scoring_tool.py), [qualitative/output models](models/ranking.py) and the [10 synthetic tests](tests/test_hybrid_scoring.py). Python computes repeatable arithmetic; the LLM interprets competitive and risk evidence. Context snapshots connect those responsibilities without accepting generated financial facts.
@@ -187,7 +188,7 @@ The five former files under `docs/` are absent (their earlier deletion is preser
 
 Existing requirement IDs remain useful tracking references:
 
-- **SP-F01, SP-F10:** inputs/preferences exist; complete validation/suitability rules remain pending.
+- **SP-F01, SP-F10:** runtime input validation is implemented; preference suitability beyond the fixed scoring methodology remains pending.
 - **SP-F02-SP-F05:** four research guardrails, schemas and search adapters exist; source truth and complete research behavior are not verified.
 - **SP-F06, SP-F07, SP-F11:** hierarchical configuration, six dependencies and environment-selected LLM references resolve offline.
 - **SP-F08:** hybrid scoring and structured rank/report consistency checks tested; live execution remains unverified.
@@ -198,3 +199,9 @@ Existing requirement IDs remain useful tracking references:
 - **SP-N09:** AWS search implementation exists; financial-data selection remains open. Earlier provider comparisons are not the current implementation plan.
 
 The latest owner direction excludes observability infrastructure; earlier external tracing/stack proposals are superseded.
+
+## Execution service and CLI
+
+Use the [PowerShell examples](../../docs/GETTING_STARTED.md#launcher-behavior). Only `--inputs` and `--help` are accepted for `stock-picker`; native CrewAI CLI flags are no longer forwarded. The service returns an `InvestmentResearchReport`, not raw `CrewOutput`. It fails if the final guardrail has not saved approval. The CLI prints the complete approved model as indented JSON and gives concise errors without echoing input values or provider exceptions. Native CrewAI verbose task output can still appear before the final report.
+
+A future Gradio handler can call `execute_stock_picker({"industry": "Semiconductors"})` directly. It does not need CLI parsing or a working-directory change. The service loads root settings before provider construction. Scope cleanup restores both context tokens even when loading, validation or kickoff fails. This is synchronous execution; no application worker queue or async API is introduced. See the [lifecycle diagram and native/custom boundary](../../docs/ARCHITECTURE.md#application-execution-lifecycle).

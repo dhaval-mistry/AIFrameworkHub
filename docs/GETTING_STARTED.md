@@ -29,27 +29,33 @@ AWS CLI search needs a CLI version exposing the required AgentCore operation. No
 .venv/Scripts/python.exe run.py --check-env
 ```
 
-The launcher can independently start Stock Picker from either directory, but the following commands execute research and require explicit approval before an assistant runs them:
+The launcher can start Stock Picker from either directory. These examples execute research and can incur AWS/LLM charges; they were not run for this offline change:
 
 ```powershell
-# From the repository root; illustrative only, not an offline check.
-.venv/Scripts/python.exe run.py stock-picker --inputs '{"industry":"Semiconductors"}'
+# From the repository root. --% stops Windows PowerShell rewriting quotes.
+.venv/Scripts/python.exe --% run.py stock-picker --inputs "{\"industry\":\"Semiconductors\"}"
 
-# From projects/stock_picker; same root environment.
-.....venv/Scripts/python.exe ....
-un.py stock-picker --inputs '{"industry":"Semiconductors"}'
+# Optional overrides; omitted settings use the JSONC defaults.
+.venv/Scripts/python.exe --% run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":3,\"news_days\":30,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Long\"}"
+
+# From projects/stock_picker, using the same root environment.
+../../.venv/Scripts/python.exe --% ../../run.py stock-picker --inputs "{\"industry\":\"Semiconductors\"}"
 ```
 
-`prepare_crew_args()` adds the host's current date. Bare root `crewai run` resolves the JSONC definition but bypasses this custom enrichment; supply `current_date` yourself if deliberately using native CLI. Bare CLI inside the generated project can create another environment and is not the shared route.
+These commands use Windows PowerShell stop-parsing (`--%`) and escaped native quotes; the JSON argument was verified without executing research. Keep each command on one line.
 
-No Gradio application exists yet. The launcher supports an existing Python entry point, but that is not an implemented portal. A future execution service must integrate context scope, validation and result handling before UI wiring.
+`run.py stock-picker` now calls the application execution service rather than forwarding to `crewai run`. Only `--inputs` and `--help` are supported; other native CLI flags are not forwarded. Unknown options fail before execution. Bare native CLI use bypasses the service's date injection, input preflight, approved-report return and scope cleanup and is not the supported application entry point.
+
+The service overlays caller inputs on JSONC defaults: 5 companies, 90 news days, Moderate risk and Long horizon. Industry is required. It forces the host's current date, rejects unknown keys and invalid values, and synchronously returns only the final guardrail-approved model. The CLI displays the complete model as indented JSON; CrewAI's configured verbose output may appear first. Validation and execution failures produce concise messages rather than raw provider exceptions.
+
+No Gradio application exists yet. Future handlers can import `execute_stock_picker()` directly; environment loading, validation and state cleanup are independent of CLI behavior. Existing Python validation/smoke script entry points still work through `run.py <script.py> [args]`; smoke scripts remain live operations.
 
 ## Offline verification
 
 Inspect scripts first; do not run broad smoke/evaluation commands. From the root:
 
 ```powershell
-# Stock Picker regression suite only: 109 tests.
+# Stock Picker regression suite only: 120 tests.
 .venv/Scripts/python.exe -m unittest discover -s projects/stock_picker/tests -p "test_*.py"
 
 # Both existing unit-test suites; no smoke scripts are collected.
@@ -61,8 +67,10 @@ Two additional modules load configuration or simulate callbacks/guardrails witho
 - `projects.stock_picker.tests.validate_crew_configuration`
 - `projects.stock_picker.tests.validate_guardrail_integration`
 
-Run them with `python -m <module>` using the root environment. CrewAI may initialize local SQLite bookkeeping during construction. In this review, its default user-storage path was blocked by the sandbox; temporary `CREWAI_STORAGE_DIR` under ignored `.pytest_cache/` allowed validation. This was a process-only test setting, not a change to root configuration. Verification also blocked network connections and AWS subprocess calls.
+Run them with `python -m <module>` using the root environment. CrewAI may initialize local SQLite bookkeeping during construction. In this review, its default user-storage path was blocked by the sandbox; temporary `CREWAI_STORAGE_DIR` under ignored `.pytest_cache/` allowed validation. This was a process-only test setting, not a change to root configuration. Verification blocked external connections and AWS subprocess calls; Windows event-loop loopback sockets were allowed.
 
-**Latest ranking/report results:** all 115 offline unit tests pass (109 Stock Picker and six root tests), up from 103. Twelve new tests cover the final two guardrails. Configuration validation verifies all six guardrails and two retries per task; offline integration validation invokes registered discovery/ranking/report adapters with synthetic data. Network and AWS calls were blocked; no crew kickoff occurred.
+**Latest results:** 127 offline tests pass (120 Stock Picker and seven root), up from 117 before this service. Nine new service tests and one new CLI test cover defaults/date, validation, approved-only retrieval, cleanup, isolation, loader ordering, canonical model identity and errors. The existing CLI routing test now targets the service boundary. Both validators pass; all six guardrails retain two retries.
+
+Most execution tests mock kickoff. One focused sequential crew runs native synchronous kickoff with mocked agent responses, the registered initialization callback and actual final-report guardrail. It verifies one rejection/retry and same-context access; it does not test hierarchical manager delegation or worker/timeout context propagation. External network and AWS subprocess calls were blocked during verification. Windows' internal event-loop loopback sockets were allowed. CrewAI emits dependency deprecation warnings; no live provider request was made.
 
 **Never use as offline checks:** `smoke_web_search.py`, `smoke_structured_output.py`, `crewai run` or `crewai eval`. They can execute agents, contact AWS and incur costs. Existing smoke scripts are not evidence that live behavior was verified in this review.

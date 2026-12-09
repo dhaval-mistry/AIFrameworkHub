@@ -1,9 +1,7 @@
 """Offline checks for configuration loading and launcher routing."""
 
-import json
 import os
 import sys
-from datetime import date
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import Mock, patch
@@ -46,26 +44,24 @@ def test_missing_file_allows_external_configuration(tmp_path, monkeypatch):
         assert os.environ["AWS_PROFILE"] == "test-profile"
 
 
-def test_stock_picker_routes_to_root_cli_without_running_crew(tmp_path, monkeypatch):
+def test_stock_picker_routes_to_service_without_running_crew(
+    tmp_path, monkeypatch, capsys
+):
     monkeypatch.chdir(tmp_path)
-    fake_cli = ModuleType("crewai_cli.cli")
-    fake_cli.crewai = Mock()
+    fake_service = ModuleType("projects.stock_picker.services.execution")
+    fake_service.execute_stock_picker = Mock()
+    fake_service.execute_stock_picker.return_value.model_dump_json.return_value = (
+        '{"executive_summary": "Synthetic approved report"}'
+    )
     with (
-        patch.dict(sys.modules, {"crewai_cli.cli": fake_cli}),
+        patch.dict(sys.modules, {fake_service.__name__: fake_service}),
         patch.object(run, "load_environment") as load,
     ):
         run.main(["stock-picker", "--inputs", '{"industry":"test"}'])
         load.assert_called_once_with()
         assert Path.cwd() == environment.REPOSITORY_ROOT
-        fake_cli.crewai.assert_called_once()
-        invocation = fake_cli.crewai.call_args.kwargs
-        assert invocation["prog_name"] == "crewai"
-        assert invocation["args"][:2] == ["run", "--inputs"]
-        assert len(invocation["args"]) == 3
-        assert json.loads(invocation["args"][2]) == {
-            "industry": "test",
-            "current_date": date.today().isoformat(),
-        }
+        fake_service.execute_stock_picker.assert_called_once_with({"industry": "test"})
+        assert "Synthetic approved report" in capsys.readouterr().out
 
 
 def test_python_ui_script_loads_environment_before_execution(tmp_path, monkeypatch):

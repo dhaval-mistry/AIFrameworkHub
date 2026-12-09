@@ -1,0 +1,238 @@
+"""Offline service tests; only the final test uses native synchronous kickoff."""
+
+import unittest
+from datetime import date
+from unittest.mock import Mock, patch
+
+from crewai import Agent, Crew, Task
+from crewai.llms.base_llm import BaseLLM
+from pydantic import ValidationError
+
+from projects.stock_picker.guardrails.final_report import final_report_guardrail
+from projects.stock_picker.models.ranking import StockRankingResult
+from projects.stock_picker.models.report import InvestmentResearchReport
+from projects.stock_picker.runtime_context import (
+    get_research_context,
+    get_validated_result,
+    initialize_research_context,
+    research_execution_scope,
+    save_validated_result,
+)
+from projects.stock_picker.services.execution import execute_stock_picker
+
+DEFAULTS = {
+    "company_count": 5,
+    "news_days": 90,
+    "risk_tolerance": "Moderate",
+    "investment_horizon": "Long",
+}
+
+
+def report_for(inputs):
+    return InvestmentResearchReport(
+        research_date=inputs["current_date"],
+        industry=inputs["industry"],
+        risk_tolerance=inputs["risk_tolerance"],
+        investment_horizon=inputs["investment_horizon"],
+        executive_summary="No eligible candidates in this synthetic test.",
+        industry_outlook="Synthetic outlook.",
+        shortlisted_companies=[],
+        research_limitations=["Synthetic research; no eligible candidates."],
+        conclusion="No candidates can be recommended.",
+    )
+
+
+class NeverCalledLLM(BaseLLM):
+    def call(self, *args, **kwargs):
+        raise AssertionError("Offline test must not call a model")
+
+
+class TestExecution(unittest.TestCase):
+    def setUp(self):
+        self.env = self.enterContext(
+            patch("projects.stock_picker.services.execution.load_environment")
+        )
+        self.loader = self.enterContext(patch("crewai.project.crew_loader.load_crew"))
+        self.crew = Mock()
+        self.loader.return_value = self.crew, DEFAULTS.copy()
+        self.crew.kickoff.side_effect = self.approve
+
+    def approve(self, *, inputs):
+        # Simulates callbacks and storage; it does NOT test native kickoff.
+        initialize_research_context(inputs)
+        save_validated_result("generate_final_report", report_for(inputs))
+        return "Unvalidated raw output must be ignored."
+
+    def assert_clean(self):
+        with self.assertRaises(RuntimeError):
+            get_research_context()
+        with self.assertRaises(RuntimeError):
+            get_validated_result("generate_final_report")
+
+    def test_defaults_overrides_actual_date_and_programmatic_kickoff(self):
+        result = execute_stock_picker(
+            {"industry": " Technology ", "news_days": 30, "current_date": "1900-01-01"}
+        )
+        expected = {
+            **DEFAULTS,
+            "industry": "Technology",
+            "news_days": 30,
+            "current_date": date.today().isoformat(),
+        }
+        self.crew.kickoff.assert_called_once_with(inputs=expected)
+        self.assertEqual(result.research_date, date.today())
+        self.assertIsInstance(result, InvestmentResearchReport)
+        self.env.assert_called_once_with()
+        self.assertEqual(self.loader.call_args.args[0].name, "crew.jsonc")
+        self.assert_clean()
+
+    def test_invalid_inputs_never_kickoff(self):
+        for changes in (
+            {"industry": " "},
+            {"company_count": 11},
+            {"company_count": True},
+            {"news_days": 0},
+            {"risk_tolerance": "unknown"},
+            {"investment_horizon": "unknown"},
+            {"unexpected": "value"},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValidationError):
+                execute_stock_picker({"industry": "Technology", **changes})
+        with self.assertRaises(ValidationError):
+            execute_stock_picker()
+        with self.assertRaises(ValueError):
+            execute_stock_picker([])
+        self.crew.kickoff.assert_not_called()
+        self.assert_clean()
+
+    def test_no_approved_report_does_not_fall_back_to_raw_output(self):
+        self.crew.kickoff.side_effect = lambda **kwargs: report_for(
+            {**DEFAULTS, "industry": "Technology", "current_date": date.today()}
+        )
+        with self.assertRaisesRegex(RuntimeError, "guardrail-approved final report"):
+            execute_stock_picker({"industry": "Technology"})
+        self.assert_clean()
+
+    def test_exception_after_storage_cleans_both_context_variables(self):
+        def fail(**kwargs):
+            self.approve(**kwargs)
+            raise RuntimeError("Synthetic agent failure")
+
+        self.crew.kickoff.side_effect = fail
+        with self.assertRaisesRegex(RuntimeError, "Synthetic agent failure"):
+            execute_stock_picker({"industry": "Technology"})
+        self.assert_clean()
+
+    def test_loader_failure_restores_enclosing_context(self):
+        with research_execution_scope():
+            enclosing = {**DEFAULTS, "industry": "Outer", "current_date": date.today()}
+            initialize_research_context(enclosing)
+            save_validated_result("generate_final_report", report_for(enclosing))
+            self.loader.side_effect = RuntimeError("Synthetic configuration failure")
+            with self.assertRaisesRegex(RuntimeError, "configuration failure"):
+                execute_stock_picker({"industry": "Inner"})
+            self.assertEqual(get_research_context().industry, "Outer")
+            self.assertEqual(
+                get_validated_result("generate_final_report").industry, "Outer"
+            )
+        self.assert_clean()
+
+    def test_each_request_loads_fresh_crew_and_cannot_reuse_previous_report(self):
+        second = Mock()
+        second.kickoff.return_value = "raw output"
+        self.loader.side_effect = [
+            (self.crew, DEFAULTS.copy()),
+            (second, DEFAULTS.copy()),
+        ]
+        self.assertEqual(execute_stock_picker({"industry": "First"}).industry, "First")
+        with self.assertRaisesRegex(RuntimeError, "guardrail-approved"):
+            execute_stock_picker({"industry": "Second"})
+        self.assertEqual(self.loader.call_count, 2)
+        second.kickoff.assert_called_once()
+        self.assert_clean()
+
+    def test_short_module_snapshot_is_returned_as_canonical_model(self):
+        def approve_other_class(*, inputs):
+            initialize_research_context(inputs)
+
+            # Simulate JSONC's alternate module identity without reimporting it.
+            class OtherReport(InvestmentResearchReport):
+                pass
+
+            save_validated_result(
+                "generate_final_report",
+                OtherReport.model_validate(report_for(inputs).model_dump()),
+            )
+
+        self.crew.kickoff.side_effect = approve_other_class
+        self.assertIs(
+            type(execute_stock_picker({"industry": "Technology"})),
+            InvestmentResearchReport,
+        )
+        self.assert_clean()
+
+    def test_environment_is_loaded_before_crew_construction(self):
+        events = []
+        self.env.side_effect = lambda: events.append("environment")
+
+        def load(path):
+            events.append("loader")
+            return self.crew, DEFAULTS.copy()
+
+        self.loader.side_effect = load
+        execute_stock_picker({"industry": "Technology"})
+        self.assertEqual(events, ["environment", "loader"])
+
+    def test_native_sync_callback_task_guardrail_retry_and_cleanup(self):
+        # A deliberately small sequential crew tests the native synchronous path,
+        # not manager delegation, provider calls or timeout/background workers.
+        agent = Agent(
+            role="Offline reporter",
+            goal="Return synthetic report",
+            backstory="Test fixture",
+            llm=NeverCalledLLM(model="offline"),
+        )
+        task = Task(
+            description="Report for {industry} on {current_date}",
+            expected_output="Approved report",
+            agent=agent,
+            output_pydantic=InvestmentResearchReport,
+            guardrail=final_report_guardrail,
+            guardrail_max_retries=2,
+        )
+        crew = Crew(
+            agents=[agent],
+            tasks=[task],
+            before_kickoff_callbacks=[initialize_research_context],
+            memory=False,
+            planning=False,
+            tracing=False,
+        )
+        self.loader.return_value = crew, DEFAULTS.copy()
+        attempts = []
+
+        def respond(_agent, **kwargs):
+            context = get_research_context()
+            attempts.append(context.industry)
+            inputs = context.model_dump(mode="json")
+            approved = report_for(inputs)
+            ranking = StockRankingResult(
+                research_date=context.current_date,
+                industry=context.industry,
+                risk_tolerance=context.risk_tolerance,
+                investment_horizon=context.investment_horizon,
+                companies=[],
+                methodology="Synthetic",
+                limitations=approved.research_limitations,
+            )
+            save_validated_result("rank_companies", ranking)
+            if len(attempts) == 1:
+                approved.industry = "Wrong industry triggers guardrail retry"
+            return approved
+
+        with patch.object(Agent, "execute_task", autospec=True, side_effect=respond):
+            result = execute_stock_picker({"industry": "Technology"})
+        self.assertEqual(attempts, ["Technology", "Technology"])
+        self.assertEqual(result.industry, "Technology")
+        self.assertIsNotNone(task.output)
+        self.assert_clean()

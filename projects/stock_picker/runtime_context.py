@@ -1,37 +1,36 @@
-
 """Execution-specific context for Stock Picker research."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
+from typing import Literal
 
-from contextlib import contextmanager
-from collections.abc import Iterator
-
-from pydantic import BaseModel, Field
-
-
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ResearchContext(BaseModel):
     """Validated runtime inputs for an individual research request."""
 
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     industry: str = Field(min_length=1)
 
     current_date: date
 
-    company_count: int = Field(gt=0)
+    company_count: int = Field(ge=1, le=10, strict=True)
 
-    news_days: int = Field(gt=0)
+    news_days: int = Field(gt=0, strict=True)
 
-    risk_tolerance: str
+    risk_tolerance: Literal["Low", "Moderate", "High"]
 
-    investment_horizon: str
+    investment_horizon: Literal["Short", "Medium", "Long"]
 
 
 # ContextVar isolates values across compatible execution contexts
 # instead of sharing one mutable global value across requests.
-_research_context: ContextVar[ResearchContext | None] = (
-    ContextVar("stock_picker_research_context", default=None)
+_research_context: ContextVar[ResearchContext | None] = ContextVar(
+    "stock_picker_research_context", default=None
 )
 
 
@@ -53,12 +52,9 @@ def get_research_context() -> ResearchContext:
     context = _research_context.get()
 
     if context is None:
-        raise RuntimeError(
-            "Research context has not been initialized."
-        )
+        raise RuntimeError("Research context has not been initialized.")
 
     return context
-
 
 
 @contextmanager
@@ -76,9 +72,7 @@ def research_execution_scope() -> Iterator[None]:
 
 
 # Store validated task results within the current execution.
-_validated_results: ContextVar[
-    dict[str, BaseModel] | None
-] = ContextVar(
+_validated_results: ContextVar[dict[str, BaseModel] | None] = ContextVar(
     "stock_picker_validated_results",
     default=None,
 )
@@ -95,23 +89,21 @@ def save_validated_result(
 
     results = dict(_validated_results.get() or {})
 
-    # Successful saves advance the authority chain; failed attempts never do.
-    # Do not leave accepted reports tied to older research or calculations.
-    if task_name in {
+    # Each later stage depends on earlier research, directly or transitively.
+    # A successful replacement invalidates the entire suffix, not only scores
+    # and reports. Conservative invalidation also applies to equivalent saves.
+    order = (
         "find_trending_companies",
         "research_financials",
         "analyze_market",
         "evaluate_risks",
-    }:
-        stale = ("hybrid_scoring", "rank_companies", "generate_final_report")
-    elif task_name == "hybrid_scoring":
-        stale = ("rank_companies", "generate_final_report")
-    elif task_name == "rank_companies":
-        stale = ("generate_final_report",)
-    else:
-        stale = ()
-    for name in stale:
-        results.pop(name, None)
+        "hybrid_scoring",
+        "rank_companies",
+        "generate_final_report",
+    )
+    if task_name in order:
+        for name in order[order.index(task_name) + 1 :]:
+            results.pop(name, None)
 
     # Keep a separate snapshot to prevent accidental modification.
     results[task_name] = result.model_copy(deep=True)
@@ -127,8 +119,6 @@ def get_validated_result(
     results = _validated_results.get() or {}
 
     if task_name not in results:
-        raise RuntimeError(
-            f"No validated result available for {task_name}."
-        )
+        raise RuntimeError(f"No validated result available for {task_name}.")
 
     return results[task_name].model_copy(deep=True)
