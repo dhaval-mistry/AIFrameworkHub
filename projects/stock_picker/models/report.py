@@ -1,4 +1,3 @@
-
 """Structured output models for the final research report."""
 
 from datetime import date
@@ -22,20 +21,17 @@ class InvestmentResearchReport(BaseModel):
 
     industry_outlook: str
 
-    shortlisted_companies: list[RankedCompany] = Field(
-        max_length=3
-    )
+    shortlisted_companies: list[RankedCompany] = Field(max_length=3)
 
     key_findings: list[str] = Field(default_factory=list)
 
     key_risks: list[str] = Field(default_factory=list)
 
-    research_limitations: list[str] = Field(
-        default_factory=list
-    )
+    research_limitations: list[str] = Field(default_factory=list)
 
-    sources: list[ResearchSource] = Field(
-        default_factory=list
-    )
+    sources: list[ResearchSource] = Field(default_factory=list)
+
+    # Keep exclusions even when there are no eligible shortlist candidates.
+    excluded_companies: dict[str, list[str]] = Field(default_factory=dict)
 
     conclusion: str

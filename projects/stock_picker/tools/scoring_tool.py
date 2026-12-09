@@ -1,87 +1,84 @@
-
-"""CrewAI adapter for the Stock Picker scoring service."""
-
-from typing import Type
+"""Thin CrewAI adapter: trusted research in, hybrid scores out."""
 
 from crewai.tools import BaseTool
-from pydantic import BaseModel, Field
+from crewai.types.callback import SerializableCallable
+from pydantic import BaseModel, ConfigDict, Field
 
-from projects.stock_picker.models.ranking import (
-    ScoreBreakdown,
-    RankedCompany,
+from projects.stock_picker.models.company import CompanyDiscoveryResult
+from projects.stock_picker.models.financial import FinancialResearchResult
+from projects.stock_picker.models.market import MarketAnalysisResult
+from projects.stock_picker.models.ranking import CompanyQualitativeAssessment
+from projects.stock_picker.models.risk import RiskAnalysisResult
+from projects.stock_picker.runtime_context import (
+    get_research_context,
+    get_validated_result,
+    save_validated_result,
 )
-
-from projects.stock_picker.services.scoring import rank_companies
-
-
-class CompanyScoringInput(BaseModel):
-    """Evidence-based company assessment provided by the agent."""
-
-    company_name: str
-    ticker: str
-
-    scores: ScoreBreakdown
-
-    ranking_reason: str
-
-    strengths: list[str] = Field(default_factory=list)
-    concerns: list[str] = Field(default_factory=list)
-    limitations: list[str] = Field(default_factory=list)
+from projects.stock_picker.services.hybrid_scoring import rank_hybrid_companies
 
 
 class ScoringToolInput(BaseModel):
-    """Input contract for the stock scoring tool."""
+    """The LLM can supply judgments, never financial metrics or totals."""
 
-    companies: list[CompanyScoringInput] = Field(
-        min_length=1,
-        description="Companies with evidence-based category scores.",
+    model_config = ConfigDict(extra="forbid")
+    companies: list[CompanyQualitativeAssessment] = Field(
+        description="Two qualitative assessments per company, using accepted research URLs."
     )
+
+
+def never_cache_scoring(_arguments=None, _result=None) -> bool:
+    """Identical arguments can refer to different execution-local research."""
+    return False
 
 
 class StockScoringTool(BaseTool):
-    """Calculate weighted scores and rank companies using Python."""
+    """Combine qualitative judgments with financial snapshots held by Python."""
 
     name: str = "Stock Scoring Tool"
-
     description: str = (
-        "Calculate weighted company scores and determine rankings "
-        "using predefined business rules. Provide category scores "
-        "between 0 and 100 based on research evidence. "
-        "Higher risk profile scores represent lower risk. "
-        "Do not invent scores when evidence is insufficient."
+        "Provide ticker, competitive_advantage and risk_profile assessments only. "
+        "Each assessment needs score (0-100), explanation, evidence_urls from "
+        "validated market/risk research, and limitations. Python retrieves "
+        "approved financials, calculates financial/growth/valuation scores and "
+        "weighted totals, ranks eligible companies and discloses exclusions. "
+        "Never submit financial metrics, quantitative scores, totals or ranks. "
+        "Higher risk_profile means lower assessed risk."
     )
+    args_schema: type[BaseModel] = ScoringToolInput
+    cache_function: SerializableCallable = never_cache_scoring
 
-    args_schema: Type[BaseModel] = ScoringToolInput
-
-    def _run(
-        self,
-        companies: list[CompanyScoringInput],
-    ) -> str:
-        """Validate input and delegate calculations to Python."""
-
-        candidates = []
-
-        for company in companies:
-            # Tool arguments may arrive as dictionaries.
-            validated = CompanyScoringInput.model_validate(company)
-
-            candidates.append(
-                RankedCompany(
-                    **validated.model_dump(),
-                    rank=1,
-                    weighted_score=0,
-                )
+    def _run(self, companies: list[CompanyQualitativeAssessment]) -> str:
+        """Resolve execution-local facts; keep business calculations reusable."""
+        inputs = ScoringToolInput(companies=companies)
+        context = get_research_context()
+        # Canonical models also accept snapshots loaded via JSONC short imports.
+        discovery = CompanyDiscoveryResult.model_validate(
+            get_validated_result("find_trending_companies").model_dump()
+        )
+        financials = FinancialResearchResult.model_validate(
+            get_validated_result("research_financials").model_dump()
+        )
+        market = MarketAnalysisResult.model_validate(
+            get_validated_result("analyze_market").model_dump()
+        )
+        risks = RiskAnalysisResult.model_validate(
+            get_validated_result("evaluate_risks").model_dump()
+        )
+        if any(
+            research.research_date != context.current_date
+            or research.industry.strip().casefold()
+            != context.industry.strip().casefold()
+            for research in (discovery, financials, market, risks)
+        ):
+            raise ValueError(
+                "Stored research must match the current execution date and industry."
             )
-
-        ranked = rank_companies(candidates)
-
-        # Serialize the calculated results for the agent.
-        return ScoringToolResult(
-            companies=ranked
-        ).model_dump_json()
-
-
-class ScoringToolResult(BaseModel):
-    """Deterministic scoring results returned to the agent."""
-
-    companies: list[RankedCompany]
+        if {c.ticker.strip().upper() for c in discovery.companies} != {
+            c.ticker.strip().upper() for c in financials.companies
+        }:
+            raise ValueError("Financial companies must match approved discovery.")
+        result = rank_hybrid_companies(financials, market, risks, inputs.companies)
+        # The latest successful tool execution wins. Failed executions never
+        # reach this save; successful saves invalidate older rank/report approvals.
+        save_validated_result("hybrid_scoring", result)
+        return result.model_dump_json()

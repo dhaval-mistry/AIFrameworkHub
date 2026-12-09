@@ -19,7 +19,6 @@ from projects.stock_picker.models.company import (
 )
 
 from projects.stock_picker.runtime_context import (
-    initialize_research_context,
     research_execution_scope,
 )
 

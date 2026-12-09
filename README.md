@@ -6,7 +6,7 @@ Learn agentic AI frameworks by building practical applications and understanding
 
 ## Current status
 
-The repository contains a JSONC research crew, shared provider adapters, structured output models, Python scoring, runtime context and a discovery guardrail. These foundations have offline tests; they are not a completed research application.
+The repository contains a JSONC research crew, shared provider adapters, structured output models, hybrid Python/LLM scoring, runtime context, four research guardrails and two ranking/report consistency guardrails. These foundations have offline tests; they are not a completed research application.
 
 There is no Gradio portal or application execution service yet. Live smoke-test scripts exist, but were not run in the documentation review.
 

@@ -19,7 +19,6 @@ from projects.stock_picker.services.validation import (
 )
 
 from projects.stock_picker.runtime_context import (
-    get_research_context,
     save_validated_result,
 )
 

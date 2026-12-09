@@ -79,6 +79,11 @@
       // ],
       // "guardrail_max_retries": 2,
 
+      "guardrail": {
+        "python": "guardrails.financial_research.financial_research_guardrail"
+      },
+      "guardrail_max_retries": 2,
+
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
       // "type": "ConditionalTask",
@@ -127,6 +132,10 @@
       //   "The answer must match the expected output format."
       // ],
       // "guardrail_max_retries": 2,
+      "guardrail": {
+        "python": "guardrails.market_analysis.market_analysis_guardrail"
+      },
+      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -175,6 +184,10 @@
       //   "The answer must match the expected output format."
       // ],
       // "guardrail_max_retries": 2,
+      "guardrail": {
+        "python": "guardrails.risk_analysis.risk_analysis_guardrail"
+      },
+      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -209,10 +222,10 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "Compare companies using validated financial research, market intelligence and independent risk assessments. Apply predefined scoring criteria and evaluate suitability based on {risk_tolerance} risk tolerance and {investment_horizon} investment horizon. Use deterministic Python scoring rather than inventing numerical results.",
+      "description": "Use validated financial, market and risk research to prepare only competitive_advantage and risk_profile qualitative assessments for each discovered company. Each requires score 0-100, a concise explanation, evidence_urls copied from that company's validated market research or company/industry risk findings respectively, and limitations. Call Stock Scoring Tool with these assessments. Never calculate or submit financial_strength, growth_potential, valuation, weighted_score or rank: Python derives them from stored validated financials. Competitive advantage rubric: 0-24 weak/eroding position, 25-49 limited differentiation, 50-74 supported strengths with competition, 75-100 durable evidence-backed advantages. Risk profile rubric (higher means lower risk): 0-24 severe unresolved exposure, 25-49 substantial exposure, 50-74 manageable risks with mitigations, 75-100 limited identified exposure supported by evidence. Missing evidence is not a neutral score; omit unsupported assessments and disclose the tool's exclusions. Copy tool-calculated category scores, totals and order exactly, including score_explanations, qualitative_assessment and limitations. Copy the exclusion map as excluded_companies (ticker keys with reason lists), without changing or dropping reasons. Copy the tool methodology verbatim. Preserve company limitations, qualitative_assessment and score_explanations verbatim; add an overall limitation if no candidates qualify. Use validated research for report metadata. Explain suitability for {risk_tolerance} risk tolerance and {investment_horizon} horizon separately without changing weights.",
 
       // Clear definition of what the output should look like
-      "expected_output": "A comparative company ranking containing component assessments, calculated weighted scores, evidence-based explanations, suitability assessments, missing-data limitations and up to three qualified research candidates.",
+      "expected_output": "Structured StockRankingResult JSON validated against the latest successful Stock Scoring Tool output: Python quantitative categories, evidence-backed qualitative categories, exact weighted totals and ranking order, explanations, suitability discussion, excluded_companies with reasons, and limitations. Return no ranked candidates when the tool reports all companies ineligible. These are educational heuristics, not scientifically validated investment ratings.",
 
       // Optional task guardrail(s) validate output before completion
       // Use "guardrail" for one rule or "guardrails" for many
@@ -222,7 +235,8 @@
       //   "Every factual claim must be supported by context.",
       //   "The answer must match the expected output format."
       // ],
-      // "guardrail_max_retries": 2,
+      "guardrail": {"python": "guardrails.stock_ranking.stock_ranking_guardrail"},
+      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -257,10 +271,10 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "Consolidate validated research and company rankings into a professional investment research report. Present financial performance, market opportunities, bull and bear cases, risks, scoring explanations and shortlisted research candidates. Clearly disclose data limitations and avoid definitive trading instructions.",
+      "description": "Produce InvestmentResearchReport JSON from the accepted rank_companies result. Shortlist zero to three approved companies in ranking order, preserving company names, category scores, weighted_score, ranks, qualitative_assessment, score_explanations and company limitations. Do not call Stock Scoring Tool again during reporting: a new score invalidates this ranking. Copy the excluded_companies reason map unchanged. Include all overall ranking limitations and every ranked company limitation verbatim in research_limitations, including companies omitted from the shortlist. Explain an empty ranking/shortlist without fabricated recommendations. Executive summary and conclusion must be nonblank. Natural-language summaries may describe findings but must not contradict authoritative numerical results. Do not issue trading instructions.",
 
       // Clear definition of what the output should look like
-      "expected_output": "A Markdown investment research report containing an executive summary, company profiles, financial comparison, rankings, scoring methodology, bull and bear cases, key risks, up to three research candidates, citations and research limitations.",
+      "expected_output": "Structured InvestmentResearchReport JSON with matching request metadata, executive_summary, industry_outlook, up to three shortlisted_companies copied from the accepted ranking, key_findings, key_risks, research_limitations, sources, excluded_companies and conclusion. Preserve approved numeric results and material caveats; return an explained empty shortlist when no candidates qualify.",
 
       // Optional task guardrail(s) validate output before completion
       // Use "guardrail" for one rule or "guardrails" for many
@@ -270,7 +284,8 @@
       //   "Every factual claim must be supported by context.",
       //   "The answer must match the expected output format."
       // ],
-      // "guardrail_max_retries": 2,
+      "guardrail": {"python": "guardrails.final_report.final_report_guardrail"},
+      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks

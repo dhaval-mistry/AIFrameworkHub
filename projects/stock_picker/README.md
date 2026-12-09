@@ -6,11 +6,11 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 ## Implementation status
 
-Reviewed **2026-12-08**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, six Pydantic outputs, Python scoring, runtime context, kickoff callback and discovery guardrail exist.
+Reviewed **2026-12-08**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 32 Stock Picker unit tests pass. Both configuration validators pass with temporary workspace-local CrewAI storage. Combined with root tests: all 38 pass after correcting the stale assertion for the existing date-injection behavior. This review did not execute live smoke tests or the research crew.
+**Offline tested:** 109 Stock Picker tests and six root tests pass (115 total): the previous 103 plus 12 new ranking/report tests. Both configuration validators pass with temporary workspace-local storage and blocked network access. No live smoke tests or research crew were executed.
 
-**Planned:** downstream/cross-task guardrails, a scoped execution service and Gradio portal. A configured crew is not proof of a complete validated research run.
+**Planned:** a scoped execution service and Gradio portal; ranking/report guards are now implemented and offline-tested. Configured tools and passing unit tests do not establish end-to-end research quality.
 
 ## Inputs and expected outputs
 
@@ -38,9 +38,9 @@ flowchart TD
     I[Inputs and current date] --> K[Before-kickoff context initialization]
     K --> D[find_trending_companies: finder]
     D --> G[Discovery guardrail: validate and save]
-    G --> F[research_financials: financial researcher]
-    F --> M[analyze_market: market analyst]
-    M --> R[evaluate_risks: risk analyst]
+    G --> F[research_financials: validate and save]
+    F --> M[analyze_market: validate and save]
+    M --> R[evaluate_risks: validate and save]
     R --> S[rank_companies: stock picker]
     S --> O[generate_final_report: stock picker]
     S -. scoring tool when called .-> P[Python scoring service]
@@ -58,37 +58,139 @@ Installed CrewAI 1.15.50 routes hierarchical tasks through the manager. Explicit
 4. [Lifecycle callback](lifecycle.py): re-exports `initialize_research_context`, registered through `before_kickoff_callbacks`. The callback validates runtime inputs, initializes ContextVar state and clears accepted results.
 5. [Discovery guardrail](guardrails/company_discovery.py): accepts a Pydantic result or raw JSON, checks schema and business rules, then returns `(True, result)` or `(False, feedback)`. JSONC allows two guardrail retries. It checks requested date/industry/count, duplicate/empty tickers, source evidence, future dates and explained empty results; it does not independently verify listings or sources.
 6. [Runtime context](runtime_context.py): stores trusted inputs separately from model output. Accepted discovery is saved under `find_trending_companies`; save/read return deep copies. This is in-memory, execution-context-local storage, not a persistent database. `research_execution_scope()` restores previous state on exit, including errors. Unit tests cover nested and independent threaded scopes; the launcher does not yet wrap a real run in that scope, and framework thread propagation is not established by those tests.
-7. [Business validation](services/validation.py) and [scoring](services/scoring.py): reusable Python with no CrewAI dependency. [Scoring tool](tools/scoring_tool.py) adapts these rules to CrewAI. Discovery currently supplies the only function guardrail and saved task result.
+7. [Business validation](services/validation.py) and [scoring](services/scoring.py): reusable Python with no CrewAI dependency. [Scoring tool](tools/scoring_tool.py) adapts these rules to CrewAI. Discovery, financial, market and risk guardrails validate and save accepted research. Financial/market/risk stages enforce consistency with discovery; both company and industry risk findings are checked. The [ranking](guardrails/stock_ranking.py) and [report](guardrails/final_report.py) adapters separately preserve authoritative numerical results.
 
-Example: duplicate tickers `AAA` and `aaa` fail discovery validation; CrewAI receives corrective feedback. Schema-valid financial output can still refer to the wrong company until cross-task checks are added.
+Example: duplicate tickers `AAA` and `aaa` fail discovery validation; downstream financial/market/risk checks reject unexpected or missing companies. Schema validation alone still cannot prove a cited claim is true.
 
-## Scoring: current code, not the earlier proposal
+## Hybrid scoring design
 
-Components are required numbers from **0 to 100**, with weights: financial strength 30%, growth 25%, valuation 20%, competitive advantage 15%, risk profile 10%. Higher risk-profile scores mean lower risk.
+These are **educational heuristics**, not scientifically validated investment ratings. Python owns financial strength (30%), growth (25%) and valuation (20%). The existing Stock Picker agent owns competitive advantage (15%) and risk profile (10%). Every category is 0-100; a higher risk score means lower assessed risk.
 
-Python calculates `sum(component * weight)` using Decimal, rounds half-up to two decimals, then sorts by score descending and normalized ticker. Ranks are sequential even for tied scores. Inputs are copied rather than mutated; duplicate tickers are rejected.
+```mermaid
+flowchart LR
+    V[Four validated research snapshots] --> L[Existing agent: two qualitative judgments]
+    L --> T[Stock Scoring Tool]
+    V --> T
+    T --> Q[Python quantitative scores]
+    Q --> W[Existing weighted calculator and ranking]
+    W --> R[Rankings, explanations and exclusions]
+    R --> S[Execution-local hybrid_scoring snapshot]
+```
 
-Example: **80, 90, 60, 85, 70 -> 78.25**. This replaces the earlier proposed 0-4 scale/shared-rank approach in the description of current behavior. Evidence thresholds and incomplete-score eligibility are not yet enforced: `ScoreBreakdown` requires every component, while the tool merely instructs agents not to invent scores. Final rankings/reports are not yet independently checked against the tool's result.
+### Quantitative rules
 
-## Next milestone and learning focus
+[QuantitativeRules](services/hybrid_scoring.py) holds configurable anchors; no new configuration framework or dependency is needed. Scores use a straight line between anchors, capped at 0 and 100. Missing/non-finite values are unavailable, never imputed as zero.
 
-1. Explain and agree cross-task rules: same company set, research dates, news window, missing-data handling and score/report consistency.
-2. Add downstream guards using existing services and accepted-result snapshots, in approved small batches.
-3. Explain and build a small execution service that merges/validates inputs, wraps the full run in `research_execution_scope()`, returns structured results/errors and exposes native usage metrics.
-4. Request separate approval for a bounded live experiment; add the Gradio interface after the execution boundary is understood.
+- **Financial strength:** equal mean of available profitability, cash flow, balance and margin components. Profitability uses net income/revenue: net margin 0%=0, 20%=100. FCF/revenue uses the same anchors. Balance uses `(cash - debt)/revenue`: -50%=0, +50%=100, requiring non-negative cash/debt. The margin component averages available operating margin (0%=0, 25%=100) and gross margin (0%=0, 60%=100).
+- **Growth:** reported revenue YoY, -10%=0 and +30%=100. Existing research has no earnings-growth time series, so none is invented. A single margin level is not a growth rate.
+- **Valuation:** mean inverse-linear score for available meaningful trailing/forward P/E: positive multiples <=10 score 100, >=40 score 0. Negative, zero and non-finite multiples are unavailable. Trailing P/E also needs supported positive earnings; known zero/negative net income or EPS makes it unusable. Positive forward P/E may still be used for a loss-making company, explicitly as forecast evidence.
 
-Study delegation/context, guardrails versus schemas, ContextVar cleanup and deterministic scoring first. CLI argument handling and JSON serialization are supporting code. Financial providers, cost limits, cancellation and production-grade input/evidence protections remain incomplete; no observability stack is planned.
+Each category is rounded half-up to two decimals. The unchanged [weighted service](services/scoring.py) calculates the final total, sorts rounded totals descending and uses normalized ticker order for ties with sequential ranks. Available components can change the financial-strength denominator; their identities and missing-data limitations are disclosed.
+
+Peer median trailing P/E is **descriptive only**: require matching fiscal-period labels, period-end dates, currencies and valuation dates, supported positive earnings and valid statement/quote chronology. No annual/quarterly amount mixing, currency conversion or peer-relative score adjustment is performed. Peer cohort changes do not change a company's quantitative scores.
+
+### Eligibility and exclusions
+
+Ranking requires positive finite revenue, at least two of the four strength components, reported finite revenue growth and at least one usable valuation multiple. Statements need an identified fiscal period/currency and period end <= publication <= valuation date <= research date.
+
+Both qualitative assessments need nonblank explanations and evidence URLs that exist in accepted research: competitive URLs must belong to that company's market findings; risk URLs must belong to its company or industry risks. Unsupported/omitted assessments exclude the company rather than creating a neutral score. Every financial-research candidate is considered even when the LLM omits it. All-ineligible results have an empty ranking plus explicit reasons.
+
+### Agent rubric and protected inputs
+
+Use the same rubric within the existing ranking task; no new agent or scoring-only model call:
+
+- **Competitive advantage:** 0-24 weak/eroding position; 25-49 limited differentiation; 50-74 supported strengths with credible competition; 75-100 durable evidence-backed advantages.
+- **Risk profile:** 0-24 severe unresolved exposure; 25-49 substantial exposure; 50-74 manageable risks/mitigations; 75-100 limited identified exposure supported by evidence.
+
+Every judgment includes `score`, `explanation`, `evidence_urls` and `limitations`. Reference matching verifies provenance, not whether an explanation logically follows from a source. Human review remains important.
+
+The tool accepts only ticker and the two qualitative assessments. Its schema rejects financial metrics, quantitative scores, totals, ranks and other extra fields. It reads discovery/financial/market/risk snapshots from trusted ContextVars, checks execution identity, and derives company names and numeric facts from those snapshots. Python supplies `score_explanations`, retains qualitative judgments and saves authoritative results under `hybrid_scoring`.
+
+The ranking and final-report guardrails now verify structured results against saved authority. Preference suitability is discussed separately without changing weights. Free-text summaries still require human review: these checks do not prove narrative truth or extract/check every number embedded in prose.
+
+### Worked synthetic example
+
+For AAA: revenue 1,000m, net income 100m, FCF 100m, cash 500m, debt 300m, operating margin 25%, gross margin 60%, revenue YoY 10%, P/E 25 and forward P/E 16. Assume valid matching dates and source-backed qualitative scores of 80 (competition) and 60 (risk).
+
+- Strength components: net margin 10% -> 50; FCF margin 10% -> 50; net cash/revenue 20% -> 70; margin component -> 100. Mean = **67.5**.
+- Growth: **50**. Valuation: mean of trailing score 50 and forward score 80 = **65**.
+- Total: `67.5*0.30 + 50*0.25 + 65*0.20 + 80*0.15 + 60*0.10 = 63.75`.
+
+This example is synthetic, not investment guidance. Equal weights inside strength, broad P/E anchors and forecast comparability are MVP assumptions, not sector-normalized or independently calibrated models.
+
+## Ranking and final-report consistency design
+
+Research guards check evidence structure and business rules. The final two guards answer a different question: **did the agent preserve the already accepted result?** They never recalculate financial or weighted scores.
+
+- [validate_stock_ranking()](services/validation.py) compares request metadata and the complete company list against `hybrid_scoring`: eligibility, unique tickers, scores, totals, ranks/order, company names, qualitative assessments, score explanations and limitations. The scoring methodology must be copied too.
+- [validate_final_report()](services/validation.py) compares report metadata and an ordered subset of zero to three companies against accepted `rank_companies`. All original score/rank/qualitative fields remain unchanged; excluded companies cannot reappear.
+- Both ranking and report use `excluded_companies` as a **ticker-to-reason-list map**, matching tool output. This intentionally replaces the ranking model's earlier free-form string list; producers must update their JSON shape. Reasons may reorder and presentation whitespace/case may differ, but invented or missing reasons fail.
+- Company limitations must retain every original caveat. Report `research_limitations` must also contain overall ranking limitations and every ranked company's limitations, even for companies omitted from the shortlist. Copy these structured strings rather than paraphrasing; extra limitations are allowed.
+- An empty authoritative ranking remains empty and must carry an explanation. The report preserves exclusions and explains its empty shortlist; it cannot invent a structured recommendation. Nonblank executive summary and conclusion are required.
+
+### Authority, retries and repeated calls
+
+[Runtime state](runtime_context.py) still saves and returns deep copies. The latest **successful** tool save under `hybrid_scoring` is authoritative; a failed call leaves the previous successful result intact. Scoring caching is disabled because identical arguments can refer to different stored research.
+
+New accepted research invalidates prior scoring/ranking/report approvals. A successful scoring save invalidates ranking/report approvals; a successful ranking save invalidates report approval. The final task must not call scoring again, since that requires ranking to pass again first. This is conservative invalidation, not a new execution service.
+
+Thin adapters retrieve canonical models, accept raw JSON or `TaskOutput.pydantic`, call pure validation and return `(False, feedback)` or `(True, validated_model)`. Missing authority produces actionable feedback: run Stock Scoring Tool, or complete `rank_companies` first. Only passing results are saved under `rank_companies` and `generate_final_report`.
+
+Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks now configure `guardrail_max_retries=2`. Offline checks exercise adapter calls and registration; they do not prove actual manager delegation, thread/context propagation, model retry behavior or paid-provider behavior.
+
+```mermaid
+sequenceDiagram
+    participant A as Stock Picker Agent
+    participant T as Stock Scoring Tool
+    participant C as Runtime Context
+    participant G as Ranking Guardrail
+    participant F as Final Report Task
+    participant H as Final Report Guardrail
+    A->>T: Qualitative assessments
+    T->>C: Save authoritative hybrid_scoring
+    A->>G: Ranking output
+    G->>C: Retrieve latest successful scoring
+    alt Changed scores or missing evidence
+        G-->>A: False and correction feedback
+        Note over A,G: CrewAI retries within configured limit
+        A->>G: Corrected ranking
+    else Ranking already matches
+        G-->>A: Consistency checks pass
+    end
+    G->>C: Save accepted rank_companies
+    G-->>F: Accepted structured ranking
+    F->>H: Report with ordered shortlist
+    H->>C: Retrieve accepted ranking
+    alt Changed scores, caveats or shortlist
+        H-->>F: False and correction feedback
+        Note over F,H: CrewAI retries within configured limit
+        F->>H: Corrected report
+    else Report already matches
+        H-->>F: Consistency checks pass
+    end
+    H->>C: Save generate_final_report
+```
+
+Synthetic example, exercised with simulated TaskOutput: Python saves AAA at **63.75**; ranking output changes it to **75.00**; the guard returns `weighted_score must remain 63.75`. A corrected ranking is accepted and its report retains **63.75**. This is offline adapter validation, not a live hierarchical agent run. Retry exhaustion stops task completion; neither new guard adds its own LLM calls.
+
+## Development roadmap and next learning milestone
+
+- **Implemented/tested:** six task guardrails and accepted-result storage; hybrid methodology; deterministic quantitative engine; evidence-bound qualitative input schema; existing weighted/ranking integration. Ten new tests cover rules, missing data, invalid valuation, boundaries/configuration, determinism, peer compatibility, eligibility, evidence identity, override rejection and stored-input integration. Existing adapter tests were updated for its intentional qualitative-only API. Twelve new tests cover rank/report consistency, successful and rejected storage, invalid JSON, exclusions, metadata, shortlist rules and repeated scoring calls.
+- **Next, with approval:** a small execution service wrapping the full run in `research_execution_scope()`, and later Gradio integration.
+- **Deferred:** bounded live validation, financial-provider evaluation, global execution/cost limits and stronger source verification. No observability infrastructure.
+
+Study `calculate_quantitative_scores()` and `rank_hybrid_companies()` in [hybrid_scoring.py](services/hybrid_scoring.py), the narrow [_run adapter](tools/scoring_tool.py), [qualitative/output models](models/ranking.py) and the [10 synthetic tests](tests/test_hybrid_scoring.py). Python computes repeatable arithmetic; the LLM interprets competitive and risk evidence. Context snapshots connect those responsibilities without accepting generated financial facts.
 
 ## Requirements and missing documentation
 
-The five former files under `docs/` are deleted in the working tree: **REQUIREMENTS.md, DESIGN.md, AGENTS_AND_TASKS.md, DATA_SOURCES.md and ROADMAP.md**. They were not recreated because that would undo user deletions. Recommend restoring them from Git and revising their responsibilities after owner agreement, rather than duplicating this overview.
+The five former files under `docs/` are absent (their earlier deletion is preserved): **REQUIREMENTS.md, DESIGN.md, AGENTS_AND_TASKS.md, DATA_SOURCES.md and ROADMAP.md**. They were not recreated; this existing overview contains the current project design and roadmap. Recommend restoring them from Git and revising their responsibilities after owner agreement, rather than duplicating this overview.
 
 Existing requirement IDs remain useful tracking references:
 
 - **SP-F01, SP-F10:** inputs/preferences exist; complete validation/suitability rules remain pending.
-- **SP-F02-SP-F05:** discovery validation, schemas and search adapters exist; source truth and complete research behavior are not verified.
+- **SP-F02-SP-F05:** four research guardrails, schemas and search adapters exist; source truth and complete research behavior are not verified.
 - **SP-F06, SP-F07, SP-F11:** hierarchical configuration, six dependencies and environment-selected LLM references resolve offline.
-- **SP-F08:** Python scoring/tool tested; final-output consistency checks pending.
+- **SP-F08:** hybrid scoring and structured rank/report consistency checks tested; live execution remains unverified.
 - **SP-F09:** report schema exists; end-to-end report acceptance pending.
 - **SP-N01, SP-N05, SP-N10:** shared environment and credential-handling structure exist; no claim of a full security audit.
 - **SP-N02, SP-N03:** use built-in output/usage metrics; a custom execution ledger is not implemented.

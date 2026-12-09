@@ -26,17 +26,17 @@ AWS CLI search needs a CLI version exposing the required AgentCore operation. No
 
 ```powershell
 # Safe configuration-loader check only.
-.venvScriptspython.exe run.py --check-env
+.venv/Scripts/python.exe run.py --check-env
 ```
 
 The launcher can independently start Stock Picker from either directory, but the following commands execute research and require explicit approval before an assistant runs them:
 
 ```powershell
 # From the repository root; illustrative only, not an offline check.
-.venvScriptspython.exe run.py stock-picker --inputs '{"industry":"Semiconductors"}'
+.venv/Scripts/python.exe run.py stock-picker --inputs '{"industry":"Semiconductors"}'
 
 # From projects/stock_picker; same root environment.
-.....venvScriptspython.exe ....
+.....venv/Scripts/python.exe ....
 un.py stock-picker --inputs '{"industry":"Semiconductors"}'
 ```
 
@@ -49,11 +49,11 @@ No Gradio application exists yet. The launcher supports an existing Python entry
 Inspect scripts first; do not run broad smoke/evaluation commands. From the root:
 
 ```powershell
-# Stock Picker regression suite only: 32 tests.
-.venvScriptspython.exe -m unittest discover -s projects/stock_picker/tests -p "test_*.py"
+# Stock Picker regression suite only: 109 tests.
+.venv/Scripts/python.exe -m unittest discover -s projects/stock_picker/tests -p "test_*.py"
 
 # Both existing unit-test suites; no smoke scripts are collected.
-.venvScriptspython.exe -m pytest projects/stock_picker/tests tests -q
+.venv/Scripts/python.exe -m pytest projects/stock_picker/tests tests -q
 ```
 
 Two additional modules load configuration or simulate callbacks/guardrails without calling kickoff:
@@ -63,6 +63,6 @@ Two additional modules load configuration or simulate callbacks/guardrails witho
 
 Run them with `python -m <module>` using the root environment. CrewAI may initialize local SQLite bookkeeping during construction. In this review, its default user-storage path was blocked by the sandbox; temporary `CREWAI_STORAGE_DIR` under ignored `.pytest_cache/` allowed validation. This was a process-only test setting, not a change to root configuration. Verification also blocked network connections and AWS subprocess calls.
 
-**Latest pre-commit results:** all 38 offline unit tests pass (32 Stock Picker and six shared/launcher tests). The stale launcher assertion now checks preserved industry input and injected `current_date`, independent of JSON whitespace. Both configuration validators pass offline; no application behavior was changed.
+**Latest ranking/report results:** all 115 offline unit tests pass (109 Stock Picker and six root tests), up from 103. Twelve new tests cover the final two guardrails. Configuration validation verifies all six guardrails and two retries per task; offline integration validation invokes registered discovery/ranking/report adapters with synthetic data. Network and AWS calls were blocked; no crew kickoff occurred.
 
 **Never use as offline checks:** `smoke_web_search.py`, `smoke_structured_output.py`, `crewai run` or `crewai eval`. They can execute agents, contact AWS and incur costs. Existing smoke scripts are not evidence that live behavior was verified in this review.

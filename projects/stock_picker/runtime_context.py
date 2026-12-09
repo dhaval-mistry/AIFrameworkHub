@@ -9,8 +9,6 @@ from collections.abc import Iterator
 
 from pydantic import BaseModel, Field
 
-from collections.abc import Iterator
-from copy import deepcopy
 
 
 
@@ -96,6 +94,24 @@ def save_validated_result(
     get_research_context()
 
     results = dict(_validated_results.get() or {})
+
+    # Successful saves advance the authority chain; failed attempts never do.
+    # Do not leave accepted reports tied to older research or calculations.
+    if task_name in {
+        "find_trending_companies",
+        "research_financials",
+        "analyze_market",
+        "evaluate_risks",
+    }:
+        stale = ("hybrid_scoring", "rank_companies", "generate_final_report")
+    elif task_name == "hybrid_scoring":
+        stale = ("rank_companies", "generate_final_report")
+    elif task_name == "rank_companies":
+        stale = ("generate_final_report",)
+    else:
+        stale = ()
+    for name in stale:
+        results.pop(name, None)
 
     # Keep a separate snapshot to prevent accidental modification.
     results[task_name] = result.model_copy(deep=True)
