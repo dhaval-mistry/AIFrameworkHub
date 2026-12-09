@@ -1,27 +1,20 @@
-
 """Validate CrewAI structured research output using Pydantic."""
 
-from datetime import date
-
+from shared.dates import research_today
 from shared.environment import REPOSITORY_ROOT, load_environment
 
 load_environment()
 
-from crewai import Agent, Task, Crew, Process
+from crewai import Agent, Crew, Process, Task
 from crewai.project.json_loader import load_json_crew_project
 
 from projects.stock_picker.models.company import CompanyDiscoveryResult
 
-
 # Load the existing Stock Picker configuration.
-project = load_json_crew_project(
-    REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc"
-)
+project = load_json_crew_project(REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc")
 
 # Reuse the actual Company Finder agent.
-agent_config = dict(
-    project.agents["trending_company_finder"].kwargs
-)
+agent_config = dict(project.agents["trending_company_finder"].kwargs)
 
 agent_config["verbose"] = True
 agent_config["max_iter"] = 5
@@ -60,7 +53,7 @@ crew = Crew(
 result = crew.kickoff(
     inputs={
         "industry": "Semiconductors",
-        "current_date": date.today().isoformat(),
+        "current_date": research_today().isoformat(),
     }
 )
 
@@ -68,9 +61,7 @@ result = crew.kickoff(
 structured_output = result.tasks_output[0].pydantic
 
 if structured_output is None:
-    raise RuntimeError(
-        "CrewAI did not produce a Pydantic output."
-    )
+    raise RuntimeError("CrewAI did not produce a Pydantic output.")
 
 print("\n--- Structured Output ---")
 print(structured_output.model_dump_json(indent=2))
@@ -80,11 +71,7 @@ print("Type:", type(structured_output).__name__)
 print("Companies:", len(structured_output.companies))
 
 for company in structured_output.companies:
-    print(
-        company.ticker,
-        company.company_name,
-        "Sources:", len(company.sources)
-    )
+    print(company.ticker, company.company_name, "Sources:", len(company.sources))
 
 print("\n--- Token Usage ---")
 print(crew.usage_metrics)

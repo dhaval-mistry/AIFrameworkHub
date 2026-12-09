@@ -8,7 +8,11 @@ Learn agentic AI frameworks by building practical applications and understanding
 
 The repository contains a JSONC research crew, shared provider adapters, structured output models, hybrid Python/LLM scoring, runtime context, four research guardrails and two ranking/report consistency guardrails. These foundations have offline tests; they are not a completed research application.
 
-The synchronous [execution service](projects/stock_picker/services/execution.py) connects the CLI to a fresh crew and returns only a guardrail-approved report. Its lifecycle is offline-tested; complete live hierarchical research remains unverified. The Gradio portal is planned. No paid requests were made for this change.
+The synchronous [execution service](projects/stock_picker/services/execution.py) connects the CLI to a fresh crew and returns only a guardrail-approved report. Its lifecycle is offline-tested.
+
+The owner reports that the first live attempt confirmed manager delegation, AWS search, guardrails and retries; Discovery failed validation, so complete live research remains unverified.
+
+Publication dates now share a configurable timezone, search evidence is bounded and task outputs explicitly require JSON. The Gradio portal is planned. No paid requests were made while implementing these improvements.
 
 ```mermaid
 flowchart LR

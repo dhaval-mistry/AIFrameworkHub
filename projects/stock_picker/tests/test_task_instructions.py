@@ -7,6 +7,29 @@ from crewai.project.json_loader import load_jsonc_file
 
 
 class TestTaskInstructions(unittest.TestCase):
+    def test_structured_answers_and_discovery_scope_are_explicit(self):
+        root = Path(__file__).resolve().parents[1]
+        crew = load_jsonc_file(root / "crew.jsonc")
+        for task in crew["tasks"]:
+            for field in ("description", "expected_output"):
+                with self.subTest(task=task["name"], field=field):
+                    text = task[field]
+                    for phrase in (
+                        "valid JSON object",
+                        "output_pydantic schema",
+                        "introductory text",
+                        "Markdown fences",
+                        "closing commentary",
+                    ):
+                        self.assertIn(phrase, text)
+            self.assertIn("format-only retry", task["description"])
+        discovery = crew["tasks"][0]["description"]
+        self.assertIn("three search results", discovery)
+        self.assertIn("Do not collect detailed financial metrics", discovery)
+        manager = load_jsonc_file(root / "agents" / "research_manager.jsonc")
+        self.assertIn("valid JSON object", manager["backstory"])
+        self.assertIn("do not delegate or repeat web searches", manager["backstory"])
+
     def test_tasks_use_runtime_date_and_financials_require_latest_available_period(
         self,
     ):

@@ -1,9 +1,10 @@
-
 """Structured financial research output models."""
 
 from datetime import date
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from shared.dates import publication_date
 
 from .common import ResearchSource
 
@@ -21,9 +22,7 @@ class CompanyFinancials(BaseModel):
     period_end_date: date | None = None
     publication_date: date | None = None
 
-    currency: str = Field(
-        description="Reporting currency, such as USD."
-    )
+    currency: str = Field(description="Reporting currency, such as USD.")
 
     revenue_millions: float | None = None
     revenue_growth_yoy_pct: float | None = None
@@ -43,21 +42,20 @@ class CompanyFinancials(BaseModel):
 
     valuation_date: date | None = None
 
-    financial_strengths: list[str] = Field(
-        default_factory=list
-    )
+    financial_strengths: list[str] = Field(default_factory=list)
 
-    financial_weaknesses: list[str] = Field(
-        default_factory=list
-    )
+    financial_weaknesses: list[str] = Field(default_factory=list)
 
-    sources: list[ResearchSource] = Field(
-        min_length=1
-    )
+    sources: list[ResearchSource] = Field(min_length=1)
 
-    limitations: list[str] = Field(
-        default_factory=list
-    )
+    limitations: list[str] = Field(default_factory=list)
+
+    @field_validator("publication_date", mode="before")
+    @classmethod
+    def normalize_publication(cls, value):
+        # Fiscal period-end and valuation dates are calendar dates, not
+        # publication instants; only publication_date is normalized here.
+        return publication_date(value)
 
 
 class FinancialResearchResult(BaseModel):
@@ -68,6 +66,4 @@ class FinancialResearchResult(BaseModel):
 
     companies: list[CompanyFinancials]
 
-    limitations: list[str] = Field(
-        default_factory=list
-    )
+    limitations: list[str] = Field(default_factory=list)

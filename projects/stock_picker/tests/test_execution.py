@@ -1,7 +1,6 @@
 """Offline service tests; only the final test uses native synchronous kickoff."""
 
 import unittest
-from datetime import date
 from unittest.mock import Mock, patch
 
 from crewai import Agent, Crew, Task
@@ -19,6 +18,7 @@ from projects.stock_picker.runtime_context import (
     save_validated_result,
 )
 from projects.stock_picker.services.execution import execute_stock_picker
+from shared.dates import research_today
 
 DEFAULTS = {
     "company_count": 5,
@@ -77,10 +77,10 @@ class TestExecution(unittest.TestCase):
             **DEFAULTS,
             "industry": "Technology",
             "news_days": 30,
-            "current_date": date.today().isoformat(),
+            "current_date": research_today().isoformat(),
         }
         self.crew.kickoff.assert_called_once_with(inputs=expected)
-        self.assertEqual(result.research_date, date.today())
+        self.assertEqual(result.research_date, research_today())
         self.assertIsInstance(result, InvestmentResearchReport)
         self.env.assert_called_once_with()
         self.assertEqual(self.loader.call_args.args[0].name, "crew.jsonc")
@@ -107,7 +107,7 @@ class TestExecution(unittest.TestCase):
 
     def test_no_approved_report_does_not_fall_back_to_raw_output(self):
         self.crew.kickoff.side_effect = lambda **kwargs: report_for(
-            {**DEFAULTS, "industry": "Technology", "current_date": date.today()}
+            {**DEFAULTS, "industry": "Technology", "current_date": research_today()}
         )
         with self.assertRaisesRegex(RuntimeError, "guardrail-approved final report"):
             execute_stock_picker({"industry": "Technology"})
@@ -125,7 +125,11 @@ class TestExecution(unittest.TestCase):
 
     def test_loader_failure_restores_enclosing_context(self):
         with research_execution_scope():
-            enclosing = {**DEFAULTS, "industry": "Outer", "current_date": date.today()}
+            enclosing = {
+                **DEFAULTS,
+                "industry": "Outer",
+                "current_date": research_today(),
+            }
             initialize_research_context(enclosing)
             save_validated_result("generate_final_report", report_for(enclosing))
             self.loader.side_effect = RuntimeError("Synthetic configuration failure")

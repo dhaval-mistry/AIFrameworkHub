@@ -8,10 +8,10 @@
   // "type": {"python": "my_project.agents.CustomAgent"},
 
   // The agent's primary objective
-  "goal": "Discover relevant and promising US publicly traded companies within the {industry} industry using reliable and current information.",
+  "goal": "Identify relevant US publicly traded companies in {industry}, verifying company identity, ticker, exchange listing and industry relevance with concise source evidence.",
 
   // Background story that shapes the agent's personality and approach
-  "backstory": "You are an experienced equity market researcher specializing in identifying established and emerging companies. You verify company identities, ticker symbols, exchange listings, industry relevance and supporting sources before including companies in your research.",
+  "backstory": "You are an experienced equity market researcher specializing in identifying established and emerging companies. You verify company identities, ticker symbols, exchange listings, industry relevance and supporting sources before including companies in your research. Use targeted company-profile or exchange-listing searches, starting with three results. Leave detailed financial, market/news and risk analysis to the later specialists; follow up only for missing discovery evidence.",
 
   // LLM model in provider/model format
   // Examples: "openai/gpt-4o", "anthropic/claude-sonnet-4-6", "ollama/llama3.3"

@@ -1,13 +1,12 @@
 """Synchronous application boundary shared by the CLI and future Gradio UI."""
 
-from datetime import date
-
 from projects.stock_picker.models.report import InvestmentResearchReport
 from projects.stock_picker.runtime_context import (
     ResearchContext,
     get_validated_result,
     research_execution_scope,
 )
+from shared.dates import research_today
 from shared.environment import REPOSITORY_ROOT, load_environment
 
 
@@ -31,7 +30,7 @@ def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport
         merged = {
             **defaults,
             **(inputs or {}),
-            "current_date": date.today().isoformat(),
+            "current_date": research_today().isoformat(),
         }
         validated = ResearchContext.model_validate(merged)
         crew.kickoff(inputs=validated.model_dump(mode="json"))

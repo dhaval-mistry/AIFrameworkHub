@@ -2,7 +2,7 @@
 
 [Home](../README.md) | [Setup](GETTING_STARTED.md) | [Stock Picker](../projects/stock_picker/README.md)
 
-Reviewed against the working tree on **2026-12-08**. **Implemented** means code exists; **tested** means the stated offline check passed; **planned** means not connected or not implemented. Offline checks do not establish live provider behavior.
+Reviewed against the working tree on **2026-12-09**. **Implemented** means code exists; **tested** means the stated offline check passed; **planned** means not connected or not implemented. Offline checks do not establish live provider behavior.
 
 ## Shared architecture
 
@@ -28,7 +28,7 @@ One root UV environment and configuration serve the current project. There is no
 
 - [Root loader](../shared/environment.py) anchors `.env` to the repository, overriding matching process settings and preserving variables absent from the file.
 - [Launcher](../run.py) loads settings before importing CrewAI, sets the root working directory, parses JSON inputs and calls the execution service.
-- [Execution service](../projects/stock_picker/services/execution.py) loads settings for independent callers too, builds a fresh crew with native `load_crew()`, overlays user inputs on JSONC defaults, forces the host's current date and validates with `ResearchContext` before kickoff.
+- [Execution service](../projects/stock_picker/services/execution.py) loads settings for independent callers too, builds a fresh crew with native `load_crew()`, overlays user inputs on JSONC defaults, forces the current date in `RESEARCH_TIMEZONE` (default `America/Los_Angeles`) and validates with `ResearchContext` before kickoff.
 - [Project model configuration](../projects/stock_picker/llm_config.py) constructs separate specialist and manager objects from `STOCK_PICKER_MODEL` and `STOCK_PICKER_MANAGER_MODEL`.
 - [Shared factory](../shared/frameworks/crewai/llm_factory.py) uses native `LLM(...)` for other models and a narrow subclass for `bedrock/deepseek.v3.2`.
 
@@ -42,7 +42,7 @@ Use AWS profiles/sessions locally and IAM roles in a future deployment. Never pu
 
 Why CLI temporarily? CrewAI 1.15.50's Bedrock extra constrains boto3 to `~=1.43.46`. The adapter avoids upgrading the shared SDK merely to access a newer AgentCore operation. This is the rationale recorded in code; the review did not compare SDK service models or verify live operation availability.
 
-[The CrewAI tool](../shared/frameworks/crewai/tools/web_search.py) validates 1-10 results, calls the service and returns JSON. The provider service has no CrewAI dependency, so another framework can reuse it. Requires a compatible AWS CLI, permissions and credentials; search is not financial fact verification.
+[The CrewAI tool](../shared/frameworks/crewai/tools/web_search.py) validates 1-10 results (default three), calls the service and returns JSON. The provider service has no CrewAI dependency, so another framework can reuse it. Requires a compatible AWS CLI, permissions and credentials; search is not financial fact verification.
 
 ## Native framework versus application behavior
 
@@ -89,6 +89,12 @@ The existing input model is the single validation source: nonblank industry, int
 
 The focused native test uses a small **sequential** crew with mocked `Agent.execute_task` responses. It exercises synchronous kickoff, the registered initialization callback, task processing, the final-report guardrail, one rejection/retry and cleanup. It establishes same-call-context access on that path. It does not establish hierarchical delegation, worker/timeout context propagation, live provider behavior or concurrent Gradio execution. Other service tests mock kickoff and verify the application boundary only.
 
+## Publication dates and bounded evidence
+
+[Shared date helpers](../shared/dates.py) use standard-library `ZoneInfo`. Runtime dates, search publication dates, source models and financial publication dates use the same configured calendar. Aware timestamps are converted before deriving dates; date-only values remain unchanged. Source models retain the original instant. Guardrails continue comparing calendar dates without a one-day tolerance.
+
+The AWS adapter preserves metadata, normalizes `publishedAt` and caps each result's `text` at `WEB_SEARCH_MAX_TEXT_CHARS` (default 2,000). This bounds model-visible text, not AWS response size or search cost. Truncation is explicit and may require a targeted follow-up. See [format handling and retry findings](../projects/stock_picker/README.md#first-live-execution-improvements) for the installed CrewAI behavior and its limits.
+
 ## Learning priorities
 
 1. **Framework concepts:** trace JSONC references into the manager, task context, tools, callbacks and guardrail return values.
@@ -96,4 +102,4 @@ The focused native test uses a small **sequential** crew with mocked `Agent.exec
 3. **State:** study [runtime context](../projects/stock_picker/runtime_context.py), especially cleanup and copy-on-save/read.
 4. **Supporting code:** dotenv loading, CLI arguments and JSON serialization support the lesson; avoid turning them into a configuration framework.
 
-Four research guardrails now store approved snapshots. The hybrid scorer combines Python-derived financial/growth/valuation scores with two evidence-bound agent judgments, then reuses the weighted ranking service. See the [hybrid design and worked example](../projects/stock_picker/README.md#hybrid-scoring-design). Ranking/report consistency guards now compare structured outputs to saved authority without recalculation. Successful research/scoring/ranking updates invalidate stale downstream approvals. The execution service is implemented; live hierarchical delegation and worker-context behavior remain unverified. The [project walkthrough](../projects/stock_picker/README.md#guided-code-walkthrough) covers the flow in detail.
+Four research guardrails now store approved snapshots. The hybrid scorer combines Python-derived financial/growth/valuation scores with two evidence-bound agent judgments, then reuses the weighted ranking service. See the [hybrid design and worked example](../projects/stock_picker/README.md#hybrid-scoring-design). Ranking/report consistency guards now compare structured outputs to saved authority without recalculation. Successful research/scoring/ranking updates invalidate stale downstream approvals. The execution service is implemented. The owner reports successful delegation, search, guardrails and retries in the first live attempt; full end-to-end completion and worker-context behavior remain unverified. The [project walkthrough](../projects/stock_picker/README.md#guided-code-walkthrough) covers the flow in detail.

@@ -6,15 +6,17 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 ## Implementation status
 
-Reviewed **2026-12-08**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
+Reviewed **2026-12-09**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 120 Stock Picker tests and seven root tests pass (127 total), including ten new execution/CLI tests and the two earlier date/invalidation regression tests. Both validators pass with workspace-local storage. A focused native synchronous crew uses mocked agent responses; no live research or paid requests were executed.
+**Offline tested:** 130 Stock Picker tests and seven root tests pass (137 total). Both configuration validators pass. Ten new regressions cover timezone boundaries, bounded search results, strict instructions and native structured-finalization behavior. No paid calls were made for these improvements.
+
+**Owner-reported live findings:** the first hierarchical attempt confirmed delegation, AWS search, guardrail invocation and automatic retries. Discovery failed validation; a complete approved research report has not yet been live-verified.
 
 **Implemented:** a scoped synchronous execution service and CLI integration. **Planned:** Gradio portal. Configured tools and passing unit tests do not establish end-to-end research quality.
 
 ## Inputs and expected outputs
 
-Inputs: industry; company count (default 5); news days (90); risk tolerance (Moderate); investment horizon (Long). The execution service injects `current_date` from the host date and replaces any caller-supplied date. Native CLI execution bypasses this service. Every task explicitly uses `{current_date}` as its as-of date; financial research must verify the latest reporting period published on or before that date and disclose when it cannot be verified.
+Inputs: industry; company count (default 5); news days (90); risk tolerance (Moderate); investment horizon (Long). The execution service injects `current_date` from the configured research timezone (default `America/Los_Angeles`) and replaces any caller-supplied date. Native CLI execution bypasses this service. Every task explicitly uses `{current_date}` as its as-of date; financial research must verify the latest reporting period published on or before that date and disclose when it cannot be verified.
 
 Example request: **Semiconductors / 5 companies / 90 days / Moderate / Long**. No sample here represents live research.
 
@@ -136,7 +138,7 @@ Successful saves invalidate the complete downstream suffix of discovery -> finan
 
 Thin adapters retrieve canonical models, accept raw JSON or `TaskOutput.pydantic`, call pure validation and return `(False, feedback)` or `(True, validated_model)`. Missing authority produces actionable feedback: run Stock Scoring Tool, or complete `rank_companies` first. Only passing results are saved under `rank_companies` and `generate_final_report`.
 
-Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks now configure `guardrail_max_retries=2`. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. It does not verify manager delegation, worker-context propagation or paid-provider behavior.
+Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks now configure `guardrail_max_retries=2`. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. Those offline checks do not verify manager delegation, worker-context propagation or paid-provider behavior; the separate first live findings above are owner-reported.
 
 ```mermaid
 sequenceDiagram
@@ -177,7 +179,7 @@ Synthetic example, exercised with simulated TaskOutput: Python saves AAA at **63
 
 - **Implemented/tested:** six task guardrails and accepted-result storage; hybrid methodology; deterministic quantitative engine; evidence-bound qualitative input schema; existing weighted/ranking integration. Ten new tests cover rules, missing data, invalid valuation, boundaries/configuration, determinism, peer compatibility, eligibility, evidence identity, override rejection and stored-input integration. Existing adapter tests were updated for its intentional qualitative-only API. Twelve new tests cover rank/report consistency, successful and rejected storage, invalid JSON, exclusions, metadata, shortlist rules and repeated scoring calls.
 - **Implemented/offline-tested:** `execute_stock_picker()` wraps the full request, returns only the saved approved final report and resets state on success/failure. CLI JSON parsing and readable approved-report output use the same service.
-- **Next, with approval:** live hierarchical validation, then Gradio integration.
+- **Next, with approval:** rerun discovery with these improvements, validate a complete hierarchical report, then Gradio integration.
 - **Deferred:** bounded live validation, financial-provider evaluation, global execution/cost limits and stronger source verification. No observability infrastructure.
 
 Study `calculate_quantitative_scores()` and `rank_hybrid_companies()` in [hybrid_scoring.py](services/hybrid_scoring.py), the narrow [_run adapter](tools/scoring_tool.py), [qualitative/output models](models/ranking.py) and the [10 synthetic tests](tests/test_hybrid_scoring.py). Python computes repeatable arithmetic; the LLM interprets competitive and risk evidence. Context snapshots connect those responsibilities without accepting generated financial facts.
@@ -205,3 +207,32 @@ The latest owner direction excludes observability infrastructure; earlier extern
 Use the [PowerShell examples](../../docs/GETTING_STARTED.md#launcher-behavior). Only `--inputs` and `--help` are accepted for `stock-picker`; native CrewAI CLI flags are no longer forwarded. The service returns an `InvestmentResearchReport`, not raw `CrewOutput`. It fails if the final guardrail has not saved approval. The CLI prints the complete approved model as indented JSON and gives concise errors without echoing input values or provider exceptions. Native CrewAI verbose task output can still appear before the final report.
 
 A future Gradio handler can call `execute_stock_picker({"industry": "Semiconductors"})` directly. It does not need CLI parsing or a working-directory change. The service loads root settings before provider construction. Scope cleanup restores both context tokens even when loading, validation or kickoff fails. This is synchronous execution; no application worker queue or async API is introduced. See the [lifecycle diagram and native/custom boundary](../../docs/ARCHITECTURE.md#application-execution-lifecycle).
+
+## First live execution improvements
+
+### Strict JSON and native retries
+
+The manager and all six tasks now explicitly require one JSON object matching the configured `output_pydantic` schema: no introduction, Markdown fences or closing commentary. Discovery focuses on identity, ticker, exchange and industry evidence; later specialists own financial, market/news and risk analysis.
+
+Installed CrewAI **1.15.50** source explains the format failure:
+
+- `Task._execute_core()` sends a string directly to registered guardrails before task-level conversion. A configured `output_pydantic` alone does not guarantee that the first guardrail sees a model.
+- `AgentExecutor._structured_final_answer()` can make an extra schema-constrained call over the same conversation, without research/delegation tools, when schema fitting fails. This can repair formatting without new research, but still costs an LLM call.
+- Its `_fit_response_model()` helper recognizes JSON embedded in prose. The finalizer then returns the original prose unchanged, so our strict raw-JSON guardrail can still reject it. An offline regression pins this observed behavior.
+- On guardrail failure, `Task._invoke_guardrail_function()` re-executes the agent with the prior output and feedback. In a hierarchy the manager may delegate again. Native post-output converters can extract/refit JSON, but the initial guardrail path runs first; setting a converter alone does not change that order.
+
+**Simplest approach:** retain native handling and strict validation, require JSON in task/delegation instructions, and tell the manager to reuse existing evidence for format-only corrections. Missing or invalid evidence still warrants research. These are behavioral instructions, not a guarantee against repeated searches. No custom parsing or retry framework was added; all six guardrails retain two retries.
+
+### One publication calendar
+
+`RESEARCH_TIMEZONE` defaults to `America/Los_Angeles`. [Shared helpers](../../shared/dates.py) use `ZoneInfo` for the runtime date and timezone-aware publication instants. For the December 8 research date, both `2026-12-09T00:00:00Z` and `2026-12-09T00:27:00Z` normalize to December 8; `2026-12-09T08:00:00Z` normalizes to December 9 and is rejected as future-dated.
+
+The AWS adapter keeps original `publishedAt`, adding `published_date` and `publication_timezone`. `ResearchSource` retains an aware `published_timestamp` and derives its date from that timestamp when supplied. It also accepts an aware timestamp through the older `published_date` field and preserves it. Financial publication dates use the same conversion; fiscal period-end and valuation calendar dates are unchanged. Sources shared by market/risk research receive the same normalization.
+
+Date-only values are never shifted. Naive timestamps without offsets are rejected rather than guessed. Future-date checks still compare against the research calendar date, with no tolerance day; they do not enforce a same-day intraday cutoff. Losing a timestamp upstream cannot be repaired from a date-only value.
+
+### Smaller, targeted searches
+
+The service and tool now default to **three** results; agents can request up to ten through the existing tool schema. `WEB_SEARCH_MAX_TEXT_CHARS` defaults to **2,000 characters per result**. The adapter caps only `text`, retaining title, URL and publication metadata, and adds `text_truncated`.
+
+Truncated evidence may omit relevant details: make a more targeted follow-up query before relying on an incomplete extract. This reduces model-visible context, not the amount AWS returns or guaranteed search cost. The field mapping follows the [AWS response contract](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api-reference.html).
