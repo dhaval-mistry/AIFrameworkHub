@@ -1,0 +1,359 @@
+{
+  // Display name for this crew
+  "name": "stock_picker",
+
+  // Agents to include — each must have a matching agents/<name>.jsonc file
+  "agents": ["trending_company_finder", "financial_researcher", "market_intelligence_analyst", "risk_analyst", "stock_picker"],
+
+  // Task definitions — executed in order for sequential process
+  "tasks": [
+    {
+      // Task identifier
+      "name": "find_trending_companies",
+
+      // What the task should accomplish
+      // Use {placeholder} inputs here; crewai run prompts for missing values
+      "description": "Research the {industry} industry and identify up to {company_count} relevant US publicly traded companies. Verify company names, ticker symbols, exchange listings, industry relevance and reasons for inclusion.",
+
+      // Clear definition of what the output should look like
+      "expected_output": "A structured list of verified companies containing company name, ticker symbol, stock exchange, business overview, industry relevance, reason for inclusion and supporting source links.",
+
+      // Optional task guardrail(s) validate output before completion
+      // Use "guardrail" for one rule or "guardrails" for many
+      // Failed guardrails retry up to guardrail_max_retries times
+      // "guardrail": "Every factual claim needs context support.",
+      // "guardrails": [
+      //   "Every factual claim must be supported by context.",
+      //   "The answer must match the expected output format."
+      // ],
+      "guardrail": {
+        "python": "guardrails.company_discovery.company_discovery_guardrail"
+      },
+      "guardrail_max_retries": 2,
+      // "guardrail_max_retries": 2,
+
+      // Advanced task options:
+      // Docs: https://docs.crewai.com/concepts/tasks
+      // "type": "ConditionalTask",
+      // "condition": { "python": "my_project.conditions.should_run" },
+      // "output_json": { "python": "my_project.models.ReportOutput" },
+      // "output_pydantic": null,
+      // "response_model": null,
+      // "converter_cls": { "python": "my_project.converters.CustomConverter" },
+      // "markdown": false,
+      // "artifact": {"identifier": "report", "title": "Report", "kind": "markdown"},
+      // "input_files": { "brief": "data/brief.txt" },
+      // "security_config": {},
+
+      "output_pydantic": {
+        "python": "models.company.CompanyDiscoveryResult"
+      },
+
+      // Which agent handles this task
+      "agent": "trending_company_finder"
+
+      // "tools": [],
+      // "human_input": false,
+      // "async_execution": false
+
+    }
+,
+    {
+      // Task identifier
+      "name": "research_financials",
+
+      // What the task should accomplish
+      // Use {placeholder} inputs here; crewai run prompts for missing values
+      "description": "Analyze the financial performance of the companies identified during discovery. Evaluate revenue, earnings, profitability, margins, debt, cash flow, growth and valuation using verified financial sources. Clearly identify missing or incomparable data.",
+
+      // Clear definition of what the output should look like
+      "expected_output": "A structured financial analysis for each company containing key financial metrics, reporting periods, valuation indicators, financial strengths, weaknesses, data limitations and supporting citations.",
+
+      // Optional task guardrail(s) validate output before completion
+      // Use "guardrail" for one rule or "guardrails" for many
+      // Failed guardrails retry up to guardrail_max_retries times
+      // "guardrail": "Every factual claim needs context support.",
+      // "guardrails": [
+      //   "Every factual claim must be supported by context.",
+      //   "The answer must match the expected output format."
+      // ],
+      // "guardrail_max_retries": 2,
+
+      // Advanced task options:
+      // Docs: https://docs.crewai.com/concepts/tasks
+      // "type": "ConditionalTask",
+      // "condition": { "python": "my_project.conditions.should_run" },
+      // "output_json": { "python": "my_project.models.ReportOutput" },
+      // "output_pydantic": null,
+      // "response_model": null,
+      // "converter_cls": { "python": "my_project.converters.CustomConverter" },
+      // "markdown": false,
+      // "artifact": {"identifier": "report", "title": "Report", "kind": "markdown"},
+      // "input_files": { "brief": "data/brief.txt" },
+      // "security_config": {},
+
+      "output_pydantic": {
+        "python": "models.financial.FinancialResearchResult"
+      },
+
+      // Which agent handles this task
+      "agent": "financial_researcher",
+
+      // Task outputs used as context
+      "context": ["find_trending_companies"]
+
+      // "tools": [],
+      // "human_input": false,
+      // "async_execution": false
+    }
+,
+    {
+      // Task identifier
+      "name": "analyze_market",
+
+      // What the task should accomplish
+      // Use {placeholder} inputs here; crewai run prompts for missing values
+      "description": "Research recent company news from the last {news_days} days, industry trends, market demand, competitive positioning, business developments and potential growth catalysts for each identified company.",
+
+      // Clear definition of what the output should look like
+      "expected_output": "A company-by-company market intelligence report containing recent developments, industry outlook, competitive advantages, growth opportunities, market challenges and dated source links.",
+
+      // Optional task guardrail(s) validate output before completion
+      // Use "guardrail" for one rule or "guardrails" for many
+      // Failed guardrails retry up to guardrail_max_retries times
+      // "guardrail": "Every factual claim needs context support.",
+      // "guardrails": [
+      //   "Every factual claim must be supported by context.",
+      //   "The answer must match the expected output format."
+      // ],
+      // "guardrail_max_retries": 2,
+
+      // Advanced task options:
+      // Docs: https://docs.crewai.com/concepts/tasks
+      // "type": "ConditionalTask",
+      // "condition": { "python": "my_project.conditions.should_run" },
+      // "output_json": { "python": "my_project.models.ReportOutput" },
+      // "output_pydantic": null,
+      // "response_model": null,
+      // "converter_cls": { "python": "my_project.converters.CustomConverter" },
+      // "markdown": false,
+      // "artifact": {"identifier": "report", "title": "Report", "kind": "markdown"},
+      // "input_files": { "brief": "data/brief.txt" },
+      // "security_config": {},
+      "output_pydantic": {
+        "python": "models.market.MarketAnalysisResult"
+      },
+
+      // Which agent handles this task
+      "agent": "market_intelligence_analyst",
+
+      // Task outputs used as context
+      "context": ["find_trending_companies", "research_financials"]
+
+      // "tools": [],
+      // "human_input": false,
+      // "async_execution": false
+    }
+,
+    {
+      // Task identifier
+      "name": "evaluate_risks",
+
+      // What the task should accomplish
+      // Use {placeholder} inputs here; crewai run prompts for missing values
+      "description": "Independently review financial and market research. Challenge positive assumptions, investigate conflicting evidence and identify financial, operational, regulatory, competitive and valuation risks for each company.",
+
+      // Clear definition of what the output should look like
+      "expected_output": "A structured risk assessment for each company containing key risks, severity, supporting evidence, bear case, contradictory findings and unresolved research gaps.",
+
+      // Optional task guardrail(s) validate output before completion
+      // Use "guardrail" for one rule or "guardrails" for many
+      // Failed guardrails retry up to guardrail_max_retries times
+      // "guardrail": "Every factual claim needs context support.",
+      // "guardrails": [
+      //   "Every factual claim must be supported by context.",
+      //   "The answer must match the expected output format."
+      // ],
+      // "guardrail_max_retries": 2,
+
+      // Advanced task options:
+      // Docs: https://docs.crewai.com/concepts/tasks
+      // "type": "ConditionalTask",
+      // "condition": { "python": "my_project.conditions.should_run" },
+      // "output_json": { "python": "my_project.models.ReportOutput" },
+      // "output_pydantic": null,
+      // "response_model": null,
+      // "converter_cls": { "python": "my_project.converters.CustomConverter" },
+      // "markdown": false,
+      // "artifact": {"identifier": "report", "title": "Report", "kind": "markdown"},
+      // "input_files": { "brief": "data/brief.txt" },
+      // "security_config": {},
+      "output_pydantic": {
+        "python": "models.risk.RiskAnalysisResult"
+      },
+
+      // Which agent handles this task
+      "agent": "risk_analyst",
+
+      // Task outputs used as context
+      "context": ["find_trending_companies", "research_financials", "analyze_market"]
+
+      // "tools": [],
+      // "human_input": false,
+      // "async_execution": false
+    }
+,
+    {
+      // Task identifier
+      "name": "rank_companies",
+
+      // What the task should accomplish
+      // Use {placeholder} inputs here; crewai run prompts for missing values
+      "description": "Compare companies using validated financial research, market intelligence and independent risk assessments. Apply predefined scoring criteria and evaluate suitability based on {risk_tolerance} risk tolerance and {investment_horizon} investment horizon. Use deterministic Python scoring rather than inventing numerical results.",
+
+      // Clear definition of what the output should look like
+      "expected_output": "A comparative company ranking containing component assessments, calculated weighted scores, evidence-based explanations, suitability assessments, missing-data limitations and up to three qualified research candidates.",
+
+      // Optional task guardrail(s) validate output before completion
+      // Use "guardrail" for one rule or "guardrails" for many
+      // Failed guardrails retry up to guardrail_max_retries times
+      // "guardrail": "Every factual claim needs context support.",
+      // "guardrails": [
+      //   "Every factual claim must be supported by context.",
+      //   "The answer must match the expected output format."
+      // ],
+      // "guardrail_max_retries": 2,
+
+      // Advanced task options:
+      // Docs: https://docs.crewai.com/concepts/tasks
+      // "type": "ConditionalTask",
+      // "condition": { "python": "my_project.conditions.should_run" },
+      // "output_json": { "python": "my_project.models.ReportOutput" },
+      // "output_pydantic": null,
+      // "response_model": null,
+      // "converter_cls": { "python": "my_project.converters.CustomConverter" },
+      // "markdown": false,
+      // "artifact": {"identifier": "report", "title": "Report", "kind": "markdown"},
+      // "input_files": { "brief": "data/brief.txt" },
+      // "security_config": {},
+      "output_pydantic": {
+        "python": "models.ranking.StockRankingResult"
+      },
+
+      // Which agent handles this task
+      "agent": "stock_picker",
+
+      // Task outputs used as context
+      "context": ["find_trending_companies", "research_financials", "analyze_market", "evaluate_risks"]
+
+      // "tools": [],
+      // "human_input": false,
+      // "async_execution": false
+    }
+,
+    {
+      // Task identifier
+      "name": "generate_final_report",
+
+      // What the task should accomplish
+      // Use {placeholder} inputs here; crewai run prompts for missing values
+      "description": "Consolidate validated research and company rankings into a professional investment research report. Present financial performance, market opportunities, bull and bear cases, risks, scoring explanations and shortlisted research candidates. Clearly disclose data limitations and avoid definitive trading instructions.",
+
+      // Clear definition of what the output should look like
+      "expected_output": "A Markdown investment research report containing an executive summary, company profiles, financial comparison, rankings, scoring methodology, bull and bear cases, key risks, up to three research candidates, citations and research limitations.",
+
+      // Optional task guardrail(s) validate output before completion
+      // Use "guardrail" for one rule or "guardrails" for many
+      // Failed guardrails retry up to guardrail_max_retries times
+      // "guardrail": "Every factual claim needs context support.",
+      // "guardrails": [
+      //   "Every factual claim must be supported by context.",
+      //   "The answer must match the expected output format."
+      // ],
+      // "guardrail_max_retries": 2,
+
+      // Advanced task options:
+      // Docs: https://docs.crewai.com/concepts/tasks
+      // "type": "ConditionalTask",
+      // "condition": { "python": "my_project.conditions.should_run" },
+      // "output_json": { "python": "my_project.models.ReportOutput" },
+      // "output_pydantic": null,
+      // "response_model": null,
+      // "converter_cls": { "python": "my_project.converters.CustomConverter" },
+      // "markdown": false,
+      // "artifact": {"identifier": "report", "title": "Report", "kind": "markdown"},
+      // "input_files": { "brief": "data/brief.txt" },
+      // "security_config": {},
+      "output_pydantic": {
+        "python": "models.report.InvestmentResearchReport"
+      },
+
+      // Which agent handles this task
+      "agent": "stock_picker",
+
+      // Task outputs used as context
+      "context": ["find_trending_companies", "research_financials", "analyze_market", "evaluate_risks", "rank_companies"]
+
+      // "tools": [],
+      // "human_input": false,
+      // "async_execution": false
+    }
+
+  ],
+
+  // Execution process
+  // "sequential" — tasks run in order, each receiving prior task outputs
+  // "hierarchical" — a manager agent delegates tasks (requires manager_llm)
+  "process": "hierarchical",
+
+  // Enable verbose logging during execution
+  "verbose": true,
+
+  // Enable crew memory — persists context and learnings across tasks
+  "memory": false,
+
+  // Automatically plan the execution strategy before running tasks
+  "planning": false,
+
+  // LLM for the planning step (used when planning is true)
+  // "planning_llm": "openai/gpt-4o",
+
+  // LLM for the manager agent (required when process is "hierarchical")
+  // "manager_llm": "openai/gpt-4o",
+
+  // Crew-level LLM fields also accept object form for custom endpoints
+  // "chat_llm": {"model": "llama3", "provider": "ollama", "base_url": "http://localhost:11434"},
+
+  // Advanced crew options:
+  // Docs: https://docs.crewai.com/concepts/crews
+  // For hierarchical crews, manager_agent can reference an agents/<name>.jsonc file
+  // that is not included in the "agents" list.
+  "manager_agent": "research_manager",
+  // "before_kickoff_callbacks": [{"python": "my_project.callbacks.before_kickoff"}],
+  "before_kickoff_callbacks": [
+    {
+        "python": "lifecycle.initialize_research_context"
+    }
+  ],
+  // "after_kickoff_callbacks": [{"python": "my_project.callbacks.after_kickoff"}],
+  // "function_calling_llm": "openai/gpt-4o-mini",
+  // "max_rpm": null,
+  // "cache": true,
+  // "knowledge_sources": [],
+  // "embedder": {},
+  // "output_log_file": "crew.log",
+  // "stream": false,
+  // "tracing": false,
+  // "security_config": {},
+
+  // Optional runtime input defaults.
+  // Use {placeholder} in agent or task text, for example:
+  // "description": "Research {topic} and write a brief"
+  // `crewai run` prompts for any placeholders missing from this object.
+  "inputs": {
+    "company_count": 5,
+    "news_days": 90,
+    "risk_tolerance": "Moderate",
+    "investment_horizon": "Long"
+  }
+}

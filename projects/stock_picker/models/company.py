@@ -1,0 +1,70 @@
+
+"""Structured output models for company discovery."""
+
+from datetime import date
+
+from pydantic import BaseModel, Field
+
+from .common import ResearchSource
+
+
+class CompanyCandidate(BaseModel):
+    """Represent a publicly traded company selected for research."""
+
+    company_name: str = Field(
+        description="Official company name."
+    )
+
+    ticker: str = Field(
+        description="Stock market ticker symbol."
+    )
+
+    exchange: str = Field(
+        description="Stock exchange where the company is listed."
+    )
+
+    industry: str = Field(
+        description="Primary industry of the company."
+    )
+
+    business_summary: str = Field(
+        description="Brief explanation of the company's business."
+    )
+
+    discovery_reason: str = Field(
+        description="Why this company is relevant to the research."
+    )
+
+    recent_developments: list[str] = Field(
+        description="Recent developments supporting company selection."
+    )
+
+    sources: list[ResearchSource] = Field(
+        min_length=1,
+        description="Evidence supporting the company selection."
+    )
+
+
+class CompanyDiscoveryResult(BaseModel):
+    """Structured output produced by the Company Finder agent."""
+
+    research_date: date = Field(
+        description="Date on which the research was conducted."
+    )
+
+    industry: str = Field(
+        description="Industry requested by the user."
+    )
+
+    industry_summary: str = Field(
+        description="Summary of current industry trends."
+    )
+
+    companies: list[CompanyCandidate] = Field(
+        description="Publicly traded companies selected for further research."
+    )
+
+    limitations: list[str] = Field(
+        default_factory=list,
+        description="Missing information or research limitations."
+    )

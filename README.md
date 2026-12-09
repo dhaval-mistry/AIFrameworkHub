@@ -1,36 +1,35 @@
 # AIFrameworkHub
 
-Explore AI frameworks through practical applications in a lightweight Python portal.
+Learn agentic AI frameworks by building practical applications and understanding how they execute.
 
-The first project is **Stock Picker**: a company research assistant using CrewAI, Claude on AWS Bedrock, and Gradio. Future projects are a longer-term goal; current work focuses exclusively on Stock Picker.
+**Stock Picker** is the first application: company research using CrewAI, AWS Bedrock (including DeepSeek V3.2), and AWS AgentCore Web Search. A shared Gradio portal and further frameworks are future work.
 
-## Project status
+## Current status
 
-**Planning and documentation.** Dependencies and design documents exist. There is no runnable application or validated live provider integration yet.
+The repository contains a JSONC research crew, shared provider adapters, structured output models, Python scoring, runtime context and a discovery guardrail. These foundations have offline tests; they are not a completed research application.
 
-## How it fits together
+There is no Gradio portal or application execution service yet. Live smoke-test scripts exist, but were not run in the documentation review.
 
 ```mermaid
 flowchart LR
-    U[Gradio portal] --> P[Stock Picker]
-    P --> C[CrewAI research team]
-    C --> B[Claude on AWS Bedrock]
-    C --> D[Research data sources]
-    P --> R[Cited company comparison]
+    L[Root launcher and environment] --> C[CrewAI Stock Picker]
+    C --> B[AWS Bedrock]
+    C --> W[AgentCore search via AWS CLI]
+    C --> P[Python scoring and validation]
+    G[Gradio portal: planned] -.-> L
 ```
 
-The proposed MVP runs in one Python process, without a database or separate frontend/backend service.
+## Project principles
 
-## Technology
-
-- Python and UV for development and dependency management.
-- Gradio for the interface; CrewAI for agent coordination.
-- Claude through AWS Bedrock, initially in `us-east-2`.
-- `crewai-tools` and `python-dotenv`; pytest and ruff for future checks.
+- Learn before implementing; significant changes need the owner's approval.
+- Use one root UV environment and one root `.env`.
+- Keep business rules separate from framework adapters.
+- Use built-in CrewAI output and usage metrics; no observability infrastructure.
+- Run live AWS/LLM experiments only with explicit approval.
 
 ## Explore
 
-- [Stock Picker](projects/stock_picker/README.md): purpose, workflow, inputs and outputs.
-- [Platform architecture](docs/ARCHITECTURE.md): boundaries and shared design rules.
-- [Getting started](docs/GETTING_STARTED.md): repository orientation and environment findings.
-- [Contributor instructions](AGENTS.md): documentation conventions and current scope.
+- [Stock Picker](projects/stock_picker/README.md): workflow, implementation status and learning walkthrough.
+- [Architecture](docs/ARCHITECTURE.md): shared components and framework boundaries.
+- [Getting started](docs/GETTING_STARTED.md): configuration and safe verification.
+- [Development guidelines](AGENTS.md): approval, learning and documentation conventions.

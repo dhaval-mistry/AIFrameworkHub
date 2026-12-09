@@ -1,0 +1,32 @@
+# Stock Picker learning and development guidelines
+
+Follow the [repository working agreement](../../AGENTS.md). These project-specific rules replace the generated AMP-first instructions, including automatic upgrades, login, traced evaluation and deployment.
+
+## Before significant implementation
+
+Explain the CrewAI concept, proposed approach, alternatives, trade-offs and files to change. Wait for the owner's approval. Work in small batches; finish with a guided walkthrough of functions, files and execution flow.
+
+Teach the important concepts using practical examples. Add comments/docstrings explaining why important code exists. Point out which code deserves study and which is ordinary plumbing.
+
+## Preserve the current boundaries
+
+- One root UV environment and `.env`; use the [root launcher](../../run.py).
+- Five specialist agents and a separate custom manager, with explicit task assignments. Do not silently broaden delegation or enable memory/planning.
+- Preserve the shared DeepSeek V3.2 Bedrock compatibility adapter.
+- Keep Python scoring, models and business validation reusable; put CrewAI-specific behavior in adapters, callbacks and guardrails.
+- Reuse existing AWS search and scoring services before adding another implementation. Avoid unnecessary packages, abstractions and infrastructure.
+- Built-in CrewAI output and token metrics are sufficient. No tracing/exporter or observability stack is required.
+
+## Safe verification
+
+- Inspect scripts first. Unit tests and the two `validate_*.py` modules are offline checks; `smoke_web_search.py` and `smoke_structured_output.py` execute live crews.
+- Do not run live AWS/LLM calls, smoke tests, complete research or `crewai eval` without explicit approval.
+- Do not install/upgrade dependencies, mutate application code during documentation review, or discard uncommitted work.
+- No automatic Git pull, login, deployment, commit or push. Never expose `.env` values.
+- Separate structural validation, business validation and verified evidence. A parsed Pydantic object does not prove that a claim is true.
+
+## After a change
+
+Explain native CrewAI behavior versus custom code, tests performed, remaining limitations and the next learning topic. Update existing documentation and preserve requirement IDs. Do not treat planned cross-task guardrails or the execution service as implemented.
+
+Start with the [project overview](README.md), [shared architecture](../../docs/ARCHITECTURE.md) and [setup/test guidance](../../docs/GETTING_STARTED.md).

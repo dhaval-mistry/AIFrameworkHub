@@ -3,10 +3,11 @@ name = "aiframeworkhub"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "crewai>=1.15.50",
+    "crewai[bedrock]==1.15.50",
     "crewai-tools>=1.15.50",
     "gradio>=6.33.0",
     "python-dotenv>=1.2.4",
+    "botocore[crt]>=1.43.46",
 ]
 
 [dependency-groups]
@@ -14,3 +15,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.crewai]
+type = "crew"
+definition = "projects/stock_picker/crew.jsonc"

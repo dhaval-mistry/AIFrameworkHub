@@ -1,11 +1,31 @@
-# Repository instructions
+# Repository development and learning guidelines
 
-## Current scope
+## Purpose and scope
 
-- Focus on Stock Picker using CrewAI, Claude on AWS Bedrock, Python and Gradio.
-- Keep the MVP lightweight: one process, no database or separate frontend/backend.
-- During documentation-only assignments, do not implement code, install dependencies or generate scaffolding. Commit or push only when requested.
-- Inspect existing files and the local environment before changing them. Preserve unrelated work and never commit credentials.
+AIFrameworkHub is a hands-on learning project, not an autonomous software delivery project. The owner must understand concepts, architecture, implementation decisions and execution behavior.
+
+Stock Picker using CrewAI is the current application. Preserve its AWS Bedrock/DeepSeek V3.2 integration and controlled hierarchy with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
+
+## Working agreement
+
+1. Before a significant feature, explain the concept, proposed approach, alternatives/trade-offs and files that would change. Wait for explicit owner approval before implementing it.
+2. Use small, logically grouped batches. Do not treat a broad roadmap as approval to implement its next phase.
+3. Explain important CrewAI concepts in simple language with practical examples. Distinguish native framework behavior from application code.
+4. Add meaningful comments/docstrings explaining why important code exists. Reuse existing components; avoid unnecessary abstractions, dependencies and infrastructure.
+5. Keep business logic independent of framework adapters so other frameworks can reuse it.
+6. After implementation, give a guided walkthrough of important files, functions and execution flow. Identify study priorities and ordinary supporting code.
+7. Keep documentation synchronized with code. Separate implemented, offline-tested, live-verified and planned behavior; do not present unverified behavior as confirmed.
+8. Inspect Git status and existing files before editing. Preserve uncommitted user changes. Documentation-only work must not change application behavior, configuration or dependencies.
+9. Do not make live AWS/LLM calls, run paid smoke tests or execute a research crew without explicit approval. Inspect tests before running them; never use `crewai eval` as an automatic offline check.
+10. Do not automatically pull, upgrade packages, log in, deploy, commit or push. These require an explicit task or approval.
+
+## Architecture constraints
+
+- One shared root UV environment and root `.env`; prefer existing AWS profiles and future IAM roles.
+- Never print secrets or copy sensitive settings into documentation. Maintain safe placeholders in `.env.example`.
+- One future Gradio portal; no separate frontend/backend or database service.
+- No observability infrastructure or OpenTelemetry/Grafana/Prometheus/Loki/Tempo integration. Built-in CrewAI output and token metrics are sufficient; do not add tracing/exporters.
+- Use offline tests and configuration validation for routine verification. Report failures; do not fix code during documentation-only assignments.
 
 ## Documentation conventions
 
@@ -23,4 +43,4 @@
 
 ## Navigation
 
-Start with [README.md](README.md), [architecture](docs/ARCHITECTURE.md) and the relevant project README. Stock Picker's [requirements](projects/stock_picker/docs/REQUIREMENTS.md) are the acceptance baseline.
+Start with [README](README.md), [architecture](docs/ARCHITECTURE.md), [setup](docs/GETTING_STARTED.md) and the [Stock Picker overview](projects/stock_picker/README.md). Five detailed Stock Picker documents are currently missing; do not recreate deleted user files without an agreed restoration plan.
