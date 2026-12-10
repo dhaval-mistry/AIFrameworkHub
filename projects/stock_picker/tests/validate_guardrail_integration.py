@@ -8,17 +8,21 @@ load_environment()
 from crewai.project.crew_loader import load_crew
 from crewai.tasks.task_output import TaskOutput
 
+from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.runtime_context import (
     get_research_context,
 )
 
 crew_path = REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc"
 
+settings = StockPickerSettings.from_environment()
 crew, default_inputs = load_crew(crew_path)
+configure_crew(crew, settings)
 
 # Simulate runtime inputs after merging user inputs and defaults.
 inputs = {
     **default_inputs,
+    "news_days": settings.news_days,
     "industry": "Semiconductors",
     "current_date": research_today().isoformat(),
     "company_count": 2,

@@ -1,18 +1,20 @@
-
 """Validate the complete Stock Picker configuration without executing agents."""
 
 from shared.environment import REPOSITORY_ROOT, load_environment
 
 load_environment()
 
-from crewai_cli.run_crew import _load_json_crew
+from crewai.project.crew_loader import load_crew
 
+from projects.stock_picker.config import StockPickerSettings, configure_crew
 
 # Construct the actual crew using CrewAI's native JSON loader.
 # Do not call kickoff(), as that would execute the agents.
 crew_path = REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc"
 
-crew, default_inputs = _load_json_crew(crew_path)
+settings = StockPickerSettings.from_environment()
+crew, default_inputs = load_crew(crew_path)
+configure_crew(crew, settings)
 
 
 print("\n--- Task Guardrails ---")
@@ -46,16 +48,13 @@ for task in crew.tasks:
 
     # Only enforce guardrails for implemented tasks.
     if task.name in expected_guardrails:
-        assert callable(task.guardrail), (
-            f"Missing guardrail for {task.name}"
+        assert callable(task.guardrail), f"Missing guardrail for {task.name}"
+
+        assert task.guardrail.__name__ == expected_guardrails[task.name], (
+            f"Incorrect guardrail for {task.name}"
         )
 
-        assert (
-            task.guardrail.__name__
-            == expected_guardrails[task.name]
-        ), f"Incorrect guardrail for {task.name}"
-
-        assert task.guardrail_max_retries == 2, (
+        assert task.guardrail_max_retries == settings.guardrail_max_retries, (
             f"Incorrect retry configuration for {task.name}"
         )
 
@@ -64,10 +63,7 @@ for task in crew.tasks:
 # Verify the research context initialization callback.
 assert len(crew.before_kickoff_callbacks) == 1
 
-assert (
-    crew.before_kickoff_callbacks[0].__name__
-    == "initialize_research_context"
-)
+assert crew.before_kickoff_callbacks[0].__name__ == "initialize_research_context"
 
 print("\nLifecycle callback configuration: PASSED")
 print("\nCrew configuration: PASSED")

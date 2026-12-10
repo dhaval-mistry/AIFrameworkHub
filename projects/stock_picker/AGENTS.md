@@ -27,6 +27,6 @@ Teach the important concepts using practical examples. Add comments/docstrings e
 
 ## After a change
 
-Explain native CrewAI behavior versus custom code, tests performed, remaining limitations and the next learning topic. Update existing documentation and preserve requirement IDs. The six guardrails and synchronous execution service are implemented and offline-tested. The owner reports delegation/search/retry success in the first live attempt, but complete live hierarchical research and the planned Gradio portal are not verified.
+Explain native CrewAI behavior versus custom code, tests performed, remaining limitations and the next learning topic. Update existing documentation and preserve requirement IDs. The six guardrails and synchronous execution service are implemented and offline-tested. The owner reports first-attempt Discovery/Financial guardrail passes in the latest live attempt; complete report execution and the planned Gradio portal remain unverified. Operational controls belong in validated environment settings, while JSONC retains research architecture. Do not add a threaded timeout that leaves paid requests running after failure.
 
 Start with the [project overview](README.md), [shared architecture](../../docs/ARCHITECTURE.md) and [setup/test guidance](../../docs/GETTING_STARTED.md).

@@ -58,14 +58,11 @@
 
   // Agent behavior settings
   "settings": {
-    // Show detailed execution logs
-    "verbose": false,
+    // Verbosity and iteration limits come from validated environment settings.
 
     // Allow this agent to delegate tasks to other agents in the crew
     "allow_delegation": false
 
-    // Maximum reasoning iterations per task (prevents infinite loops)
-    // "max_iter": 25,
 
     // Maximum tokens for agent's response generation
     // "max_tokens": null,

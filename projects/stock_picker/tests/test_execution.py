@@ -1,6 +1,8 @@
 """Offline service tests; only the final test uses native synchronous kickoff."""
 
 import unittest
+from contextlib import nullcontext, redirect_stdout
+from io import StringIO
 from unittest.mock import Mock, patch
 
 from crewai import Agent, Crew, Task
@@ -21,8 +23,8 @@ from projects.stock_picker.services.execution import execute_stock_picker
 from shared.dates import research_today
 
 DEFAULTS = {
-    "company_count": 5,
-    "news_days": 90,
+    "company_count": 1,
+    "news_days": 30,
     "risk_tolerance": "Moderate",
     "investment_horizon": "Long",
 }
@@ -49,6 +51,19 @@ class NeverCalledLLM(BaseLLM):
 
 class TestExecution(unittest.TestCase):
     def setUp(self):
+        self.enterContext(
+            patch("projects.stock_picker.services.execution.configure_crew")
+        )
+        self.output_patch = patch(
+            "projects.stock_picker.services.execution.execution_output",
+            side_effect=lambda *a: nullcontext(),
+        )
+        self.output_patch.start()
+        self.addCleanup(self.output_patch.stop)
+        self.auth = self.enterContext(
+            patch("projects.stock_picker.services.execution.check_aws_authentication")
+        )
+
         self.env = self.enterContext(
             patch("projects.stock_picker.services.execution.load_environment")
         )
@@ -175,6 +190,15 @@ class TestExecution(unittest.TestCase):
         )
         self.assert_clean()
 
+    def test_authentication_failure_never_starts_crew_and_cleans_context(self):
+        from shared.providers.aws.auth import AWSAuthenticationError
+
+        self.auth.side_effect = AWSAuthenticationError("Synthetic expired session")
+        with self.assertRaises(AWSAuthenticationError):
+            execute_stock_picker({"industry": "Technology"})
+        self.crew.kickoff.assert_not_called()
+        self.assert_clean()
+
     def test_environment_is_loaded_before_crew_construction(self):
         events = []
         self.env.side_effect = lambda: events.append("environment")
@@ -197,6 +221,7 @@ class TestExecution(unittest.TestCase):
             llm=NeverCalledLLM(model="offline"),
         )
         task = Task(
+            name="generate_final_report",
             description="Report for {industry} on {current_date}",
             expected_output="Approved report",
             agent=agent,
@@ -234,8 +259,16 @@ class TestExecution(unittest.TestCase):
                 approved.industry = "Wrong industry triggers guardrail retry"
             return approved
 
-        with patch.object(Agent, "execute_task", autospec=True, side_effect=respond):
+        self.output_patch.stop()
+        printed = StringIO()
+        with (
+            redirect_stdout(printed),
+            patch.object(Agent, "execute_task", autospec=True, side_effect=respond),
+        ):
             result = execute_stock_picker({"industry": "Technology"})
+        self.assertIn("task generate_final_report: started", printed.getvalue())
+        self.assertIn("task generate_final_report: completed", printed.getvalue())
+        self.assertIn('"outcome": "succeeded"', printed.getvalue())
         self.assertEqual(attempts, ["Technology", "Technology"])
         self.assertEqual(result.industry, "Technology")
         self.assertIsNotNone(task.output)

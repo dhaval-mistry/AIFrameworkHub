@@ -1,5 +1,6 @@
 """Synchronous application boundary shared by the CLI and future Gradio UI."""
 
+from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.report import InvestmentResearchReport
 from projects.stock_picker.runtime_context import (
     ResearchContext,
@@ -8,6 +9,10 @@ from projects.stock_picker.runtime_context import (
 )
 from shared.dates import research_today
 from shared.environment import REPOSITORY_ROOT, load_environment
+from shared.providers.aws.auth import check_aws_authentication
+from shared.settings import WebSearchSettings
+
+from .execution_output import execution_output
 
 
 def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport:
@@ -19,6 +24,8 @@ def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport
     """
     with research_execution_scope():
         load_environment()
+        settings = StockPickerSettings.from_environment()
+        search_settings = WebSearchSettings.from_environment()
         # Resolve provider references only after root settings are available.
         from crewai.project.crew_loader import load_crew
 
@@ -27,20 +34,29 @@ def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport
         crew, defaults = load_crew(
             REPOSITORY_ROOT / "projects" / "stock_picker" / "crew.jsonc"
         )
+        configure_crew(crew, settings)
         merged = {
             **defaults,
+            "company_count": settings.company_count,
+            "news_days": settings.news_days,
             **(inputs or {}),
             "current_date": research_today().isoformat(),
         }
         validated = ResearchContext.model_validate(merged)
-        crew.kickoff(inputs=validated.model_dump(mode="json"))
+        prepared_inputs = validated.model_dump(mode="json")
+        with execution_output(crew, settings, search_settings, prepared_inputs):
+            # The configured crew always uses AWS Web Search; its credential
+            # chain must be valid even when a non-AWS LLM is selected.
+            print("[stock-picker] AWS authentication preflight", flush=True)
+            check_aws_authentication()
+            print("[stock-picker] AWS authentication passed", flush=True)
+            crew.kickoff(inputs=prepared_inputs)
 
-        try:
-            approved = get_validated_result("generate_final_report")
-        except RuntimeError as exc:
-            raise RuntimeError(
-                "Stock Picker completed without a guardrail-approved final report."
-            ) from exc
-        # JSONC Python references can import the same model under a short module
-        # name. Revalidate its data into the application's canonical model class.
-        return InvestmentResearchReport.model_validate(approved.model_dump())
+            try:
+                approved = get_validated_result("generate_final_report")
+            except RuntimeError as exc:
+                raise RuntimeError(
+                    "Stock Picker completed without a guardrail-approved final report."
+                ) from exc
+            # Canonicalize JSONC's possible short-module model identity.
+            return InvestmentResearchReport.model_validate(approved.model_dump())

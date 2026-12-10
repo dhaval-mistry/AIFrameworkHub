@@ -8,21 +8,21 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 Reviewed **2026-12-09**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 130 Stock Picker tests and seven root tests pass (137 total). Both configuration validators pass. Ten new regressions cover timezone boundaries, bounded search results, strict instructions and native structured-finalization behavior. No paid calls were made for these improvements.
+**Offline tested:** 137 Stock Picker tests and seven root tests pass (144 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; no live requests were made for this change.
 
-**Owner-reported live findings:** the first hierarchical attempt confirmed delegation, AWS search, guardrail invocation and automatic retries. Discovery failed validation; a complete approved research report has not yet been live-verified.
+**Owner-reported latest live findings:** Discovery used three searches and Financial Research used six; both passed their guardrail on the first attempt. Market Intelligence made four searches before manual interruption. Structured JSON and publication timezone improvements worked for the completed tasks. Complete report execution and the new efficiency settings remain unverified.
 
 **Implemented:** a scoped synchronous execution service and CLI integration. **Planned:** Gradio portal. Configured tools and passing unit tests do not establish end-to-end research quality.
 
 ## Inputs and expected outputs
 
-Inputs: industry; company count (default 5); news days (90); risk tolerance (Moderate); investment horizon (Long). The execution service injects `current_date` from the configured research timezone (default `America/Los_Angeles`) and replaces any caller-supplied date. Native CLI execution bypasses this service. Every task explicitly uses `{current_date}` as its as-of date; financial research must verify the latest reporting period published on or before that date and disclose when it cannot be verified.
+Inputs: industry; company count (DEV default 1); news days (30); risk tolerance (Moderate); investment horizon (Long). The execution service injects `current_date` from the configured research timezone (default `America/Los_Angeles`) and replaces any caller-supplied date. Native CLI execution bypasses this service. Every task explicitly uses `{current_date}` as its as-of date; financial research must verify the latest reporting period published on or before that date and disclose when it cannot be verified.
 
-Example request: **Semiconductors / 5 companies / 90 days / Moderate / Long**. No sample here represents live research.
+Example request: **Semiconductors / 1 company / 30 days / Moderate / Long**. No sample here represents live research.
 
 The intended report includes company profiles/tickers, dated financials, market analysis, bull/bear cases, risks, comparison, scores, up to three research candidates, sources and limitations. The current final Pydantic model caps the shortlist at three, but does not explicitly model every promised Markdown section.
 
-`ResearchContext` rejects blank industry, unknown keys, non-integer counts, company counts outside 1-10 and nonpositive news days. Choices are `Low/Moderate/High` risk and `Short/Medium/Long` horizon. The service merges JSONC defaults with caller inputs and validates before kickoff; the existing kickoff callback validates again when initializing task context.
+`ResearchContext` rejects blank industry, unknown keys, non-integer counts, company counts outside 1-10 and nonpositive news days. Choices are `Low/Moderate/High` risk and `Short/Medium/Long` horizon. The service merges configured company/news defaults and JSONC preferences with caller inputs and validates before kickoff; the existing kickoff callback validates again when initializing task context.
 
 ## Team and controlled workflow
 
@@ -54,7 +54,7 @@ Installed CrewAI 1.15.50 routes hierarchical tasks through the manager. Explicit
 
 ## Guided code walkthrough
 
-1. [Root launcher](../../run.py): loads settings, parses `--inputs` JSON and calls [execute_stock_picker()](services/execution.py). The service enters an isolated scope, loads a fresh crew using native JSONC loading, merges defaults, forces the date and validates inputs before synchronous kickoff.
+1. [Root launcher](../../run.py): loads settings, parses `--inputs` JSON and calls [execute_stock_picker()](services/execution.py). The service enters an isolated scope, loads a fresh crew using native JSONC loading, applies validated operational settings, merges research defaults, forces the date and validates inputs before synchronous kickoff.
 2. [LLM configuration](llm_config.py): JSONC Python references resolve `specialist_llm` and `manager_llm` through the [shared factory](../../shared/frameworks/crewai/llm_factory.py). Environment variables are `STOCK_PICKER_MODEL` and `STOCK_PICKER_MANAGER_MODEL`; the DeepSeek V3.2 compatibility route is preserved.
 3. [Models](models/company.py): six task outputs cover discovery, financials, market, risks, ranking and final reporting. Pydantic enforces structure/types/ranges, not factual accuracy. Financial metrics can be null when unavailable.
 4. [Lifecycle callback](lifecycle.py): re-exports `initialize_research_context`, registered through `before_kickoff_callbacks`. The callback validates runtime inputs, initializes ContextVar state and clears accepted results.
@@ -138,7 +138,7 @@ Successful saves invalidate the complete downstream suffix of discovery -> finan
 
 Thin adapters retrieve canonical models, accept raw JSON or `TaskOutput.pydantic`, call pure validation and return `(False, feedback)` or `(True, validated_model)`. Missing authority produces actionable feedback: run Stock Scoring Tool, or complete `rank_companies` first. Only passing results are saved under `rank_companies` and `generate_final_report`.
 
-Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks now configure `guardrail_max_retries=2`. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. Those offline checks do not verify manager delegation, worker-context propagation or paid-provider behavior; the separate first live findings above are owner-reported.
+Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks use the validated `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` setting, default two. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. Those offline checks do not verify manager delegation, worker-context propagation or paid-provider behavior; the separate first live findings above are owner-reported.
 
 ```mermaid
 sequenceDiagram
@@ -221,7 +221,7 @@ Installed CrewAI **1.15.50** source explains the format failure:
 - Its `_fit_response_model()` helper recognizes JSON embedded in prose. The finalizer then returns the original prose unchanged, so our strict raw-JSON guardrail can still reject it. An offline regression pins this observed behavior.
 - On guardrail failure, `Task._invoke_guardrail_function()` re-executes the agent with the prior output and feedback. In a hierarchy the manager may delegate again. Native post-output converters can extract/refit JSON, but the initial guardrail path runs first; setting a converter alone does not change that order.
 
-**Simplest approach:** retain native handling and strict validation, require JSON in task/delegation instructions, and tell the manager to reuse existing evidence for format-only corrections. Missing or invalid evidence still warrants research. These are behavioral instructions, not a guarantee against repeated searches. No custom parsing or retry framework was added; all six guardrails retain two retries.
+**Simplest approach:** retain native handling and strict validation, require JSON in task/delegation instructions, and tell the manager to reuse existing evidence for format-only corrections. Missing or invalid evidence still warrants research. These are behavioral instructions, not a guarantee against repeated searches. No custom parsing or retry framework was added; all six guardrails default to two retries.
 
 ### One publication calendar
 
@@ -233,6 +233,24 @@ Date-only values are never shifted. Naive timestamps without offsets are rejecte
 
 ### Smaller, targeted searches
 
-The service and tool now default to **three** results; agents can request up to ten through the existing tool schema. `WEB_SEARCH_MAX_TEXT_CHARS` defaults to **2,000 characters per result**. The adapter caps only `text`, retaining title, URL and publication metadata, and adds `text_truncated`.
+The service and tool now default to **three** results; agents can request up to the configured maximum (initially ten) through the generated tool schema. `WEB_SEARCH_MAX_TEXT_CHARS` defaults to **2,000 characters per result**. The adapter caps only `text`, retaining title, URL and publication metadata, and adds `text_truncated`.
 
 Truncated evidence may omit relevant details: make a more targeted follow-up query before relying on an incomplete extract. This reduces model-visible context, not the amount AWS returns or guaranteed search cost. The field mapping follows the [AWS response contract](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/web-search-api-reference.html).
+
+## Environment-driven execution and research efficiency
+
+Before this change, the manager used 20 iterations, specialists inherited native 25-iteration defaults, and company/news defaults were 5/90 in JSONC. Verbosity and two guardrail retries were also literal settings. Now [config.py](config.py) is the operational overlay, with all recommended [DEV/PROD environment values](../../docs/GETTING_STARTED.md#environment-driven-execution) in one setup guide. Roles, tools, task assignments, dependencies, schemas and controlled hierarchy remain JSONC-defined.
+
+The manager preserves the approved discovery candidates, prefers one delegation per task when sufficient and reuses completed validated work. Competitors are context, never new investment candidates. Follow-up is reserved for materially missing or contradictory evidence.
+
+- **Discovery:** aim for approximately two targeted searches per company when sufficient; empty `recent_developments` is allowed. Avoid detailed earnings/valuation/market research.
+- **Financial:** find the latest available period first through official releases/filings, then target missing metrics. Distinguish GAAP/non-GAAP and quarterly/annual/TTM measures, check arithmetic and avoid incompatible comparisons. Unavailable data remains unavailable.
+- **Market:** stay within approved candidates/news window, use relevant competitor context and reuse financial evidence.
+- **Risk:** independently challenge material issues using validated financial/market evidence; search for gaps or contradictions rather than repeating upstream work.
+- **Stock Picker:** keep hybrid scoring, use upstream authority and preserve Python scores/ranks; no independent web search.
+
+These are **prompt-based guidance**, not new mathematical validation or enforced query budgets. Iteration and guardrail limits are enforced native loop controls; search-result ceilings and text limits are enforced by the tool/provider. They do not impose a total request-cost or time budget. Existing schema/business guardrails are unchanged.
+
+The service validates settings and research inputs, checks AWS authentication, runs the native crew and returns only the accepted report. Console task events are temporary and filtered to the main tasks. See [readable log commands](../../docs/GETTING_STARTED.md#readable-local-execution-logs), [AWS preflight](../../docs/GETTING_STARTED.md#aws-authentication-preflight) and [why the 600-second deadline is deferred](../../docs/GETTING_STARTED.md#timeout-limitations). Native usage aggregation can duplicate shared LLM counters and is not a billing total.
+
+**Study next:** settings `from_environment()` -> `configure_crew()` ? service input precedence/preflight -> temporary task events -> unchanged scoring and guardrails. Restart after settings changes. No measured performance or accuracy improvement is claimed until another approved live run.

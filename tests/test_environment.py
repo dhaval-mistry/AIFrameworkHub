@@ -23,9 +23,11 @@ def test_root_file_is_independent_of_working_directory(tmp_path, monkeypatch):
         assert os.environ["HUB_TEST_SETTING"] == "from-root"
 
 
-def test_file_precedence_preserves_external_aws_profile(tmp_path, monkeypatch):
+def test_process_precedence_preserves_external_aws_profile(tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
-    env_file.write_text("HUB_TEST_SETTING=from-file\n", encoding="utf-8")
+    env_file.write_text(
+        "HUB_TEST_SETTING=from-file\nAWS_PROFILE=file-profile\n", encoding="utf-8"
+    )
     monkeypatch.setattr(environment, "ENV_FILE", env_file)
     with patch.dict(
         os.environ,
@@ -33,7 +35,7 @@ def test_file_precedence_preserves_external_aws_profile(tmp_path, monkeypatch):
         clear=True,
     ):
         environment.load_environment()
-        assert os.environ["HUB_TEST_SETTING"] == "from-file"
+        assert os.environ["HUB_TEST_SETTING"] == "from-shell"
         assert os.environ["AWS_PROFILE"] == "test-profile"
 
 

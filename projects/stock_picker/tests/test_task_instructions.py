@@ -24,7 +24,7 @@ class TestTaskInstructions(unittest.TestCase):
                         self.assertIn(phrase, text)
             self.assertIn("format-only retry", task["description"])
         discovery = crew["tasks"][0]["description"]
-        self.assertIn("three search results", discovery)
+        self.assertIn("configured search-result default", discovery)
         self.assertIn("Do not collect detailed financial metrics", discovery)
         manager = load_jsonc_file(root / "agents" / "research_manager.jsonc")
         self.assertIn("valid JSON object", manager["backstory"])

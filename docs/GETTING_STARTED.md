@@ -16,7 +16,7 @@ For a fresh checkout, copy [.env.example](../.env.example) only if `.env` does n
 
 The root `.env.example` includes both required model variables with safe placeholders. Replace placeholders privately before initializing LLMs; copying the template alone is not sufficient.
 
-Use existing AWS profiles/sessions locally and future runtime IAM roles. `.env` overrides matching process variables; absent variables stay available. Avoid static keys or forced local profiles in role-based deployments. Root and project ignore rules exclude actual environment files.
+Use existing AWS profiles/sessions locally and future runtime IAM roles. Explicit process/deployment variables override root `.env` values; missing values use documented application defaults. Avoid static keys or forced local profiles in role-based deployments. Root and project ignore rules exclude actual environment files.
 
 ## Installed baseline: 2026-12-08
 
@@ -37,7 +37,7 @@ The launcher can start Stock Picker from either directory. These examples execut
 # From the repository root. --% stops Windows PowerShell rewriting quotes.
 .venv/Scripts/python.exe --% run.py stock-picker --inputs "{\"industry\":\"Semiconductors\"}"
 
-# Optional overrides; omitted settings use the JSONC defaults.
+# Optional overrides; omitted settings use configured research defaults.
 .venv/Scripts/python.exe --% run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":3,\"news_days\":30,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Long\"}"
 
 # From projects/stock_picker, using the same root environment.
@@ -48,7 +48,7 @@ These commands use Windows PowerShell stop-parsing (`--%`) and escaped native qu
 
 `run.py stock-picker` now calls the application execution service rather than forwarding to `crewai run`. Only `--inputs` and `--help` are supported; other native CLI flags are not forwarded. Unknown options fail before execution. Bare native CLI use bypasses the service's date injection, input preflight, approved-report return and scope cleanup and is not the supported application entry point.
 
-The service overlays caller inputs on JSONC defaults: 5 companies, 90 news days, Moderate risk and Long horizon. Industry is required. It forces the current date in the configured research timezone, rejects unknown keys and invalid values, and synchronously returns only the final guardrail-approved model. The CLI displays the complete model as indented JSON; CrewAI's configured verbose output may appear first. Validation and execution failures produce concise messages rather than raw provider exceptions.
+The service overlays caller inputs on configured research defaults: one company and 30 news days for DEV, plus Moderate risk and Long horizon from JSONC. Industry is required. It forces the current date in the configured research timezone, rejects unknown keys and invalid values, and synchronously returns only the final guardrail-approved model. The CLI displays the complete model as indented JSON; CrewAI's configured verbose output may appear first. Validation and execution failures produce concise messages rather than raw provider exceptions.
 
 No Gradio application exists yet. Future handlers can import `execute_stock_picker()` directly; environment loading, validation and state cleanup are independent of CLI behavior. Existing Python validation/smoke script entry points still work through `run.py <script.py> [args]`; smoke scripts remain live operations.
 
@@ -57,7 +57,7 @@ No Gradio application exists yet. Future handlers can import `execute_stock_pick
 Inspect scripts first; do not run broad smoke/evaluation commands. From the root:
 
 ```powershell
-# Stock Picker regression suite only: 130 tests.
+# Stock Picker regression suite only: 137 tests.
 .venv/Scripts/python.exe -m unittest discover -s projects/stock_picker/tests -p "test_*.py"
 
 # Both existing unit-test suites; no smoke scripts are collected.
@@ -71,8 +71,72 @@ Two additional modules load configuration or simulate callbacks/guardrails witho
 
 Run them with `python -m <module>` using the root environment. CrewAI may initialize local SQLite bookkeeping during construction. In this review, its default user-storage path was blocked by the sandbox; temporary `CREWAI_STORAGE_DIR` under ignored `.pytest_cache/` allowed validation. This was a process-only test setting, not a change to root configuration. Verification blocked external connections and AWS subprocess calls; Windows event-loop loopback sockets were allowed.
 
-**Latest results:** 137 offline tests pass (130 Stock Picker and seven root), up from 127. Ten essential regressions cover timezone/date boundaries, original timestamps, ambiguous input, runtime timezone configuration, search limits/metadata, structured instructions and native finalization behavior. Both validators pass; all six guardrails retain two retries. No dependency was added.
+**Latest results:** 144 offline tests pass (137 Stock Picker and seven root), up from 137. Seven focused additions cover validated configuration, effective native objects, research overrides, AWS authentication and execution cleanup/output. Both validators now apply operational settings before checking the crew. All six guardrails default to two retries; no dependency was added.
 
 Most execution tests mock kickoff. One focused sequential crew runs native synchronous kickoff with mocked agent responses, the registered initialization callback and actual final-report guardrail. It verifies one rejection/retry and same-context access; it does not test hierarchical manager delegation or worker/timeout context propagation. A separate native-helper test verifies tool-free structured finalization and the embedded-JSON shortcut using mocked model responses. These improvements have not been live-tested. External network and AWS subprocess calls were blocked during verification. Windows' internal event-loop loopback sockets were allowed. CrewAI emits dependency deprecation warnings; no live provider request was made.
 
 **Never use as offline checks:** `smoke_web_search.py`, `smoke_structured_output.py`, `crewai run` or `crewai eval`. They can execute agents, contact AWS and incur costs. Existing smoke scripts are not evidence that live behavior was verified in this review.
+
+## Environment-driven execution
+
+The same Python/JSONC files run in DEV and PROD. [Stock Picker settings](../projects/stock_picker/config.py) and [shared search settings](../shared/settings.py) validate environment values with existing Pydantic. Configure production with AWS runtime environment variables; no physical `.env` file is required.
+
+Precedence is **process/deployment environment > root `.env` > application defaults**. Explicit CLI/UI research inputs override configured company/news defaults. Execution controls such as iterations, retries, verbosity and search ceilings are not research inputs and cannot be overridden there. The application always supplies the current research date.
+
+Restart Python after configuration changes. Each CLI invocation is a new process. In a long-running process, dotenv values already loaded into `os.environ` remain there, and model configuration modules are cached; editing the file alone does not reload them. Existing shell overrides must be changed or removed in that shell.
+
+These are recommended starting values, not measured optimal settings:
+
+| Environment variable | DEV | PROD |
+|---|---:|---:|
+| `STOCK_PICKER_MANAGER_MAX_ITER` | 8 | 20 |
+| `STOCK_PICKER_DISCOVERY_MAX_ITER` | 5 | 10 |
+| `STOCK_PICKER_FINANCIAL_MAX_ITER` | 7 | 20 |
+| `STOCK_PICKER_MARKET_MAX_ITER` | 6 | 15 |
+| `STOCK_PICKER_RISK_MAX_ITER` | 6 | 15 |
+| `STOCK_PICKER_ANALYST_MAX_ITER` | 5 | 10 |
+| `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` | 2 | 2 |
+| `STOCK_PICKER_COMPANY_COUNT` | 1 | 5 |
+| `STOCK_PICKER_NEWS_DAYS` | 30 | 90 |
+| `WEB_SEARCH_DEFAULT_RESULTS` | 3 | 5 |
+| `WEB_SEARCH_MAX_RESULTS` | 10 | 10 |
+| `WEB_SEARCH_MAX_TEXT_CHARS` | 2000 | 4000 |
+| `STOCK_PICKER_VERBOSE` | true | false |
+
+Validation accepts iterations 1-100, guardrail retries 0-10, company defaults 1-10, positive news days/text length, Boolean `true`/`false`, and search counts 1-25 (the AWS operation ceiling). Search default must not exceed maximum. Invalid operational configuration fails before crew loading, authentication or kickoff. Runtime research inputs are validated before authentication/kickoff.
+
+Root `.env.example` contains DEV defaults; missing settings were appended to the local ignored root `.env` without changing existing credentials, model selections or timezone. Production can set the PROD column directly in its process environment. Never copy local credentials into a deployment.
+
+## AWS authentication preflight
+
+Stock Picker always uses AWS Web Search, so the service checks AWS authentication before kickoff even if a non-AWS LLM is selected. The existing boto3 credential chain supports configured profiles and runtime IAM roles. STS `GetCallerIdentity` verifies the session without printing identity or credentials; it does not prove Bedrock/search permissions or model availability. See the [AWS STS operation](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html).
+
+An expired/missing session produces a sanitized error and a login command using the configured profile. The implementation never hardcodes a profile. For local sessions, use `aws login --profile <your-profile>`; for IAM roles, verify runtime role credentials and STS connectivity. This follows the [AWS local login workflow](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html). SDK/profile refresh failures and STS network errors are reported before paid research starts. Offline tests mock STS; no authentication request was executed for this change.
+
+## Readable local execution logs
+
+The service prints non-sensitive effective settings, AWS preflight status, main-task start/completion/failure lines, duration and success/failure outcome. Native task-event handlers are filtered to the current crew and unregistered on exit. Research context cleanup remains independent of output handling.
+
+For durable logs, set verbose false. This keeps append-only application progress while suppressing agent reasoning/tool chatter. With verbose true, native agent output may still contain ANSI/Rich formatting. Removing JSONC verbosity uses CrewAI's quiet constructor default; applying the public verbosity fields later controls agent detail without altering global formatter internals.
+
+The summary displays native CrewAI usage when available; failure/interrupt totals can be unavailable. Native Bedrock counters come from provider response usage, rather than our own token estimate. **CrewAI's aggregate is not a billing total:** the installed method sums agent/manager counters, while this project shares LLM objects across specialists. Shared/cached objects can cause duplicate or cumulative counts. No custom accounting correction was added.
+
+The following Windows PowerShell 5 syntax was verified using synthetic JSON/Unicode output only. The final command executes live research and was not run here:
+
+```powershell
+$env:PYTHONIOENCODING = 'utf-8'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Console]::OutputEncoding
+$env:STOCK_PICKER_VERBOSE = 'false'
+.venv/Scripts/python.exe 2>&1 --% -u run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":1,\"news_days\":30}" | Tee-Object -FilePath stock_picker_run.log
+```
+
+Keep the native command on one line. Put `2>&1` **before** `--%`; otherwise Windows PowerShell passes it as a literal application argument. `-u` flushes Python output promptly. Windows PowerShell 5 `Tee-Object` writes valid UTF-16, which editors can read; Python and the console must agree on UTF-8 before the shell captures text. Existing corrupted text cannot be repaired just by changing its file encoding. All `.log` files remain ignored; verbose research logs may contain sensitive research/provider details and should be reviewed privately.
+
+## Timeout limitations
+
+Installed CrewAI 1.15.50 has agent `max_execution_time`, but no crew-wide execution-deadline field. Its synchronous timeout uses `copy_context()` and a thread-pool future. The context is copied into the worker; its changes are not automatically copied back. A scoring snapshot saved in that worker can therefore be missing from the parent context used by the ranking guardrail. `future.cancel()` cannot stop an already running worker, and shutdown uses `wait=False`. The caller can receive a timeout while that worker continues making paid requests.
+
+The async path uses `asyncio.wait_for`, which cannot guarantee cancellation of remote requests or synchronous provider work either. It is not a safe shortcut for the current synchronous service or future Gradio.
+
+Therefore a 600-second development deadline is **deferred**. No timeout thread, background execution or deadline variable was added. Safe hard cancellation would require a separate process and a deliberate cleanup/accounting design; that redesign is outside this task. Iteration limits are per agent execution, not a wall-clock deadline or a total token/search-call budget. Native retries and final-answer requests can add work. Small DEV limits may exhaust before sufficient evidence is available; guardrails still reject incomplete results. Manual interruption/in-flight request cancellation is also not a guaranteed immediate stop.

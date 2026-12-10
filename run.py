@@ -29,9 +29,12 @@ def run_stock_picker(args: list[str]) -> None:
     from pydantic import ValidationError
 
     from projects.stock_picker.services.execution import execute_stock_picker
+    from shared.providers.aws.auth import AWSAuthenticationError
 
     try:
         report = execute_stock_picker(inputs)
+    except AWSAuthenticationError as exc:
+        raise SystemExit(str(exc)) from exc
     except ValidationError as exc:
         # Do not echo user values or provider configuration in error messages.
         issues = "; ".join(
@@ -49,6 +52,11 @@ def run_stock_picker(args: list[str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Set encoding inside Python too: shell redirection alone cannot fix text
+    # that Python already encoded with a legacy Windows code page.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         raise SystemExit(

@@ -68,7 +68,7 @@ class TestWebSearch(unittest.TestCase):
         self.assertEqual(results[0]["published_date"], "2026-12-09")
         self.assertIsNone(results[1]["published_date"])
 
-    def test_bad_text_limit_fails_before_aws(self):
+    def test_bad_text_or_result_limit_fails_before_aws(self):
         for limit in ("0", "-1", "invalid"):
             with (
                 self.subTest(limit=limit),
@@ -76,4 +76,9 @@ class TestWebSearch(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 search_web("Synthetic query")
+        with (
+            patch.dict(os.environ, {"WEB_SEARCH_MAX_RESULTS": "6"}),
+            self.assertRaises(ValueError),
+        ):
+            search_web("Synthetic query", max_results=7)
         self.run.assert_not_called()

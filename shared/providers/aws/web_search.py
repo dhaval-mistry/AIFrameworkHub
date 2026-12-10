@@ -5,11 +5,12 @@ import os
 import subprocess
 
 from shared.dates import publication_date, research_timezone
+from shared.settings import WebSearchSettings
 
 
 def search_web(
     query: str,
-    max_results: int = 3,
+    max_results: int | None = None,
 ) -> list[dict]:
     """Search the web using AWS AgentCore and return structured results.
 
@@ -21,9 +22,11 @@ def search_web(
         raise ValueError("Search query cannot be empty.")
 
     # Limit model-visible evidence, not identity or publication metadata.
-    text_limit = int(os.getenv("WEB_SEARCH_MAX_TEXT_CHARS", "2000"))
-    if text_limit < 1:
-        raise ValueError("WEB_SEARCH_MAX_TEXT_CHARS must be a positive integer.")
+    settings = WebSearchSettings.from_environment()
+    max_results = settings.default_results if max_results is None else max_results
+    if type(max_results) is not int or not 1 <= max_results <= settings.max_results:
+        raise ValueError("Requested search results exceed the configured range.")
+    text_limit = settings.max_text_chars
     timezone = research_timezone()
 
     region = os.getenv("AWS_DEFAULT_REGION", "us-east-2")

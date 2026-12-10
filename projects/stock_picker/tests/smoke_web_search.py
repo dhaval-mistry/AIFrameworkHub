@@ -9,6 +9,11 @@ load_environment()
 from crewai import Agent, Crew, Process, Task
 from crewai.project.json_loader import load_json_crew_project
 
+from projects.stock_picker.config import StockPickerSettings
+from shared.providers.aws.auth import check_aws_authentication
+
+settings = StockPickerSettings.from_environment()
+
 # Load our existing project configuration.
 project = load_json_crew_project(REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc")
 
@@ -17,8 +22,8 @@ project = load_json_crew_project(REPOSITORY_ROOT / "projects/stock_picker/crew.j
 agent_config = dict(project.agents["trending_company_finder"].kwargs)
 
 # Enable detailed logging and limit iterations for this test.
-agent_config["verbose"] = True
-agent_config["max_iter"] = 5
+agent_config["verbose"] = settings.verbose
+agent_config["max_iter"] = settings.discovery_max_iter
 
 agent = Agent(**agent_config)
 
@@ -51,11 +56,12 @@ crew = Crew(
     agents=[agent],
     tasks=[task],
     process=Process.sequential,
-    verbose=True,
+    verbose=settings.verbose,
     memory=False,
     planning=False,
 )
 
+check_aws_authentication()
 result = crew.kickoff(
     inputs={
         "industry": "Semiconductors",

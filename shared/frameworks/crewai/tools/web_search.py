@@ -1,11 +1,13 @@
 """CrewAI adapter for the shared AWS Web Search service."""
 
 import json
+from typing import Self
 
 from crewai.tools import BaseTool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model, model_validator
 
 from shared.providers.aws.web_search import search_web
+from shared.settings import WebSearchSettings
 
 
 class WebSearchInput(BaseModel):
@@ -14,9 +16,9 @@ class WebSearchInput(BaseModel):
     query: str = Field(..., description="A specific web search query.")
 
     max_results: int = Field(
-        default=3,
+        default_factory=lambda: WebSearchSettings.from_environment().default_results,
         ge=1,
-        le=10,
+        le=25,
         description="Maximum number of search results to retrieve.",
     )
 
@@ -33,12 +35,26 @@ class AWSWebSearchTool(BaseTool):
         "publication dates in the configured research timezone and original "
         "publishedAt timestamps when available. Text is capped per result; "
         "text_truncated=true means a targeted follow-up query may be needed. "
-        "Start with three results; request more only when necessary."
+        "Start with the configured result default; request more only when necessary."
     )
 
     args_schema: type[BaseModel] = WebSearchInput
 
-    def _run(self, query: str, max_results: int = 3) -> str:
+    @model_validator(mode="after")
+    def configure_input_schema(self) -> Self:
+        # The model sees the effective default AND maximum, not stale constants.
+        settings = WebSearchSettings.from_environment()
+        self.args_schema = create_model(
+            "ConfiguredWebSearchInput",
+            __base__=WebSearchInput,
+            max_results=(
+                int,
+                Field(default=settings.default_results, ge=1, le=settings.max_results),
+            ),
+        )
+        return self
+
+    def _run(self, query: str, max_results: int | None = None) -> str:
         """Execute the search and return structured results to the agent."""
 
         results = search_web(query=query, max_results=max_results)

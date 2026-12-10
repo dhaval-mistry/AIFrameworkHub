@@ -1,0 +1,65 @@
+"""Operational settings overlay the JSONC-defined research architecture."""
+
+import os
+from typing import Self
+
+from crewai import Crew
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class StockPickerSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    manager_max_iter: int = Field(default=8, ge=1, le=100)
+    discovery_max_iter: int = Field(default=5, ge=1, le=100)
+    financial_max_iter: int = Field(default=7, ge=1, le=100)
+    market_max_iter: int = Field(default=6, ge=1, le=100)
+    risk_max_iter: int = Field(default=6, ge=1, le=100)
+    analyst_max_iter: int = Field(default=5, ge=1, le=100)
+    guardrail_max_retries: int = Field(default=2, ge=0, le=10)
+    company_count: int = Field(default=1, ge=1, le=10)
+    news_days: int = Field(default=30, gt=0)
+    verbose: bool = True
+
+    @field_validator("verbose", mode="before")
+    @classmethod
+    def parse_verbose(cls, value):
+        if value is True or value is False:
+            return value
+        if isinstance(value, str) and value.lower() in {"true", "false"}:
+            return value.lower() == "true"
+        raise ValueError("Verbose must be true or false.")
+
+    @classmethod
+    def from_environment(cls) -> Self:
+        return cls.model_validate(
+            {
+                name: os.environ[f"STOCK_PICKER_{name.upper()}"]
+                for name in cls.model_fields
+                if f"STOCK_PICKER_{name.upper()}" in os.environ
+            }
+        )
+
+
+def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
+    """Apply public fields before kickoff; leave assignments/tools untouched.
+
+    Task IDs identify specialists without depending on editable role wording
+    or on the order of agents in the JSONC file.
+    """
+    limits = {
+        "find_trending_companies": settings.discovery_max_iter,
+        "research_financials": settings.financial_max_iter,
+        "analyze_market": settings.market_max_iter,
+        "evaluate_risks": settings.risk_max_iter,
+        "rank_companies": settings.analyst_max_iter,
+        "generate_final_report": settings.analyst_max_iter,
+    }
+    crew.verbose = settings.verbose
+    crew.manager_agent.max_iter = settings.manager_max_iter
+    crew.manager_agent.verbose = settings.verbose
+    for agent in crew.agents:
+        agent.verbose = settings.verbose
+    for task in crew.tasks:
+        task.agent.max_iter = limits[task.name]
+        task.guardrail_max_retries = settings.guardrail_max_retries

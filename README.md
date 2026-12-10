@@ -10,9 +10,9 @@ The repository contains a JSONC research crew, shared provider adapters, structu
 
 The synchronous [execution service](projects/stock_picker/services/execution.py) connects the CLI to a fresh crew and returns only a guardrail-approved report. Its lifecycle is offline-tested.
 
-The owner reports that the first live attempt confirmed manager delegation, AWS search, guardrails and retries; Discovery failed validation, so complete live research remains unverified.
+The owner reports that the latest live attempt completed Discovery and Financial Research with first-attempt guardrail passes; Market Intelligence was stopped manually. Full report completion remains unverified.
 
-Publication dates now share a configurable timezone, search evidence is bounded and task outputs explicitly require JSON. The Gradio portal is planned. No paid requests were made while implementing these improvements.
+Operational settings now come from the environment, with validated DEV defaults, AWS authentication preflight and plain task progress. Publication dates share a configurable timezone, search evidence is bounded and task outputs require JSON. The Gradio portal is planned. No paid requests were made while implementing these improvements.
 
 ```mermaid
 flowchart LR

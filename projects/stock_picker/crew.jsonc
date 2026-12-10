@@ -13,7 +13,7 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Research the {industry} industry and identify up to {company_count} relevant US publicly traded companies. Verify company names, ticker symbols, exchange listings, industry relevance and reasons for inclusion. Keep discovery focused on company identification, ticker, exchange listing and industry relevance with concise inclusion evidence. Start with targeted listing or company-profile queries and three search results. Do not collect detailed financial metrics, valuation, broad market/news analysis or risk assessments; those belong to later specialist tasks. Follow up only to resolve missing identification or listing evidence. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values.",
+      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Research the {industry} industry and identify up to {company_count} relevant US publicly traded companies. Aim for approximately two targeted searches per company when sufficient, not a hard limit; recent_developments may be empty when unnecessary. Verify company names, ticker symbols, exchange listings, industry relevance and reasons for inclusion. Keep discovery focused on company identification, ticker, exchange listing and industry relevance with concise inclusion evidence. Start with targeted listing or company-profile queries and the configured search-result default. Do not collect detailed financial metrics, valuation, broad market/news analysis or risk assessments; those belong to later specialist tasks. Follow up only to resolve missing identification or listing evidence. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values. Establish the approved candidate list for all later tasks; do not broaden it during subsequent research.",
 
       // Clear definition of what the output should look like
       "expected_output": "A structured list of verified companies containing company name, ticker symbol, stock exchange, business overview, industry relevance, reason for inclusion and supporting source links. Return only one valid JSON object matching the configured output_pydantic schema, with no introductory text, Markdown fences or closing commentary.",
@@ -29,8 +29,6 @@
       "guardrail": {
         "python": "guardrails.company_discovery.company_discovery_guardrail"
       },
-      "guardrail_max_retries": 2,
-      // "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -64,7 +62,7 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Identify the latest available reporting period published on or before {current_date}, verifying both period end and publication date against sources. Compare retrieved periods rather than selecting an older report when a newer official report was available as of that date. Do not use future publications; explicitly disclose when the latest period cannot be verified. Analyze the financial performance of the companies identified during discovery. Evaluate revenue, earnings, profitability, margins, debt, cash flow, growth and valuation using verified financial sources. Clearly identify missing or incomparable data. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values.",
+      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Identify the latest available reporting period published on or before {current_date}, verifying both period end and publication date against sources. Compare retrieved periods rather than selecting an older report when a newer official report was available as of that date. Do not use future publications; explicitly disclose when the latest period cannot be verified. Analyze the financial performance of the companies identified during discovery. Evaluate revenue, earnings, profitability, margins, debt, cash flow, growth and valuation using verified financial sources. Clearly identify missing or incomparable data. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values. Research only the approved discovery candidates. Identify the latest available reporting period first using official earnings releases or regulatory filings; avoid unnecessary quarter-by-quarter searches. Reuse validated discovery evidence and follow up only for missing material metrics. Distinguish GAAP from non-GAAP, quarterly from annual and trailing-twelve-month figures; verify comparisons and mathematical consistency without mixing incompatible periods. Report unavailable information instead of fabricating values.",
 
       // Clear definition of what the output should look like
       "expected_output": "A structured financial analysis for each company containing key financial metrics, reporting periods, valuation indicators, financial strengths, weaknesses, data limitations and supporting citations. Return only one valid JSON object matching the configured output_pydantic schema, with no introductory text, Markdown fences or closing commentary.",
@@ -77,12 +75,10 @@
       //   "Every factual claim must be supported by context.",
       //   "The answer must match the expected output format."
       // ],
-      // "guardrail_max_retries": 2,
 
       "guardrail": {
         "python": "guardrails.financial_research.financial_research_guardrail"
       },
-      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -118,7 +114,7 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Research recent company news from the last {news_days} days, industry trends, market demand, competitive positioning, business developments and potential growth catalysts for each identified company. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values.",
+      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Research recent company news from the last {news_days} days, industry trends, market demand, competitive positioning, business developments and potential growth catalysts for each identified company. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values. Research only the approved discovery candidates within the requested news window. Competitors may be investigated only as context for those candidates, never as additional investment candidates. Reuse validated financial and discovery research; do not repeat financial research.",
 
       // Clear definition of what the output should look like
       "expected_output": "A company-by-company market intelligence report containing recent developments, industry outlook, competitive advantages, growth opportunities, market challenges and dated source links. Return only one valid JSON object matching the configured output_pydantic schema, with no introductory text, Markdown fences or closing commentary.",
@@ -131,11 +127,9 @@
       //   "Every factual claim must be supported by context.",
       //   "The answer must match the expected output format."
       // ],
-      // "guardrail_max_retries": 2,
       "guardrail": {
         "python": "guardrails.market_analysis.market_analysis_guardrail"
       },
-      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -170,7 +164,7 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Independently review financial and market research. Challenge positive assumptions, investigate conflicting evidence and identify financial, operational, regulatory, competitive and valuation risks for each company. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values.",
+      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Independently review financial and market research. Challenge positive assumptions, investigate conflicting evidence and identify financial, operational, regulatory, competitive and valuation risks for each company. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values. Independently assess material risks only for approved discovery candidates. Reuse validated financial and market evidence. Search only for missing or contradictory material risk evidence rather than repeating the full financial and market research process.",
 
       // Clear definition of what the output should look like
       "expected_output": "A structured risk assessment for each company containing key risks, severity, supporting evidence, bear case, contradictory findings and unresolved research gaps. Return only one valid JSON object matching the configured output_pydantic schema, with no introductory text, Markdown fences or closing commentary.",
@@ -183,11 +177,9 @@
       //   "Every factual claim must be supported by context.",
       //   "The answer must match the expected output format."
       // ],
-      // "guardrail_max_retries": 2,
       "guardrail": {
         "python": "guardrails.risk_analysis.risk_analysis_guardrail"
       },
-      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -222,7 +214,7 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Use validated financial, market and risk research to prepare only competitive_advantage and risk_profile qualitative assessments for each discovered company. Each requires score 0-100, a concise explanation, evidence_urls copied from that company's validated market research or company/industry risk findings respectively, and limitations. Call Stock Scoring Tool with these assessments. Never calculate or submit financial_strength, growth_potential, valuation, weighted_score or rank: Python derives them from stored validated financials. Competitive advantage rubric: 0-24 weak/eroding position, 25-49 limited differentiation, 50-74 supported strengths with competition, 75-100 durable evidence-backed advantages. Risk profile rubric (higher means lower risk): 0-24 severe unresolved exposure, 25-49 substantial exposure, 50-74 manageable risks with mitigations, 75-100 limited identified exposure supported by evidence. Missing evidence is not a neutral score; omit unsupported assessments and disclose the tool's exclusions. Copy tool-calculated category scores, totals and order exactly, including score_explanations, qualitative_assessment and limitations. Copy the exclusion map as excluded_companies (ticker keys with reason lists), without changing or dropping reasons. Copy the tool methodology verbatim. Preserve company limitations, qualitative_assessment and score_explanations verbatim; add an overall limitation if no candidates qualify. Use validated research for report metadata. Explain suitability for {risk_tolerance} risk tolerance and {investment_horizon} horizon separately without changing weights. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values.",
+      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Use validated financial, market and risk research to prepare only competitive_advantage and risk_profile qualitative assessments for each discovered company. Each requires score 0-100, a concise explanation, evidence_urls copied from that company's validated market research or company/industry risk findings respectively, and limitations. Call Stock Scoring Tool with these assessments. Never calculate or submit financial_strength, growth_potential, valuation, weighted_score or rank: Python derives them from stored validated financials. Competitive advantage rubric: 0-24 weak/eroding position, 25-49 limited differentiation, 50-74 supported strengths with competition, 75-100 durable evidence-backed advantages. Risk profile rubric (higher means lower risk): 0-24 severe unresolved exposure, 25-49 substantial exposure, 50-74 manageable risks with mitigations, 75-100 limited identified exposure supported by evidence. Missing evidence is not a neutral score; omit unsupported assessments and disclose the tool's exclusions. Copy tool-calculated category scores, totals and order exactly, including score_explanations, qualitative_assessment and limitations. Copy the exclusion map as excluded_companies (ticker keys with reason lists), without changing or dropping reasons. Copy the tool methodology verbatim. Preserve company limitations, qualitative_assessment and score_explanations verbatim; add an overall limitation if no candidates qualify. Use validated research for report metadata. Explain suitability for {risk_tolerance} risk tolerance and {investment_horizon} horizon separately without changing weights. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values. Preserve the approved discovery candidate list and use validated upstream research only. Do not independently search the web or add new candidates. Preserve Python-calculated scores and ranks.",
 
       // Clear definition of what the output should look like
       "expected_output": "Structured StockRankingResult JSON validated against the latest successful Stock Scoring Tool output: Python quantitative categories, evidence-backed qualitative categories, exact weighted totals and ranking order, explanations, suitability discussion, excluded_companies with reasons, and limitations. Return no ranked candidates when the tool reports all companies ineligible. These are educational heuristics, not scientifically validated investment ratings. Return only one valid JSON object matching the configured output_pydantic schema, with no introductory text, Markdown fences or closing commentary.",
@@ -236,7 +228,6 @@
       //   "The answer must match the expected output format."
       // ],
       "guardrail": {"python": "guardrails.stock_ranking.stock_ranking_guardrail"},
-      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -271,7 +262,7 @@
 
       // What the task should accomplish
       // Use {placeholder} inputs here; crewai run prompts for missing values
-      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Produce InvestmentResearchReport JSON from the accepted rank_companies result. Shortlist zero to three approved companies in ranking order, preserving company names, category scores, weighted_score, ranks, qualitative_assessment, score_explanations and company limitations. Do not call Stock Scoring Tool again during reporting: a new score invalidates this ranking. Copy the excluded_companies reason map unchanged. Include all overall ranking limitations and every ranked company limitation verbatim in research_limitations, including companies omitted from the shortlist. Explain an empty ranking/shortlist without fabricated recommendations. Executive summary and conclusion must be nonblank. Natural-language summaries may describe findings but must not contradict authoritative numerical results. Do not issue trading instructions. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values.",
+      "description": "The runtime research date is {current_date}; use this as the as-of date for research and output metadata. Produce InvestmentResearchReport JSON from the accepted rank_companies result. Shortlist zero to three approved companies in ranking order, preserving company names, category scores, weighted_score, ranks, qualitative_assessment, score_explanations and company limitations. Do not call Stock Scoring Tool again during reporting: a new score invalidates this ranking. Copy the excluded_companies reason map unchanged. Include all overall ranking limitations and every ranked company limitation verbatim in research_limitations, including companies omitted from the shortlist. Explain an empty ranking/shortlist without fabricated recommendations. Executive summary and conclusion must be nonblank. Natural-language summaries may describe findings but must not contradict authoritative numerical results. Do not issue trading instructions. Return exactly one valid JSON object matching the configured output_pydantic schema. No introductory text, Markdown fences or closing commentary. On format-only retry, reuse collected evidence and correct the JSON without repeating searches unless evidence is missing or invalid. Copy normalized published_date from search results; preserve an available timezone-aware publishedAt timestamp as published_timestamp. Do not derive a date by slicing a UTC timestamp or shift date-only values. Reuse completed validated research and the approved candidate list; do not delegate completed work again or introduce new investment candidates.",
 
       // Clear definition of what the output should look like
       "expected_output": "Structured InvestmentResearchReport JSON with matching request metadata, executive_summary, industry_outlook, up to three shortlisted_companies copied from the accepted ranking, key_findings, key_risks, research_limitations, sources, excluded_companies and conclusion. Preserve approved numeric results and material caveats; return an explained empty shortlist when no candidates qualify. Return only one valid JSON object matching the configured output_pydantic schema, with no introductory text, Markdown fences or closing commentary.",
@@ -285,7 +276,6 @@
       //   "The answer must match the expected output format."
       // ],
       "guardrail": {"python": "guardrails.final_report.final_report_guardrail"},
-      "guardrail_max_retries": 2,
 
       // Advanced task options:
       // Docs: https://docs.crewai.com/concepts/tasks
@@ -321,8 +311,7 @@
   // "hierarchical" — a manager agent delegates tasks (requires manager_llm)
   "process": "hierarchical",
 
-  // Enable verbose logging during execution
-  "verbose": true,
+  // Operational verbosity/retries/research defaults come from config.py and root environment.
 
   // Enable crew memory — persists context and learnings across tasks
   "memory": false,
@@ -366,8 +355,6 @@
   // "description": "Research {topic} and write a brief"
   // `crewai run` prompts for any placeholders missing from this object.
   "inputs": {
-    "company_count": 5,
-    "news_days": 90,
     "risk_tolerance": "Moderate",
     "investment_horizon": "Long"
   }

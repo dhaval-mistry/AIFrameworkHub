@@ -26,9 +26,9 @@ One root UV environment and configuration serve the current project. There is no
 
 ## Environment and model selection
 
-- [Root loader](../shared/environment.py) anchors `.env` to the repository, overriding matching process settings and preserving variables absent from the file.
+- [Root loader](../shared/environment.py) anchors `.env` to the repository, supplying defaults while preserving higher-priority process/deployment settings.
 - [Launcher](../run.py) loads settings before importing CrewAI, sets the root working directory, parses JSON inputs and calls the execution service.
-- [Execution service](../projects/stock_picker/services/execution.py) loads settings for independent callers too, builds a fresh crew with native `load_crew()`, overlays user inputs on JSONC defaults, forces the current date in `RESEARCH_TIMEZONE` (default `America/Los_Angeles`) and validates with `ResearchContext` before kickoff.
+- [Execution service](../projects/stock_picker/services/execution.py) loads settings for independent callers too, builds a fresh crew with native `load_crew()`, validates operational settings, applies them to public CrewAI fields, overlays user research inputs on configured defaults, forces the current date in `RESEARCH_TIMEZONE` (default `America/Los_Angeles`) and validates with `ResearchContext` before kickoff.
 - [Project model configuration](../projects/stock_picker/llm_config.py) constructs separate specialist and manager objects from `STOCK_PICKER_MODEL` and `STOCK_PICKER_MANAGER_MODEL`.
 - [Shared factory](../shared/frameworks/crewai/llm_factory.py) uses native `LLM(...)` for other models and a narrow subclass for `bedrock/deepseek.v3.2`.
 
@@ -42,7 +42,7 @@ Use AWS profiles/sessions locally and IAM roles in a future deployment. Never pu
 
 Why CLI temporarily? CrewAI 1.15.50's Bedrock extra constrains boto3 to `~=1.43.46`. The adapter avoids upgrading the shared SDK merely to access a newer AgentCore operation. This is the rationale recorded in code; the review did not compare SDK service models or verify live operation availability.
 
-[The CrewAI tool](../shared/frameworks/crewai/tools/web_search.py) validates 1-10 results (default three), calls the service and returns JSON. The provider service has no CrewAI dependency, so another framework can reuse it. Requires a compatible AWS CLI, permissions and credentials; search is not financial fact verification.
+[The CrewAI tool](../shared/frameworks/crewai/tools/web_search.py) exposes the configured result default and maximum (initially 3 and 10) in its generated input schema, calls the service and returns JSON. The provider service has no CrewAI dependency, so another framework can reuse it. Requires a compatible AWS CLI, permissions and credentials; search is not financial fact verification.
 
 ## Native framework versus application behavior
 
@@ -85,7 +85,7 @@ sequenceDiagram
     end
 ```
 
-The existing input model is the single validation source: nonblank industry, integer company count 1-10, positive integer news days, explicit preference choices and no unknown keys. No new configuration framework or dependency is required. Fresh crews still use Python's cached `llm_config` model objects; restart after changing model settings.
+The existing research input model is the single validation source for research inputs: nonblank industry, integer company count 1-10, positive integer news days, explicit preference choices and no unknown keys. No new configuration framework or dependency is required. Fresh crews still use Python's cached `llm_config` model objects; restart after configuration changes.
 
 The focused native test uses a small **sequential** crew with mocked `Agent.execute_task` responses. It exercises synchronous kickoff, the registered initialization callback, task processing, the final-report guardrail, one rejection/retry and cleanup. It establishes same-call-context access on that path. It does not establish hierarchical delegation, worker/timeout context propagation, live provider behavior or concurrent Gradio execution. Other service tests mock kickoff and verify the application boundary only.
 
@@ -94,6 +94,25 @@ The focused native test uses a small **sequential** crew with mocked `Agent.exec
 [Shared date helpers](../shared/dates.py) use standard-library `ZoneInfo`. Runtime dates, search publication dates, source models and financial publication dates use the same configured calendar. Aware timestamps are converted before deriving dates; date-only values remain unchanged. Source models retain the original instant. Guardrails continue comparing calendar dates without a one-day tolerance.
 
 The AWS adapter preserves metadata, normalizes `publishedAt` and caps each result's `text` at `WEB_SEARCH_MAX_TEXT_CHARS` (default 2,000). This bounds model-visible text, not AWS response size or search cost. Truncation is explicit and may require a targeted follow-up. See [format handling and retry findings](../projects/stock_picker/README.md#first-live-execution-improvements) for the installed CrewAI behavior and its limits.
+
+## Operational configuration boundary
+
+CrewAI 1.15.50's JSONC loader resolves Python references and literal settings, but does not interpolate environment references for these numeric/Boolean fields. [Stock Picker configuration](../projects/stock_picker/config.py) applies validated public fields after native loading: manager/specialist iteration limits, verbosity and task retries. Those duplicate literals and company/news defaults have been removed from JSONC. Architecture, tools, task IDs, dependencies, output contracts, memory/planning and hierarchy stay in JSONC. Bare native CLI use bypasses this application overlay and is not the supported entry point.
+
+[Shared search settings](../shared/settings.py) control the tool schema and provider limits. [AWS preflight](../shared/providers/aws/auth.py) checks the SDK credential chain with STS before kickoff. [Execution output](../projects/stock_picker/services/execution_output.py) uses public native task events for temporary, append-only console handlers; it does not export traces or create logging infrastructure.
+
+```mermaid
+flowchart LR
+    E[Process environment] --> C[Validated settings]
+    F[Root dotenv defaults] --> C
+    J[Native JSONC crew loader] --> O[Public settings overlay]
+    C --> O
+    O --> V[Research input validation]
+    V --> A[AWS authentication preflight]
+    A --> K[Synchronous native kickoff]
+```
+
+See [DEV/PROD values, logs and timeout findings](GETTING_STARTED.md#environment-driven-execution). The unsafe native synchronous agent timeout remains disabled; no 600-second deadline is claimed. New efficiency instructions and lower DEV limits are offline-tested controls, not measured speed or quality improvements.
 
 ## Learning priorities
 
