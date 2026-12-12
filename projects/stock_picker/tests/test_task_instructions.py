@@ -26,9 +26,8 @@ class TestTaskInstructions(unittest.TestCase):
         discovery = crew["tasks"][0]["description"]
         self.assertIn("configured search-result default", discovery)
         self.assertIn("Do not collect detailed financial metrics", discovery)
-        manager = load_jsonc_file(root / "agents" / "research_manager.jsonc")
-        self.assertIn("valid JSON object", manager["backstory"])
-        self.assertIn("do not delegate or repeat web searches", manager["backstory"])
+        self.assertNotIn("manager_agent", crew)
+        self.assertEqual(crew["process"], "sequential")
 
     def test_tasks_use_runtime_date_and_financials_require_latest_available_period(
         self,

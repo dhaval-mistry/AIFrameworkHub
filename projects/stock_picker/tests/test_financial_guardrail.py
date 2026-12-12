@@ -1,34 +1,28 @@
-
 """Offline tests for the Financial Research guardrail."""
 
 import unittest
 from datetime import date
 
 from crewai.tasks.task_output import TaskOutput
-
-from projects.stock_picker.models.financial import (
-    CompanyFinancials,
-    FinancialResearchResult,
-)
-
-from projects.stock_picker.models.common import ResearchSource
+from test_validation import create_company, create_result
 
 from projects.stock_picker.guardrails.financial_research import (
     financial_research_guardrail,
 )
-
+from projects.stock_picker.models.common import ResearchSource
+from projects.stock_picker.models.financial import (
+    CompanyFinancials,
+    FinancialResearchResult,
+)
 from projects.stock_picker.runtime_context import (
+    get_validated_result,
     initialize_research_context,
     research_execution_scope,
     save_validated_result,
-    get_validated_result,
 )
-
-from test_validation import create_company, create_result
 
 
 class TestFinancialResearchGuardrail(unittest.TestCase):
-
     def setUp(self):
         """Prepare trusted inputs and previous task results."""
 
@@ -36,24 +30,39 @@ class TestFinancialResearchGuardrail(unittest.TestCase):
         scope.__enter__()
         self.addCleanup(scope.__exit__, None, None, None)
 
-        initialize_research_context({
-            "industry": "Technology",
-            "current_date": date(2026, 12, 7),
-            "company_count": 2,
-            "news_days": 90,
-            "risk_tolerance": "Moderate",
-            "investment_horizon": "Long",
-        })
+        initialize_research_context(
+            {
+                "industry": "Technology",
+                "current_date": date(2026, 12, 7),
+                "company_count": 2,
+                "news_days": 90,
+                "risk_tolerance": "Moderate",
+                "investment_horizon": "Long",
+            }
+        )
 
         # Simulate an approved Company Discovery result.
-        discovery = create_result([
-            create_company("AAA"),
-            create_company("BBB"),
-        ])
+        discovery = create_result(
+            [
+                create_company("AAA"),
+                create_company("BBB"),
+            ]
+        )
 
         save_validated_result(
             "find_trending_companies",
             discovery,
+        )
+        from projects.stock_picker.runtime_context import record_collected_evidence
+
+        record_collected_evidence(
+            [
+                {
+                    "url": "https://example.com/financials",
+                    "text": "Synthetic collected evidence",
+                }
+            ],
+            "financial",
         )
 
     def create_financials(self, ticker):
@@ -107,9 +116,7 @@ class TestFinancialResearchGuardrail(unittest.TestCase):
         return financial_research_guardrail(output)
 
     def test_valid_financial_research(self):
-        passed, result = self.execute_guardrail(
-            self.create_financial_result()
-        )
+        passed, result = self.execute_guardrail(self.create_financial_result())
 
         self.assertTrue(passed)
         self.assertIsInstance(result, FinancialResearchResult)
@@ -167,18 +174,14 @@ class TestFinancialResearchGuardrail(unittest.TestCase):
 
         result.companies[0].revenue_millions = None
 
-        result.companies[0].limitations.append(
-            "Revenue information was unavailable."
-        )
+        result.companies[0].limitations.append("Revenue information was unavailable.")
 
         passed, _ = self.execute_guardrail(result)
 
         self.assertTrue(passed)
 
     def test_validated_result_storage(self):
-        passed, _ = self.execute_guardrail(
-            self.create_financial_result()
-        )
+        passed, _ = self.execute_guardrail(self.create_financial_result())
 
         self.assertTrue(passed)
 

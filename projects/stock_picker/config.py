@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class StockPickerSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    manager_max_iter: int = Field(default=8, ge=1, le=100)
     discovery_max_iter: int = Field(default=5, ge=1, le=100)
     financial_max_iter: int = Field(default=7, ge=1, le=100)
     market_max_iter: int = Field(default=6, ge=1, le=100)
@@ -78,7 +77,7 @@ class StockPickerSettings(BaseModel):
 
 
 def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
-    """Apply public controls and keep specialist tools out of manager tasks.
+    """Apply public per-agent controls; native tasks retain their own tools.
 
     Task IDs identify specialists without depending on editable role wording
     or on the order of agents in the JSONC file.
@@ -92,10 +91,9 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
         "generate_final_report": settings.analyst_max_iter,
     }
     crew.verbose = settings.verbose
-    crew.manager_agent.max_iter = settings.manager_max_iter
-    crew.manager_agent.verbose = settings.verbose
     for agent in crew.agents:
         agent.verbose = settings.verbose
+        agent.allow_delegation = False
     for task in crew.tasks:
         stages = {
             "find_trending_companies": "discovery",
@@ -112,9 +110,3 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
             task.guardrail_max_retries = settings.risk_guardrail_max_retries
         elif task.name == "rank_companies":
             task.guardrail_max_retries = settings.ranking_guardrail_max_retries
-        if crew.process.value == "hierarchical":
-            # CrewAI 1.15.50 aliases Task.tools to specialist Agent.tools at
-            # construction, then offers those tools to the manager. Assign a
-            # NEW list (do not clear the shared list): native delegation still
-            # builds worker tasks with each specialist's unchanged own tools.
-            task.tools = []

@@ -8,6 +8,10 @@ Explain the CrewAI concept, proposed approach, alternatives, trade-offs and file
 
 Teach the important concepts using practical examples. Add comments/docstrings explaining why important code exists. Point out which code deserves study and which is ordinary plumbing.
 
+## Approved branch-specific workflow
+
+On `feature/stock-picker-sequential`, use five specialists and native sequential/asynchronous research with explicit dependencies, no manager or delegation. Main retains the old hierarchy. Preserve barrier,worker-draining,evidence-scope and artifact safety; no paid execution without separate approval. This supersedes the historical manager boundary below on this branch only.
+
 ## Preserve the current boundaries
 
 - One root UV environment and `.env`; use the [root launcher](../../run.py).

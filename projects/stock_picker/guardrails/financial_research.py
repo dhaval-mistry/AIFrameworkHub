@@ -1,7 +1,8 @@
+from projects.stock_picker.runtime_context import validate_output_evidence
 
 """CrewAI guardrail for financial research results."""
 
-from typing import Any, Tuple
+from typing import Any
 
 from crewai.tasks.task_output import TaskOutput
 from pydantic import ValidationError
@@ -9,17 +10,14 @@ from pydantic import ValidationError
 from projects.stock_picker.models.company import (
     CompanyDiscoveryResult,
 )
-
 from projects.stock_picker.models.financial import (
     FinancialResearchResult,
 )
-
 from projects.stock_picker.runtime_context import (
     get_research_context,
     get_validated_result,
     save_validated_result,
 )
-
 from projects.stock_picker.services.validation import (
     validate_financial_research,
 )
@@ -27,21 +25,17 @@ from projects.stock_picker.services.validation import (
 
 def financial_research_guardrail(
     output: TaskOutput,
-) -> Tuple[bool, Any]:
+) -> tuple[bool, Any]:
     """Validate financial research against approved companies."""
 
     # Retrieve trusted runtime inputs.
     context = get_research_context()
 
     # Retrieve the validated result from the previous task.
-    discovery = get_validated_result(
-        "find_trending_companies"
-    )
+    discovery = get_validated_result("find_trending_companies")
 
     # Convert to our canonical business model.
-    discovery = CompanyDiscoveryResult.model_validate(
-        discovery.model_dump()
-    )
+    discovery = CompanyDiscoveryResult.model_validate(discovery.model_dump())
 
     try:
         # Support both raw JSON and existing structured output.
@@ -50,9 +44,7 @@ def financial_research_guardrail(
                 output.pydantic.model_dump()
             )
         else:
-            result = FinancialResearchResult.model_validate_json(
-                output.raw
-            )
+            result = FinancialResearchResult.model_validate_json(output.raw)
 
     except ValidationError as exc:
         return False, (
@@ -61,6 +53,10 @@ def financial_research_guardrail(
         )
 
     # Execute framework-independent business validation.
+    evidence_errors = validate_output_evidence(result, "financial")
+    if evidence_errors:
+        return False, "\n".join(evidence_errors)
+
     errors = validate_financial_research(
         result=result,
         discovery=discovery,

@@ -45,7 +45,8 @@ class TestRiskAnalysisGuardrail(unittest.TestCase):
                     "url": "https://example.com/risk",
                     "text": "Synthetic collected risk evidence",
                 }
-            ]
+            ],
+            "risk",
         )
         self.discovery = create_result([create_company("AAA"), create_company("BBB")])
         save_validated_result("find_trending_companies", self.discovery)

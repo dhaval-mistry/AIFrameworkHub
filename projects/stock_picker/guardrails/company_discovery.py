@@ -1,7 +1,8 @@
+from projects.stock_picker.runtime_context import validate_output_evidence
 
 """CrewAI guardrail for company discovery results."""
 
-from typing import Any, Tuple
+from typing import Any
 
 from crewai.tasks.task_output import TaskOutput
 from pydantic import ValidationError
@@ -9,23 +10,18 @@ from pydantic import ValidationError
 from projects.stock_picker.models.company import (
     CompanyDiscoveryResult,
 )
-
 from projects.stock_picker.runtime_context import (
     get_research_context,
+    save_validated_result,
 )
-
 from projects.stock_picker.services.validation import (
     validate_company_discovery,
-)
-
-from projects.stock_picker.runtime_context import (
-    save_validated_result,
 )
 
 
 def company_discovery_guardrail(
     output: TaskOutput,
-) -> Tuple[bool, Any]:
+) -> tuple[bool, Any]:
     """Validate company discovery before accepting task output."""
 
     # Retrieve trusted runtime inputs instead of relying
@@ -36,19 +32,19 @@ def company_discovery_guardrail(
         # CrewAI may execute guardrails before structured
         # output conversion, so raw JSON must also be supported.
         if output.pydantic is not None:
-            result = CompanyDiscoveryResult.model_validate(
-                output.pydantic.model_dump()
-            )
+            result = CompanyDiscoveryResult.model_validate(output.pydantic.model_dump())
         else:
-            result = CompanyDiscoveryResult.model_validate_json(
-                output.raw
-            )
+            result = CompanyDiscoveryResult.model_validate_json(output.raw)
 
     except ValidationError as exc:
         return False, (
             "Return valid JSON matching the company discovery "
             f"schema. Validation errors: {exc}"
         )
+
+    evidence_errors = validate_output_evidence(result, "discovery")
+    if evidence_errors:
+        return False, "\n".join(evidence_errors)
 
     # Execute our framework-independent business rules.
     errors = validate_company_discovery(
@@ -58,22 +54,14 @@ def company_discovery_guardrail(
     )
 
     # Verify the requested industry has not changed.
-    if (
-        result.industry.strip().casefold()
-        != context.industry.strip().casefold()
-    ):
-        errors.append(
-            f"Research industry must be {context.industry}."
-        )
+    if result.industry.strip().casefold() != context.industry.strip().casefold():
+        errors.append(f"Research industry must be {context.industry}.")
 
     if errors:
         return False, "\n".join(errors)
 
     # Store the approved discovery result for downstream validation.
-    save_validated_result(
-        "find_trending_companies",
-        result
-    )
+    save_validated_result("find_trending_companies", result)
 
     # CrewAI can export this validated Pydantic model
     # as the final structured task output.

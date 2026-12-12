@@ -36,9 +36,14 @@ from crewai.events.types.tool_usage_events import (
 )
 from pydantic import BaseModel
 
-from projects.stock_picker.runtime_context import validated_result_persistence
+from projects.stock_picker.runtime_context import (
+    execution_activity,
+    validated_result_persistence,
+)
 from shared.dates import research_timezone
 from shared.environment import REPOSITORY_ROOT
+
+from .activity import ActivityLog
 
 OUTPUT_FILES = {
     "find_trending_companies": "01_discovery.json",
@@ -126,6 +131,23 @@ class RunArtifacts:
         self.path = root / self.run_id
         self.path.mkdir(parents=True, exist_ok=False)
         self.lock = RLock()
+        self.activity = ActivityLog(self.path / "activity.log", self.lock, redact)
+        self.activity.write(
+            "Execution start; mode sequential with parallel research; model "
+            + (", ".join(configuration.get("models", [])) or "model unavailable")
+        )
+        self.activity.write(
+            "Research inputs: "
+            + "; ".join(f"{key}={value}" for key, value in inputs.items())
+        )
+        self.activity.write(
+            "Effective search budgets: "
+            + "; ".join(
+                f"{key}={value}"
+                for key, value in configuration.get("execution", {}).items()
+                if "max_searches" in key
+            )
+        )
         self.started = datetime.now(UTC)
         self.clock = perf_counter()
         self.configuration, self.inputs = configuration, inputs
@@ -176,6 +198,7 @@ class RunArtifacts:
                     (self.path / "06_final_report.md").write_text(
                         redact(report_markdown(result)), encoding="utf-8"
                     )
+                self.activity.snapshot(name, result, invalidated)
                 self.summary(None)
             except (OSError, TypeError, ValueError) as exc:
                 # Raising inside a guardrail/tool could trigger paid retries.
@@ -224,7 +247,12 @@ class RunArtifacts:
             task = getattr(event, "task", None)
             if task is not None:
                 record["task_id"], record["task_name"] = str(task.id), task.name
+            agent = getattr(event, "agent", None) or getattr(task, "agent", None)
+            if agent is not None:
+                record["agent_role"] = agent.role
+                record["agent_id"] = str(agent.id)
             self.events.append(record)
+            self.activity.event(record)
             try:
                 with (self.path / "events.jsonl").open("a", encoding="utf-8") as stream:
                     stream.write(
@@ -240,22 +268,30 @@ class RunArtifacts:
                 self.errors.append(f"Diagnostic output: {type(exc).__name__}")
 
     def summary(self, crew):
+        # Parallel task callbacks can checkpoint together. Serialize the shared
+        # temporary summary file just like snapshot and native-event writes.
+        with self.lock:
+            self._write_summary(crew)
+
+    def _write_summary(self, crew):
         usage = getattr(crew, "usage_metrics", None)
-        starts = sorted(
-            (e["timestamp"], e["task_name"])
-            for e in self.events
-            if e["type"] == "task_started" and e.get("task_name") in OUTPUT_FILES
-        )
         groups = {name: [] for name in OUTPUT_FILES if name != "hybrid_scoring"}
         for event in self.events:
             name = event.get("task_name")
             if name not in groups:
-                prior = [
-                    stage
-                    for timestamp, stage in starts
-                    if timestamp <= event["timestamp"]
-                ]
-                name = prior[-1] if prior else None
+                name = (
+                    next(
+                        (
+                            item.get("task_name")
+                            for item in self.events
+                            if item.get("task_id") == event.get("task_id")
+                            and item.get("task_name") in groups
+                        ),
+                        None,
+                    )
+                    if event.get("task_id")
+                    else None
+                )
             if name in groups:
                 groups[name].append(event)
 
@@ -402,6 +438,15 @@ def execution_artifacts(crew, settings, search_settings, inputs):
             "execution": settings.model_dump(mode="json"),
             "web_search": search_settings.model_dump(),
             "research_timezone": research_timezone().key,
+            "execution_mode": getattr(
+                getattr(crew, "process", None), "value", "unavailable"
+            ),
+            "models": sorted(
+                {
+                    str(getattr(agent.llm, "model", "unavailable"))
+                    for agent in getattr(crew, "agents", [])
+                }
+            ),
         },
         inputs,
     )
@@ -426,6 +471,7 @@ def execution_artifacts(crew, settings, search_settings, inputs):
         stack.enter_context(redirect_stdout(_Tee(sys.stdout, stream, store.lock)))
         stack.enter_context(redirect_stderr(_Tee(sys.stderr, stream, store.lock)))
         stack.enter_context(validated_result_persistence(store.save))
+        stack.enter_context(execution_activity(store.activity.notice))
         for kind in EVENT_TYPES:
             crewai_event_bus.on(kind)(store.event)
         try:
@@ -447,6 +493,10 @@ def execution_artifacts(crew, settings, search_settings, inputs):
                 for task, previous in callbacks:
                     task.callback = previous
                 store.summary(crew)
+                store.activity.finish(store.outcome, store.approved, store.failure)
+                store.activity.write(
+                    f"Total local duration {perf_counter() - store.clock:.3f} seconds"
+                )
 
 
 def archive_run(directory: Path) -> Path:

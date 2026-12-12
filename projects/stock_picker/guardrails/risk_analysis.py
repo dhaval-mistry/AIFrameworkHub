@@ -1,3 +1,5 @@
+from projects.stock_picker.runtime_context import validate_output_evidence
+
 """CrewAI guardrail for company risk assessments."""
 
 from typing import Any
@@ -42,6 +44,10 @@ def risk_analysis_guardrail(
 
     except ValidationError as exc:
         return False, (f"Return valid risk analysis JSON. Validation errors: {exc}")
+
+    evidence_errors = validate_output_evidence(result, "risk")
+    if evidence_errors:
+        return False, "\n".join(evidence_errors)
 
     errors = validate_risk_analysis(
         result=result,

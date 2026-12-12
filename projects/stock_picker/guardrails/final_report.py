@@ -1,3 +1,5 @@
+from projects.stock_picker.runtime_context import validate_output_evidence
+
 """CrewAI adapter preserving approved ranking facts in the final report."""
 
 from typing import Any
@@ -44,6 +46,10 @@ def final_report_guardrail(output: TaskOutput) -> tuple[bool, Any]:
             False,
             f"Return valid InvestmentResearchReport JSON. Schema errors: {exc}",
         )
+    evidence_errors = validate_output_evidence(result, "report")
+    if evidence_errors:
+        return False, "\n".join(evidence_errors)
+
     errors = validate_final_report(
         result,
         approved,

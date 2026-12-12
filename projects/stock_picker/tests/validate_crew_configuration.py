@@ -70,3 +70,20 @@ assert crew.before_kickoff_callbacks[0].__name__ == "initialize_research_context
 
 print("\nLifecycle callback configuration: PASSED")
 print("\nCrew configuration: PASSED")
+
+
+assert crew.process.value == "sequential"
+assert crew.manager_agent is None
+assert all(not agent.allow_delegation for agent in crew.agents)
+assert all(
+    task.async_execution
+    and [t.name for t in task.context] == ["find_trending_companies"]
+    for task in crew.tasks[1:4]
+)
+assert {t.name for t in crew.tasks[4].context} == {
+    "find_trending_companies",
+    "research_financials",
+    "analyze_market",
+    "evaluate_risks",
+}
+print("Native parallel research dependencies: PASSED")

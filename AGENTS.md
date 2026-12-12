@@ -1,5 +1,9 @@
 # Repository development and learning guidelines
 
+## Approved branch-specific workflow
+
+On `feature/stock-picker-sequential`, the owner approved native sequential execution with independent asynchronous Financial/Market/Risk tasks, no Research Manager, and disabled delegation. Main preserves the historical hierarchy. Do not merge this branch into main without explicit approval. This branch-specific instruction supersedes references below to preserving a manager/hierarchy.
+
 ## Purpose and scope
 
 AIFrameworkHub is a hands-on learning project, not an autonomous software delivery project. The owner must understand concepts, architecture, implementation decisions and execution behavior.

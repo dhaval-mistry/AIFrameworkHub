@@ -96,6 +96,11 @@ class TestResearchDates(unittest.TestCase):
                     "investment_horizon": "Long",
                 }
             )
+            from projects.stock_picker.runtime_context import record_collected_evidence
+
+            record_collected_evidence(
+                [{"url": "https://example.com/company", "text": "Collected source"}]
+            )
             for value, expected in (
                 ("2026-12-09T00:27:00+00:00", True),
                 ("2026-12-09T00:00:00+00:00", True),

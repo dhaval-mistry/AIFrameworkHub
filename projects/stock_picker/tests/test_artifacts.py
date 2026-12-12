@@ -50,6 +50,17 @@ class TestArtifacts(unittest.TestCase):
         self.crew = SimpleNamespace(tasks=[], usage_metrics=None)
         self.enterContext(research_execution_scope())
         initialize_research_context(INPUTS)
+        from projects.stock_picker.runtime_context import record_collected_evidence
+
+        record_collected_evidence(
+            [
+                {
+                    "url": "https://example.com/company",
+                    "text": "Synthetic collected evidence",
+                }
+            ],
+            "discovery",
+        )
 
     def test_unique_directories_never_replace_previous_run(self):
         first = RunArtifacts(self.root, {}, INPUTS)

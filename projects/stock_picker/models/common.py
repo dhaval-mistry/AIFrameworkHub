@@ -13,7 +13,13 @@ class ResearchSource(BaseModel):
 
     title: str = Field(description="Title of the source document or article.")
 
-    url: HttpUrl = Field(description="URL of the original source.")
+    url: HttpUrl | None = Field(
+        default=None,
+        description="Canonical collected URL; resolved from evidence_id by Python.",
+    )
+    evidence_id: str | None = Field(
+        default=None, description="Collected search evidence ID, for example E001."
+    )
 
     published_date: date | None = Field(
         default=None,
@@ -34,6 +40,22 @@ class ResearchSource(BaseModel):
         if not isinstance(value, dict):
             return value
         value = dict(value)
+        if value.get("evidence_id"):
+            from projects.stock_picker.runtime_context import resolve_evidence
+
+            record = resolve_evidence(value["evidence_id"])
+            if value.get("url") and str(value["url"]).rstrip("/") != record[
+                "url"
+            ].rstrip("/"):
+                raise ValueError("Evidence ID and URL do not match.")
+            value.update(
+                url=record["url"],
+                title=record.get("title") or value.get("title"),
+                published_timestamp=record.get("publishedAt")
+                if record.get("publishedAt") and len(record["publishedAt"]) > 10
+                else None,
+                published_date=record.get("published_date"),
+            )
         timestamp = value.get("published_timestamp")
         raw_date = value.get("published_date")
         value["published_date"] = publication_date(

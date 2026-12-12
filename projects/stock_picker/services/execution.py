@@ -4,6 +4,7 @@ from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.report import InvestmentResearchReport
 from projects.stock_picker.runtime_context import (
     ResearchContext,
+    drain_research_tasks,
     get_validated_result,
     research_execution_scope,
 )
@@ -48,6 +49,7 @@ def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport
         with (
             execution_artifacts(crew, settings, search_settings, prepared_inputs),
             execution_output(crew, settings, search_settings, prepared_inputs),
+            drain_research_tasks(),
         ):
             # The configured crew always uses AWS Web Search; its credential
             # chain must be valid even when a non-AWS LLM is selected.

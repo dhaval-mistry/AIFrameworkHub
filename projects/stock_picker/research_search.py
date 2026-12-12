@@ -4,6 +4,7 @@ import re
 from datetime import UTC, datetime, time, timedelta
 
 from projects.stock_picker.runtime_context import (
+    emit_activity,
     get_research_context,
     record_collected_evidence,
     reserve_search,
@@ -50,6 +51,7 @@ def research_search(stage: str, query: str, max_results: int | None = None):
             datetime.combine(start, time.min, zone).astimezone(UTC).isoformat()
         )
     # Financial periods and ongoing risks deliberately have no lower date bound.
+    emit_activity("search", stage=stage, query=query, domains=allowed)
     results = search_web(
         query,
         max_results,
@@ -59,5 +61,28 @@ def research_search(stage: str, query: str, max_results: int | None = None):
         ),
     )
 
-    record_collected_evidence(results)
-    return results
+    # Defend against unexpected provider output; never register unauthorized hosts.
+    from urllib.parse import urlparse
+
+    for item in results:
+        host = urlparse(item.get("url", "")).hostname or ""
+        if not any(host == domain or host.endswith("." + domain) for domain in allowed):
+            emit_activity(
+                "rejected",
+                stage=stage,
+                url=item.get("url"),
+                reason="Returned domain is not approved",
+            )
+    results = [
+        item
+        for item in results
+        if any(
+            (urlparse(item.get("url", "")).hostname or "") == domain
+            or (urlparse(item.get("url", "")).hostname or "").endswith("." + domain)
+            for domain in allowed
+        )
+    ]
+    registered = record_collected_evidence(results, stage)
+    if not registered:
+        emit_activity("empty", stage=stage)
+    return registered

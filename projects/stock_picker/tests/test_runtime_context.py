@@ -56,6 +56,9 @@ class TestRuntimeContext(unittest.TestCase):
                 for name in order[:index]:
                     self.assertEqual(get_validated_result(name), original)
                 for name in order[index + 1 :]:
+                    if stage in order[1:4] and name in order[1:4]:
+                        self.assertEqual(get_validated_result(name), original)
+                        continue
                     with self.assertRaisesRegex(RuntimeError, name):
                         get_validated_result(name)
                 self.assertEqual(get_validated_result("unrelated_snapshot"), original)

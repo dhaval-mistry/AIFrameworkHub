@@ -61,7 +61,7 @@ def initialize_research_context(inputs: dict) -> dict:
     _search_usage.set(
         ({name: 0 for name in ("discovery", "financial", "market", "risk")}, Lock())
     )
-    _validated_results.set(({}, set(), RLock()))
+    _validated_results.set(({}, {}, RLock()))
 
     # Preserve the original inputs for CrewAI task interpolation.
     return inputs
@@ -86,10 +86,16 @@ def research_execution_scope() -> Iterator[None]:
     results_token = _validated_results.set(None)
     writer_token = _result_writer.set(None)
     search_token = _search_usage.set(None)
+    futures_token = _research_futures.set([])
+    activity_token = _activity_writer.set(None)
 
     try:
         yield
     finally:
+        with drain_research_tasks():
+            pass
+        _activity_writer.reset(activity_token)
+        _research_futures.reset(futures_token)
         _validated_results.reset(results_token)
         _research_context.reset(context_token)
         _result_writer.reset(writer_token)
@@ -113,26 +119,43 @@ def save_validated_result(
     get_research_context()
 
     # Mutate the execution-local holder: ContextVar.set in a copied worker
-    # would replace only that worker binding, hiding scoring from the manager.
+    # would replace only that worker binding, hiding scoring from downstream tasks.
     results, _, lock = _validated_results.get()
 
     with lock:
-        # Each later stage depends on earlier research, directly or transitively.
-        # A successful replacement invalidates the entire suffix, not only scores
-        # and reports. Conservative invalidation also applies to equivalent saves.
-        order = (
-            "find_trending_companies",
-            "research_financials",
-            "analyze_market",
-            "evaluate_risks",
-            "hybrid_scoring",
-            "rank_companies",
-            "generate_final_report",
-        )
-        invalidated = order[order.index(task_name) + 1 :] if task_name in order else ()
-        if task_name in order:
-            for name in invalidated:
-                results.pop(name, None)
+        # Invalidate actual dependents, not independent research siblings.
+        # Conservative invalidation also applies to equivalent saves so no
+        # downstream approval can accidentally retain stale inputs.
+        dependencies = {
+            "find_trending_companies": (
+                "research_financials",
+                "analyze_market",
+                "evaluate_risks",
+                "hybrid_scoring",
+                "rank_companies",
+                "generate_final_report",
+            ),
+            "research_financials": (
+                "hybrid_scoring",
+                "rank_companies",
+                "generate_final_report",
+            ),
+            "analyze_market": (
+                "hybrid_scoring",
+                "rank_companies",
+                "generate_final_report",
+            ),
+            "evaluate_risks": (
+                "hybrid_scoring",
+                "rank_companies",
+                "generate_final_report",
+            ),
+            "hybrid_scoring": ("rank_companies", "generate_final_report"),
+            "rank_companies": ("generate_final_report",),
+        }
+        invalidated = dependencies.get(task_name, ())
+        for name in invalidated:
+            results.pop(name, None)
 
         # Keep a separate snapshot to prevent accidental modification.
         results[task_name] = result.model_copy(deep=True)
@@ -172,29 +195,201 @@ def get_validated_result(
         return results[task_name].model_copy(deep=True)
 
 
-def record_collected_evidence(results: list[dict]) -> None:
-    """Record URLs only at the actual search-result boundary, never from LLM claims."""
+def record_collected_evidence(
+    results: list[dict], stage: str = "discovery"
+) -> list[dict]:
+    """Register complete collected results under unique execution-owned IDs.
+
+    Duplicate URLs reuse an ID within a stage, but not across independent stages.
+    IDs are allocated under the same lock as snapshots and cannot collide.
+    """
+    from copy import deepcopy
+
     from pydantic import HttpUrl, TypeAdapter
 
     get_research_context()
-    _, urls, lock = _validated_results.get()
+    _, evidence, lock = _validated_results.get()
+    registered = []
     with lock:
         for item in results:
-            if item.get("url") and item.get("text", "").strip():
-                try:
-                    urls.add(str(TypeAdapter(HttpUrl).validate_python(item["url"])))
-                except ValueError:
-                    # An unusable URL is not verified evidence and must not
-                    # turn a completed paid search into a retry.
-                    continue
+            if not item.get("url") or not item.get("text", "").strip():
+                continue
+            try:
+                url = str(TypeAdapter(HttpUrl).validate_python(item["url"]))
+            except ValueError:
+                continue
+            existing = next(
+                (
+                    key
+                    for key, record in evidence.items()
+                    if record["stage"] == stage and record["url"] == url
+                ),
+                None,
+            )
+            evidence_id = existing or f"E{len(evidence) + 1:03d}"
+            if existing is None:
+                evidence[evidence_id] = {
+                    **deepcopy(item),
+                    "url": url,
+                    "stage": stage,
+                    "evidence_id": evidence_id,
+                }
+            registered.append(deepcopy(evidence[evidence_id]))
+            emit_activity("collected", **evidence[evidence_id])
+    return registered
+
+
+def resolve_evidence(evidence_id: str) -> dict:
+    """Resolve only actual collected IDs; never accept an LLM-created mapping."""
+    from copy import deepcopy
+
+    get_research_context()
+    _, evidence, lock = _validated_results.get()
+    with lock:
+        if evidence_id not in evidence:
+            raise ValueError(f"Unknown collected evidence ID: {evidence_id}")
+        return deepcopy(evidence[evidence_id])
+
+
+def validate_output_evidence(result: BaseModel, stage: str) -> list[str]:
+    """Check every nested source against stage-visible collected records."""
+    from projects.stock_picker.models.common import ResearchSource
+
+    errors = []
+    _, records, lock = _validated_results.get()
+    with lock:
+        snapshots = _validated_results.get()[0]
+
+        def approved_values(value, field):
+            if isinstance(value, BaseModel):
+                if value.__class__.__name__ == "ResearchSource":
+                    item = getattr(value, field)
+                    return {str(item)} if item is not None else set()
+                return set().union(
+                    *(
+                        approved_values(getattr(value, name), field)
+                        for name in type(value).model_fields
+                    )
+                )
+            if isinstance(value, (list, tuple)):
+                return set().union(*(approved_values(item, field) for item in value))
+            return set()
+
+        prior_keys = (
+            (
+                "find_trending_companies",
+                "research_financials",
+                "analyze_market",
+                "evaluate_risks",
+            )
+            if stage == "report"
+            else ("find_trending_companies",)
+        )
+        visible_urls = set().union(
+            *(approved_values(snapshots.get(key), "url") for key in prior_keys)
+        )
+        visible_ids = set().union(
+            *(approved_values(snapshots.get(key), "evidence_id") for key in prior_keys)
+        )
+        allowed_stages = (
+            {stage} if stage in {"discovery", "financial", "market", "risk"} else set()
+        )
+
+        def check(value):
+            if isinstance(value, ResearchSource) or (
+                isinstance(value, BaseModel)
+                and value.__class__.__name__ == "ResearchSource"
+            ):
+                choices = [
+                    (key, record)
+                    for key, record in records.items()
+                    if (
+                        record["stage"] in allowed_stages
+                        or key in visible_ids
+                        or (value.evidence_id is None and record["url"] in visible_urls)
+                    )
+                    and (
+                        key == value.evidence_id
+                        if value.evidence_id
+                        else record["url"] == str(value.url)
+                    )
+                ]
+                if not choices:
+                    errors.append(
+                        f"Rejected citation {value.url or value.evidence_id}: URL was not collected for {stage}."
+                    )
+                    return
+                key, record = choices[0]
+                if value.url is not None and str(value.url) != record["url"]:
+                    errors.append(
+                        f"Rejected citation {value.url}: URL does not match {key}."
+                    )
+                    return
+                by_id = value.evidence_id is not None
+                if by_id:
+                    from pydantic import HttpUrl
+
+                    value.url = HttpUrl(record["url"])
+                    value.title = record.get("title") or value.title
+                    # Preserve actual publication metadata rather than generated dates.
+                    from shared.dates import publication_date
+
+                    value.published_date = publication_date(
+                        record.get("publishedAt") or record.get("published_date")
+                    )
+                    from datetime import datetime
+
+                    value.published_timestamp = (
+                        datetime.fromisoformat(record["publishedAt"])
+                        if record.get("publishedAt") and len(record["publishedAt"]) > 10
+                        else None
+                    )
+                return
+            if isinstance(value, BaseModel):
+                for name in type(value).model_fields:
+                    check(getattr(value, name))
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    check(item)
+            elif isinstance(value, dict):
+                for item in value.values():
+                    check(item)
+
+        check(result)
+    return errors
 
 
 def get_collected_urls() -> set[str]:
-    """Return a defensive copy of evidence collected within this execution."""
     get_research_context()
-    _, urls, lock = _validated_results.get()
+    _, records, lock = _validated_results.get()
     with lock:
-        return set(urls)
+        return {record["url"] for record in records.values()}
+
+
+_research_futures: ContextVar[list | None] = ContextVar(
+    "research_futures", default=None
+)
+
+
+def register_research_future(future=None):
+    futures = _research_futures.get()
+    if futures is None:
+        raise RuntimeError("Research execution scope is required.")
+    if future is not None:
+        futures.append(future)
+
+
+@contextmanager
+def drain_research_tasks():
+    """Native futures may raise before siblings finish; drain before log cleanup."""
+    from concurrent.futures import wait
+
+    try:
+        yield
+    finally:
+        futures = _research_futures.get() or []
+        if futures:
+            wait(futures)
 
 
 _search_usage: ContextVar[tuple | None] = ContextVar(
@@ -210,7 +405,31 @@ def reserve_search(stage: str, limit: int) -> None:
     counts, lock = state
     with lock:
         if counts[stage] >= limit:
+            emit_activity("blocked", stage=stage)
             raise RuntimeError(
                 "Search budget exhausted. Use existing evidence and disclose missing information; do not search again."
             )
         counts[stage] += 1
+        emit_activity(
+            "budget", stage=stage, number=counts[stage], remaining=limit - counts[stage]
+        )
+
+
+_activity_writer: ContextVar[Callable | None] = ContextVar(
+    "activity_writer", default=None
+)
+
+
+@contextmanager
+def execution_activity(writer):
+    token = _activity_writer.set(writer)
+    try:
+        yield
+    finally:
+        _activity_writer.reset(token)
+
+
+def emit_activity(kind, **data):
+    writer = _activity_writer.get()
+    if writer:
+        writer(kind, **data)

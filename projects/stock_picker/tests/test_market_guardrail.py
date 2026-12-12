@@ -41,6 +41,17 @@ class TestMarketAnalysisGuardrail(unittest.TestCase):
         initialize_research_context(self.inputs)
         self.discovery = create_result([create_company("AAA"), create_company("BBB")])
         save_validated_result("find_trending_companies", self.discovery)
+        from projects.stock_picker.runtime_context import record_collected_evidence
+
+        record_collected_evidence(
+            [
+                {
+                    "url": "https://example.com/market",
+                    "text": "Synthetic collected evidence",
+                }
+            ],
+            "market",
+        )
 
     def create_source(self):
         return ResearchSource(
