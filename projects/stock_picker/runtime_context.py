@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
+from threading import Lock
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -56,6 +57,10 @@ def initialize_research_context(inputs: dict) -> dict:
     context = ResearchContext.model_validate(inputs)
 
     _research_context.set(context)
+    # Copied native tool contexts share this execution-local holder, not a global budget.
+    _search_usage.set(
+        ({name: 0 for name in ("discovery", "financial", "market", "risk")}, Lock())
+    )
     _validated_results.set(None)
 
     # Preserve the original inputs for CrewAI task interpolation.
@@ -80,6 +85,7 @@ def research_execution_scope() -> Iterator[None]:
     context_token = _research_context.set(None)
     results_token = _validated_results.set(None)
     writer_token = _result_writer.set(None)
+    search_token = _search_usage.set(None)
 
     try:
         yield
@@ -87,6 +93,7 @@ def research_execution_scope() -> Iterator[None]:
         _validated_results.reset(results_token)
         _research_context.reset(context_token)
         _result_writer.reset(writer_token)
+        _search_usage.reset(search_token)
 
 
 # Store validated task results within the current execution.
@@ -143,3 +150,22 @@ def get_validated_result(
         raise RuntimeError(f"No validated result available for {task_name}.")
 
     return results[task_name].model_copy(deep=True)
+
+
+_search_usage: ContextVar[tuple | None] = ContextVar(
+    "stock_picker_search_usage", default=None
+)
+
+
+def reserve_search(stage: str, limit: int) -> None:
+    """Reserve immediately before AWS; failures count and retries never reset it."""
+    state = _search_usage.get()
+    if state is None:
+        raise RuntimeError("Research search context has not been initialized.")
+    counts, lock = state
+    with lock:
+        if counts[stage] >= limit:
+            raise RuntimeError(
+                "Search budget exhausted. Use existing evidence and disclose missing information; do not search again."
+            )
+        counts[stage] += 1

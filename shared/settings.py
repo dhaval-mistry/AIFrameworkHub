@@ -9,9 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class WebSearchSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    default_results: int = Field(default=3, ge=1, le=25)
+    default_results: int = Field(default=5, ge=1, le=25)
     max_results: int = Field(default=10, ge=1, le=25)
-    max_text_chars: int = Field(default=2000, ge=1)
+    max_text_chars: int = Field(default=4000, ge=1)
 
     @model_validator(mode="after")
     def check_result_limits(self) -> Self:

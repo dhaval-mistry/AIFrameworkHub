@@ -57,7 +57,7 @@ No Gradio application exists yet. Future handlers can import `execute_stock_pick
 Inspect scripts first; do not run broad smoke/evaluation commands. From the root:
 
 ```powershell
-# Stock Picker regression suite only: 144 tests.
+# Stock Picker regression suite only: 150 tests.
 .venv/Scripts/python.exe -m unittest discover -s projects/stock_picker/tests -p "test_*.py"
 
 # Both existing unit-test suites; no smoke scripts are collected.
@@ -71,7 +71,7 @@ Two additional modules load configuration or simulate callbacks/guardrails witho
 
 Run them with `python -m <module>` using the root environment. CrewAI may initialize local SQLite bookkeeping during construction. In this review, its default user-storage path was blocked by the sandbox; temporary `CREWAI_STORAGE_DIR` under ignored `.pytest_cache/` allowed validation. This was a process-only test setting, not a change to root configuration. Verification blocked external connections and AWS subprocess calls; Windows event-loop loopback sockets were allowed.
 
-**Latest results:** 151 offline tests pass (144 Stock Picker and seven root), up from the 144-test baseline. Six artifact tests cover unique directories, immediate guardrail-approved storage, disabled storage, partial failure, invalidation/history, Markdown/ZIP sanitation and write failures. The existing native lifecycle test now also verifies real synchronous artifact capture. Both validators now apply operational settings before checking the crew. All six guardrails default to two retries; no dependency was added.
+**Latest results:** 157 offline tests pass (150 Stock Picker and seven root), up from the 144-test baseline. Six artifact tests cover unique directories, immediate guardrail-approved storage, disabled storage, partial failure, invalidation/history, Markdown/ZIP sanitation and write failures. The existing native lifecycle test now also verifies real synchronous artifact capture. Both validators now apply operational settings before checking the crew. All six guardrails default to two retries; no dependency was added.
 
 Most execution tests mock kickoff. One focused sequential crew runs native synchronous kickoff with mocked agent responses, the registered initialization callback and actual final-report guardrail. It verifies one rejection/retry and same-context access. A separate native hierarchical test uses real delegation with mocked responses to check manager/worker tool separation. Scoring worker/timeout context propagation remains unverified. A separate native-helper test verifies tool-free structured finalization and the embedded-JSON shortcut using mocked model responses. Two live runs verified Discovery and Financial guardrails; full completion remains unverified. External network and AWS subprocess calls were blocked during verification. Windows' internal event-loop loopback sockets were allowed. CrewAI emits dependency deprecation warnings; offline checks made no live provider requests.
 
@@ -154,3 +154,30 @@ A later upstream replacement archives superseded downstream JSON under `history/
 Final summaries distinguish native outputs from guardrail approvals and include available measured durations and observed native counters. Zero observed events does not establish zero AWS requests; caches, unattributed events or missing provider usage can limit interpretation. Native token totals are not billing totals. Forced termination can bypass finalization and leave the last summary marked running; already flushed files and events remain available. Errors before artifact initialization cannot produce a run directory.
 
 After inspection, `archive_run()` in [artifacts.py](../projects/stock_picker/services/artifacts.py) sanitizes generated text and creates a ZIP with `MANIFEST.json`. The manifest distinguishes current approvals, superseded history, failed/interrupted execution and unavailable outputs. Known environment secrets, AWS access IDs and bearer tokens are redacted; always inspect the files before sharing. No environment dump, credentials, external storage, database or additional model call is used. Concurrent crews sharing redirected process streams are not supported by this CLI-oriented capture.
+
+
+## Trusted research sources and budgets
+
+The root `.env` configures four comma-separated hostname allowlists: `STOCK_PICKER_DISCOVERY_DOMAINS`, `STOCK_PICKER_FINANCIAL_DOMAINS`, `STOCK_PICKER_MARKET_DOMAINS` and `STOCK_PICKER_RISK_DOMAINS`. Empty lists, URLs and wildcards are rejected. Default lists cover the approved exchange, regulatory, finance and news sources. Owner-verified company/IR/press-release domains go in `STOCK_PICKER_OFFICIAL_DOMAINS`; it is empty by default. Verify ownership independently before adding a hostname. Agents cannot register websites or override filters. Add relevant regulator domains explicitly when needed; `.gov` as a whole is not trusted automatically. Missing trusted evidence must be disclosed.
+
+| Root setting | Previous | DEV default | Suggested PROD |
+| --- | --- | --- | --- |
+| WEB_SEARCH_DEFAULT_RESULTS | 3 | 5 | 5 |
+| WEB_SEARCH_MAX_RESULTS | 10 | 10 | 10 |
+| WEB_SEARCH_MAX_TEXT_CHARS | 2000 | 4000 | 4000 |
+| STOCK_PICKER_DISCOVERY_MAX_SEARCHES | Unbounded | 2 | 3 |
+| STOCK_PICKER_FINANCIAL_MAX_SEARCHES | Unbounded | 3 | 5 |
+| STOCK_PICKER_MARKET_MAX_SEARCHES | Unbounded | 2 | 4 |
+| STOCK_PICKER_RISK_MAX_SEARCHES | Unbounded | 2 | 4 |
+
+DEV/PROD are documented values, not an automatic mode selector. Set the same variables explicitly; process environment takes precedence over root `.env`. Budgets are fixed per stage for the entire request, including multiple companies. They do not multiply by candidate count. Larger requests may need an intentional owner adjustment. Manager and Stock Picker retain no search tools.
+
+AWS receives native `--filters` JSON with `domainFilter.include` and inclusive `publishedDateFilter.publishedAfter/publishedBefore`. Market begins at research date minus news days, midnight in the configured timezone. Every stage ends at the last instant of the research day. Other stages have no lower bound, preserving older financial reports and ongoing risks. Publication filters do not establish event dates; existing guardrails still validate those separately. UTC bounds account for daylight-saving changes.
+
+A stage-bound tool shares an execution-local, locked counter across copied native contexts, fresh delegations, coworker questions and guardrail retries. The provider reserves immediately before dispatch. Failed AWS calls consume a reservation; invalid/blocked calls do not. AWS CLI automatic retries are disabled for this operation (`AWS_MAX_ATTEMPTS=1`) so hidden provider retries cannot exceed the cap. Exhaustion returns: `Search budget exhausted. Use existing evidence and disclose missing information; do not search again.` It never relaxes domain restrictions.
+
+Offline coverage verifies actual mocked CLI arguments, shared counters, failures, zero budgets and execution isolation. Full regression: **157 tests plus 126 subtests pass**, both validators pass. No paid execution was performed. Fewer outgoing searches are expected; better latency, cost or accuracy has not been measured. Five longer results can increase tokens per call. Tight allowlists/budgets can reduce coverage and cause honest incomplete research or guardrail failures.
+
+Study [research_search.py](../projects/stock_picker/research_search.py) for policy and UTC boundaries, [reserve_search](../projects/stock_picker/runtime_context.py) for locked execution state, and [the provider](../shared/providers/aws/web_search.py) for the exact dispatch boundary. AWS supplies filters; CrewAI supplies delegation/retries; our Python supplies stage identity, allowlists and counters. See [AWS request syntax](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_InvokeWebSearch.html) and [inclusive date semantics](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_PublishedDateFilter.html), verified against the installed CLI skeleton on 2026-12-11.
+
+Use `run.py stock-picker` for policy-bound execution. A direct native loader without the runtime overlay fails closed once a research context exists; it is not an alternative unrestricted research entry point.

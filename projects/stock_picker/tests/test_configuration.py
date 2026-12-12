@@ -35,6 +35,10 @@ class TestConfiguration(unittest.TestCase):
             crew, _ = load_crew(REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc")
             configure_crew(crew, StockPickerSettings(verbose=False))
             self.assertTrue(all(not task.tools for task in crew.tasks))
+            self.assertEqual(
+                [agent.tools[0].research_stage for agent in crew.agents[:4]],
+                ["discovery", "financial", "market", "risk"],
+            )
             self.assertEqual(len(crew.agents[-1].tools), 1)
             self.assertEqual(crew.agents[-1].tools[0].name, "Stock Scoring Tool")
             # One real native hierarchical task isolates the demonstrated
@@ -89,7 +93,7 @@ class TestConfiguration(unittest.TestCase):
                 (defaults.manager_max_iter, defaults.company_count, defaults.news_days),
                 (8, 1, 30),
             )
-            self.assertEqual(WebSearchSettings.from_environment().default_results, 3)
+            self.assertEqual(WebSearchSettings.from_environment().default_results, 5)
         for values in (
             {"STOCK_PICKER_MANAGER_MAX_ITER": "0"},
             {"STOCK_PICKER_MANAGER_MAX_ITER": "101"},

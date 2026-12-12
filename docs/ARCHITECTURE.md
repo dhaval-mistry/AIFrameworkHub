@@ -93,7 +93,7 @@ The focused native test uses a small **sequential** crew with mocked `Agent.exec
 
 [Shared date helpers](../shared/dates.py) use standard-library `ZoneInfo`. Runtime dates, search publication dates, source models and financial publication dates use the same configured calendar. Aware timestamps are converted before deriving dates; date-only values remain unchanged. Source models retain the original instant. Guardrails continue comparing calendar dates without a one-day tolerance.
 
-The AWS adapter preserves metadata, normalizes `publishedAt` and caps each result's `text` at `WEB_SEARCH_MAX_TEXT_CHARS` (default 2,000). This bounds model-visible text, not AWS response size or search cost. Truncation is explicit and may require a targeted follow-up. See [format handling and retry findings](../projects/stock_picker/README.md#first-live-execution-improvements) for the installed CrewAI behavior and its limits.
+The AWS adapter preserves metadata, normalizes `publishedAt` and caps each result's `text` at `WEB_SEARCH_MAX_TEXT_CHARS` (default 4,000). This bounds model-visible text, not AWS response size or search cost. Truncation is explicit and may require a targeted follow-up. See [format handling and retry findings](../projects/stock_picker/README.md#first-live-execution-improvements) for the installed CrewAI behavior and its limits.
 
 ## Operational configuration boundary
 
@@ -128,3 +128,8 @@ Four research guardrails now store approved snapshots. The hybrid scorer combine
 The optional [artifact adapter](../projects/stock_picker/services/artifacts.py) observes successful [runtime snapshot saves](../projects/stock_picker/runtime_context.py) synchronously. It does not change guardrails or scoring. Its execution-local writer binding is restored alongside the research scope. Native task callbacks stop at a task boundary on storage failure; native diagnostic event handlers never read ContextVars.
 
 Each run has separate JSON authority snapshots, UTF-8 diagnostics, a safe configuration/summary and deterministic report Markdown. Files and ZIPs remain under ignored output storage. Superseded approvals are archived separately. This is local evidence retention, not an observability platform or execution queue. See [storage and termination limitations](GETTING_STARTED.md#local-execution-artifacts).
+
+
+## Research policy boundary
+
+The runtime settings bind each research tool to its stage. The project policy creates trusted-domain/publication filters; the shared AWS provider dispatches them unchanged and invokes a reservation callback immediately before its single CLI attempt. A locked counter holder belongs to each initialized research execution; copied native contexts share that holder without sharing budgets across runs. No mutable global counter or event-thread budget inference is used. [Configuration and limitations](GETTING_STARTED.md#trusted-research-sources-and-budgets) cover coverage trade-offs. Scoring and research validation are unchanged.

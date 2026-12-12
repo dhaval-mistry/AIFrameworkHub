@@ -20,9 +20,33 @@ class StockPickerSettings(BaseModel):
     guardrail_max_retries: int = Field(default=2, ge=0, le=10)
     company_count: int = Field(default=1, ge=1, le=10)
     news_days: int = Field(default=30, gt=0)
+    discovery_max_searches: int = Field(default=2, ge=0)
+    financial_max_searches: int = Field(default=3, ge=0)
+    market_max_searches: int = Field(default=2, ge=0)
+    risk_max_searches: int = Field(default=2, ge=0)
+    discovery_domains: str = "nasdaq.com,nyse.com,sec.gov"
+    financial_domains: str = "sec.gov,finance.yahoo.com"
+    market_domains: str = "reuters.com,bloomberg.com,cnbc.com"
+    risk_domains: str = "sec.gov,reuters.com,ftc.gov,justice.gov"
+    official_domains: str = ""
     verbose: bool = True
     save_outputs: bool = True
     output_dir: Path = Path("outputs/stock_picker")
+
+    @field_validator(
+        "discovery_domains",
+        "financial_domains",
+        "market_domains",
+        "risk_domains",
+        "official_domains",
+    )
+    @classmethod
+    def validate_domains(cls, value, info):
+        from projects.stock_picker.research_search import domains
+
+        if not domains(value) and info.field_name != "official_domains":
+            raise ValueError("Stage domain lists cannot be empty.")
+        return value
 
     @field_validator("verbose", "save_outputs", mode="before")
     @classmethod
@@ -71,6 +95,15 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
     for agent in crew.agents:
         agent.verbose = settings.verbose
     for task in crew.tasks:
+        stages = {
+            "find_trending_companies": "discovery",
+            "research_financials": "financial",
+            "analyze_market": "market",
+            "evaluate_risks": "risk",
+        }
+        for tool in task.agent.tools:
+            if tool.name == "AWS Web Search":
+                tool.research_stage = stages.get(task.name)
         task.agent.max_iter = limits[task.name]
         task.guardrail_max_retries = settings.guardrail_max_retries
         if crew.process.value == "hierarchical":

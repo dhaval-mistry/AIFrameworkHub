@@ -39,9 +39,9 @@ class TestWebSearch(unittest.TestCase):
         result = json.loads(
             AWSWebSearchTool().run(query="Synthetic company ticker exchange")
         )[0]
-        self.assertEqual(WebSearchInput(query="listing").max_results, 3)
+        self.assertEqual(WebSearchInput(query="listing").max_results, 5)
         command = self.run.call_args.args[0]
-        self.assertEqual(command[command.index("--max-results") + 1], "3")
+        self.assertEqual(command[command.index("--max-results") + 1], "5")
         self.assertEqual(result["text"], original["text"][:2000])
         self.assertTrue(result["text_truncated"])
         for key in ("title", "url", "publishedAt"):

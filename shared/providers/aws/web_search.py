@@ -11,6 +11,9 @@ from shared.settings import WebSearchSettings
 def search_web(
     query: str,
     max_results: int | None = None,
+    *,
+    filters: dict | None = None,
+    before_request=None,
 ) -> list[dict]:
     """Search the web using AWS AgentCore and return structured results.
 
@@ -20,6 +23,8 @@ def search_web(
 
     if not query.strip():
         raise ValueError("Search query cannot be empty.")
+    if len(query) > 200:
+        raise ValueError("AWS search queries cannot exceed 200 characters.")
 
     # Limit model-visible evidence, not identity or publication metadata.
     settings = WebSearchSettings.from_environment()
@@ -49,6 +54,9 @@ def search_web(
         "--no-cli-pager",
     ]
 
+    if filters is not None:
+        command.extend(["--filters", json.dumps(filters)])
+
     # AWS CLI inherits authentication from the environment.
     # Prefer existing profiles or IAM roles over embedded credentials.
     # Force AWS CLI to return UTF-8 encoded output,
@@ -57,7 +65,12 @@ def search_web(
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     env["AWS_CLI_OUTPUT_ENCODING"] = "utf-8"
+    # One reservation permits one outgoing attempt, including failed requests.
+    # Prevent hidden AWS CLI retries from exceeding the application budget.
+    env["AWS_MAX_ATTEMPTS"] = "1"
 
+    if before_request is not None:
+        before_request()
     result = subprocess.run(
         command,
         capture_output=True,

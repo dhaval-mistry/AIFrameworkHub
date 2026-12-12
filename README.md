@@ -12,7 +12,7 @@ The synchronous [execution service](projects/stock_picker/services/execution.py)
 
 Live integration on **2026-12-11** used two authorized attempts. Both approved Discovery and Financial Research; Market Intelligence was interrupted after repeated research. The second run rejected an out-of-window event. No approved final report was produced; live scoring and downstream context propagation remain unverified.
 
-Operational settings now come from the environment, with validated DEV defaults, AWS authentication preflight and plain task progress. Publication dates share a configurable timezone, search evidence is bounded and task outputs require JSON. Approved stage outputs and local execution diagnostics can now be retained in unique ignored run directories for offline review. The Gradio portal is planned. Paid requests were limited to the two authorized integration attempts.
+Operational settings now come from the environment, with validated DEV defaults, AWS authentication preflight and plain task progress. Publication dates share a configurable timezone, search evidence is bounded and task outputs require JSON. Approved stage outputs and local execution diagnostics can now be retained in unique ignored run directories for offline review. Trusted source filters and stage search budgets are implemented and offline-tested; see [configuration](docs/GETTING_STARTED.md#trusted-research-sources-and-budgets). The Gradio portal is planned. Paid requests were limited to the two authorized integration attempts.
 
 ```mermaid
 flowchart LR

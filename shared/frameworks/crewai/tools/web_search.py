@@ -26,6 +26,7 @@ class WebSearchInput(BaseModel):
 class AWSWebSearchTool(BaseTool):
     """Allow CrewAI agents to search the web using AWS AgentCore."""
 
+    research_stage: str | None = Field(default=None, exclude=True)
     name: str = "AWS Web Search"
 
     description: str = (
@@ -57,6 +58,24 @@ class AWSWebSearchTool(BaseTool):
     def _run(self, query: str, max_results: int | None = None) -> str:
         """Execute the search and return structured results to the agent."""
 
-        results = search_web(query=query, max_results=max_results)
+        if self.research_stage is not None:
+            from projects.stock_picker.research_search import research_search
+
+            try:
+                results = research_search(self.research_stage, query, max_results)
+            except RuntimeError as exc:
+                return str(exc)
+        else:
+            # An unconfigured native loader must fail closed inside research,
+            # rather than silently bypassing the application stage policy.
+            from projects.stock_picker.runtime_context import get_research_context
+
+            try:
+                get_research_context()
+            except RuntimeError:
+                pass
+            else:
+                return "Web search requires a configured research stage; use the application launcher."
+            results = search_web(query=query, max_results=max_results)
 
         return json.dumps(results, ensure_ascii=False)

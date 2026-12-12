@@ -8,7 +8,7 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 Reviewed **2026-12-11**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 144 Stock Picker tests and seven root tests pass (151 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
+**Offline tested:** 150 Stock Picker tests and seven root tests pass (157 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
 
 **Live integration, 2026-12-11:** Two authorized attempts each approved Discovery and Financial Research, then were stopped during Market Intelligence after repeated searches. Attempt 2 used 3/5/13 searches across those stages; its Market guardrail rejected an old event and native retry repeated research. No approved Market, Risk, scoring, ranking or final report exists. Approved financial prose incorrectly says 57% expense growth outpaces 103% revenue growth; guardrail acceptance does not guarantee factual accuracy.
 
@@ -268,3 +268,14 @@ CrewAI 1.15.50 inherits a specialist agent's tools into `Task.tools` during cons
 Native retries re-execute the manager task and can delegate research again. One invalid November 1 event caused a Market retry, followed by more searches and a question back to the same specialist. A native iteration-limit message was also observed; iteration limits do not bound all nested collaborations or total execution time. No retry framework or guardrail relaxation was added.
 
 The authorized two-attempt budget is exhausted. Risk, real scoring-tool ContextVar propagation, ranking approval, final report and successful live cleanup still require a separately approved future run. Existing logs and offline tests should guide the next small correction before further paid execution.
+
+
+## Trusted sources and efficient research
+
+**Implemented/offline-tested, 2026-12-11:** stage-bound trusted domain filters and fixed per-request search budgets now constrain research across delegations, questions and retries. [Root configuration and trade-offs](../../docs/GETTING_STARTED.md#trusted-research-sources-and-budgets) describe DEV/PROD values and owner-verified official company domains. No paid retest was performed; the previous two live attempts remain the latest live evidence.
+
+Illustrative single-company flow (not a live result): Discovery uses one listing search and at most one verification; Financial searches the latest official report, missing balance-sheet/cash-flow data and valuation; Market uses up to two targeted in-window searches; Risk reviews existing research and uses at most two gap-filling searches. A repeated Market delegation after its second search receives the exhaustion message and must use collected evidence and disclose gaps. Six native tasks, all guardrails and hybrid scoring retain their existing responsibilities and validation.
+
+The manager is instructed to prefer one delegation and repair format/date/metadata errors from collected evidence. Financial instructions consolidate metrics from official statements and check mathematical comparisons. These prompts encourage reuse; they do not guarantee model compliance or factual accuracy. Native task context supplies prior outputs. No research cache, agent, task or custom retry framework was added.
+
+**Next:** inspect offline evidence and obtain separate approval before any further live validation. Gradio and deployment remain planned.
