@@ -396,6 +396,28 @@ def validate_risk_finding(
 
 
 
+def validate_risk_citations(
+    result: RiskAnalysisResult, collected_urls: set[str]
+) -> list[str]:
+    """Require actual URL provenance; another generated citation is not proof.
+
+    The adapter supplies execution evidence. This pure comparison does not
+    access CrewAI state, storage or providers, and cannot verify claim truth.
+    """
+    errors = []
+    findings = [
+        *result.industry_risks,
+        *(risk for company in result.companies for risk in company.risks),
+    ]
+    for risk in findings:
+        for source in risk.sources:
+            if str(source.url) not in collected_urls:
+                errors.append(
+                    f"{risk.title}: Rejected citation {source.url}: URL was not collected in this execution. Disclose missing evidence in limitations; do not invent citations."
+                )
+    return errors
+
+
 def validate_risk_analysis(
     result: RiskAnalysisResult,
     discovery: CompanyDiscoveryResult,

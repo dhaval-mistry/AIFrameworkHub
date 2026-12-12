@@ -1,6 +1,7 @@
 """Synthetic consistency tests: no agents, recalculated guardrail scores or AWS."""
 
 import unittest
+from contextvars import copy_context
 from copy import deepcopy
 from datetime import timedelta
 from unittest.mock import patch
@@ -115,6 +116,25 @@ class TestRankingAndReportGuardrails(unittest.TestCase):
         self.assertFalse(passed)
         self.assertIn(message, feedback)
         self.assert_absent("generate_final_report")
+
+    def test_copied_tool_result_visible_to_parent_for_nonempty_and_empty_reports(self):
+        for empty in (False, True):
+            with self.subTest(empty=empty):
+                research = create_research()
+                if empty:
+                    research[-1].clear()
+                seed_runtime(research)
+                copy_context().run(StockScoringTool().run, companies=research[-1])
+                self.authoritative = get_validated_result("hybrid_scoring")
+                self.assertEqual(bool(self.authoritative.companies), not empty)
+                ranking = self.approve_ranking()
+                report = self.report(ranking)
+                passed, feedback = final_report_guardrail(self.output(report))
+                self.assertTrue(passed, feedback)
+                self.assertEqual(
+                    get_validated_result("generate_final_report").excluded_companies,
+                    ranking.excluded_companies,
+                )
 
     def test_valid_ranking_raw_and_structured_is_stored_without_recalculation(self):
         for structured in (False, True):

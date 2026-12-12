@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from contextvars import copy_context
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -18,6 +19,7 @@ from projects.stock_picker.guardrails.company_discovery import (
     company_discovery_guardrail,
 )
 from projects.stock_picker.runtime_context import (
+    get_validated_result,
     initialize_research_context,
     research_execution_scope,
     save_validated_result,
@@ -72,7 +74,11 @@ class TestArtifacts(unittest.TestCase):
                 agent="finder",
                 raw=create_result([create_company()]).model_dump_json(),
             )
-            self.assertTrue(company_discovery_guardrail(valid)[0])
+            self.assertTrue(copy_context().run(company_discovery_guardrail, valid)[0])
+            self.assertEqual(
+                get_validated_result("find_trending_companies").companies[0].ticker,
+                "AAA",
+            )
             saved = json.loads((store.path / "01_discovery.json").read_text())
             self.assertEqual(
                 saved["companies"][0]["sources"][0]["evidence"],

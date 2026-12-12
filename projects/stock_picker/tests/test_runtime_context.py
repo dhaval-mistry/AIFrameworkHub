@@ -2,6 +2,7 @@
 
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import date
 from threading import Barrier
 
@@ -58,6 +59,32 @@ class TestRuntimeContext(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, name):
                         get_validated_result(name)
                 self.assertEqual(get_validated_result("unrelated_snapshot"), original)
+
+    def test_copied_context_shares_snapshots_not_mutable_model_references(self):
+        with research_execution_scope():
+            initialize_research_context(create_inputs("Technology"))
+            original = get_research_context()
+            child = copy_context()
+            child.run(save_validated_result, "hybrid_scoring", original)
+            original.industry = "Mutated caller"
+            self.assertEqual(
+                get_validated_result("hybrid_scoring").industry, "Technology"
+            )
+            read = get_validated_result("hybrid_scoring")
+            read.industry = "Mutated reader"
+            self.assertEqual(
+                child.run(get_validated_result, "hybrid_scoring").industry, "Technology"
+            )
+            child.run(save_validated_result, "research_financials", read)
+            with self.assertRaises(RuntimeError):
+                get_validated_result("hybrid_scoring")
+            with research_execution_scope():
+                initialize_research_context(create_inputs("Independent"))
+                with self.assertRaises(RuntimeError):
+                    get_validated_result("research_financials")
+            self.assertEqual(
+                get_validated_result("research_financials").industry, "Mutated reader"
+            )
 
     def test_context_initialization(self):
         with research_execution_scope():

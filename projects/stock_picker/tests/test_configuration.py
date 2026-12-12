@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+from contextvars import copy_context
 from types import ModuleType
 from unittest.mock import patch
 
@@ -17,6 +18,7 @@ from projects.stock_picker.runtime_context import (
     get_research_context,
     get_validated_result,
     research_execution_scope,
+    save_validated_result,
 )
 from projects.stock_picker.services.execution import execute_stock_picker
 from shared.environment import REPOSITORY_ROOT
@@ -58,11 +60,15 @@ class TestConfiguration(unittest.TestCase):
                         for tool in tools
                         if tool.name == "Delegate work to coworker"
                     )
-                    return delegate.run(
+                    return copy_context().run(
+                        delegate.run,
                         task="Synthetic discovery",
                         context="Existing synthetic context",
                         coworker=crew.agents[0].role,
                     )
+                save_validated_result(
+                    "delegated_probe", create_result([create_company()])
+                )
                 seen.append(agent.role)
                 self.assertEqual([tool.name for tool in task.tools], ["AWS Web Search"])
                 return create_result([create_company()]).model_dump_json()
@@ -80,6 +86,9 @@ class TestConfiguration(unittest.TestCase):
                         "investment_horizon": "Long",
                     }
                 )
+            self.assertEqual(
+                get_validated_result("delegated_probe").companies[0].ticker, "AAA"
+            )
             self.assertEqual(seen, ["trending_company_finder"])
             self.assertEqual(
                 get_validated_result("find_trending_companies").companies[0].ticker,
@@ -94,6 +103,15 @@ class TestConfiguration(unittest.TestCase):
                 (8, 1, 30),
             )
             self.assertEqual(WebSearchSettings.from_environment().default_results, 5)
+            self.assertEqual(
+                (
+                    defaults.risk_max_iter,
+                    defaults.analyst_max_iter,
+                    defaults.risk_guardrail_max_retries,
+                    defaults.ranking_guardrail_max_retries,
+                ),
+                (3, 3, 1, 1),
+            )
         for values in (
             {"STOCK_PICKER_MANAGER_MAX_ITER": "0"},
             {"STOCK_PICKER_MANAGER_MAX_ITER": "101"},
@@ -144,7 +162,9 @@ class TestConfiguration(unittest.TestCase):
                 market_max_iter=5,
                 risk_max_iter=6,
                 analyst_max_iter=7,
-                guardrail_max_retries=1,
+                guardrail_max_retries=4,
+                risk_guardrail_max_retries=1,
+                ranking_guardrail_max_retries=0,
                 verbose=False,
             )
             configure_crew(crew, settings)
@@ -159,12 +179,10 @@ class TestConfiguration(unittest.TestCase):
             self.assertTrue(
                 all(not a.verbose and not a.allow_delegation for a in crew.agents)
             )
-            self.assertTrue(
-                all(
-                    t.guardrail_max_retries == 1 and callable(t.guardrail)
-                    for t in crew.tasks
-                )
+            self.assertEqual(
+                [t.guardrail_max_retries for t in crew.tasks], [4, 4, 4, 1, 0, 4]
             )
+            self.assertTrue(all(callable(t.guardrail) for t in crew.tasks))
             self.assertTrue(all(t.output_pydantic is not None for t in crew.tasks))
             self.assertFalse(crew.memory)
             self.assertFalse(crew.planning)

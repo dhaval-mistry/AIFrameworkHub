@@ -15,9 +15,11 @@ class StockPickerSettings(BaseModel):
     discovery_max_iter: int = Field(default=5, ge=1, le=100)
     financial_max_iter: int = Field(default=7, ge=1, le=100)
     market_max_iter: int = Field(default=6, ge=1, le=100)
-    risk_max_iter: int = Field(default=6, ge=1, le=100)
-    analyst_max_iter: int = Field(default=5, ge=1, le=100)
+    risk_max_iter: int = Field(default=3, ge=1, le=100)
+    analyst_max_iter: int = Field(default=3, ge=1, le=100)
     guardrail_max_retries: int = Field(default=2, ge=0, le=10)
+    risk_guardrail_max_retries: int = Field(default=1, ge=0, le=10)
+    ranking_guardrail_max_retries: int = Field(default=1, ge=0, le=10)
     company_count: int = Field(default=1, ge=1, le=10)
     news_days: int = Field(default=30, gt=0)
     discovery_max_searches: int = Field(default=2, ge=0)
@@ -106,6 +108,10 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
                 tool.research_stage = stages.get(task.name)
         task.agent.max_iter = limits[task.name]
         task.guardrail_max_retries = settings.guardrail_max_retries
+        if task.name == "evaluate_risks":
+            task.guardrail_max_retries = settings.risk_guardrail_max_retries
+        elif task.name == "rank_companies":
+            task.guardrail_max_retries = settings.ranking_guardrail_max_retries
         if crew.process.value == "hierarchical":
             # CrewAI 1.15.50 aliases Task.tools to specialist Agent.tools at
             # construction, then offers those tools to the manager. Assign a

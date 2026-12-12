@@ -54,9 +54,12 @@ for task in crew.tasks:
             f"Incorrect guardrail for {task.name}"
         )
 
-        assert task.guardrail_max_retries == settings.guardrail_max_retries, (
-            f"Incorrect retry configuration for {task.name}"
-        )
+        assert task.guardrail_max_retries == (
+            {
+                "evaluate_risks": settings.risk_guardrail_max_retries,
+                "rank_companies": settings.ranking_guardrail_max_retries,
+            }.get(task.name, settings.guardrail_max_retries)
+        ), f"Incorrect retry configuration for {task.name}"
 
         print("Guardrail configuration: PASSED")
 

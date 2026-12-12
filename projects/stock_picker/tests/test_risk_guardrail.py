@@ -4,6 +4,7 @@ import unittest
 from datetime import timedelta
 
 from crewai.tasks.task_output import TaskOutput
+from pydantic import HttpUrl
 from test_validation import RESEARCH_DATE, create_company, create_result
 
 from projects.stock_picker.guardrails.risk_analysis import risk_analysis_guardrail
@@ -16,6 +17,7 @@ from projects.stock_picker.models.risk import (
 from projects.stock_picker.runtime_context import (
     get_validated_result,
     initialize_research_context,
+    record_collected_evidence,
     research_execution_scope,
     save_validated_result,
 )
@@ -37,8 +39,27 @@ class TestRiskAnalysisGuardrail(unittest.TestCase):
             "investment_horizon": "Long",
         }
         initialize_research_context(self.inputs)
+        record_collected_evidence(
+            [
+                {
+                    "url": "https://example.com/risk",
+                    "text": "Synthetic collected risk evidence",
+                }
+            ]
+        )
         self.discovery = create_result([create_company("AAA"), create_company("BBB")])
         save_validated_result("find_trending_companies", self.discovery)
+
+    def test_uncollected_and_fabricated_citations_rejected(self):
+        result = self.create_risk_result()
+        result.companies[0].risks[0].sources[0].url = HttpUrl(
+            "https://financial.research/internal"
+        )
+        passed, feedback = risk_analysis_guardrail(self.create_output(result))
+        self.assertFalse(passed)
+        self.assertIn("URL was not collected", feedback)
+        with self.assertRaises(RuntimeError):
+            get_validated_result("evaluate_risks")
 
     def create_risk(self):
         return RiskFinding(

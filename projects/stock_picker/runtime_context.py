@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
-from threading import Lock
+from threading import Lock, RLock
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,7 +61,7 @@ def initialize_research_context(inputs: dict) -> dict:
     _search_usage.set(
         ({name: 0 for name in ("discovery", "financial", "market", "risk")}, Lock())
     )
-    _validated_results.set(None)
+    _validated_results.set(({}, set(), RLock()))
 
     # Preserve the original inputs for CrewAI task interpolation.
     return inputs
@@ -97,7 +97,7 @@ def research_execution_scope() -> Iterator[None]:
 
 
 # Store validated task results within the current execution.
-_validated_results: ContextVar[dict[str, BaseModel] | None] = ContextVar(
+_validated_results: ContextVar[tuple | None] = ContextVar(
     "stock_picker_validated_results",
     default=None,
 )
@@ -112,31 +112,33 @@ def save_validated_result(
     # Ensure a research execution has been initialized.
     get_research_context()
 
-    results = dict(_validated_results.get() or {})
+    # Mutate the execution-local holder: ContextVar.set in a copied worker
+    # would replace only that worker binding, hiding scoring from the manager.
+    results, _, lock = _validated_results.get()
 
-    # Each later stage depends on earlier research, directly or transitively.
-    # A successful replacement invalidates the entire suffix, not only scores
-    # and reports. Conservative invalidation also applies to equivalent saves.
-    order = (
-        "find_trending_companies",
-        "research_financials",
-        "analyze_market",
-        "evaluate_risks",
-        "hybrid_scoring",
-        "rank_companies",
-        "generate_final_report",
-    )
-    invalidated = order[order.index(task_name) + 1 :] if task_name in order else ()
-    if task_name in order:
-        for name in invalidated:
-            results.pop(name, None)
+    with lock:
+        # Each later stage depends on earlier research, directly or transitively.
+        # A successful replacement invalidates the entire suffix, not only scores
+        # and reports. Conservative invalidation also applies to equivalent saves.
+        order = (
+            "find_trending_companies",
+            "research_financials",
+            "analyze_market",
+            "evaluate_risks",
+            "hybrid_scoring",
+            "rank_companies",
+            "generate_final_report",
+        )
+        invalidated = order[order.index(task_name) + 1 :] if task_name in order else ()
+        if task_name in order:
+            for name in invalidated:
+                results.pop(name, None)
 
-    # Keep a separate snapshot to prevent accidental modification.
-    results[task_name] = result.model_copy(deep=True)
+        # Keep a separate snapshot to prevent accidental modification.
+        results[task_name] = result.model_copy(deep=True)
 
-    _validated_results.set(results)
-    if writer := _result_writer.get():
-        writer(task_name, result.model_copy(deep=True), invalidated)
+        if writer := _result_writer.get():
+            writer(task_name, result.model_copy(deep=True), invalidated)
 
 
 def get_validated_result(
@@ -144,12 +146,39 @@ def get_validated_result(
 ) -> BaseModel:
     """Retrieve an approved result from a previous task."""
 
-    results = _validated_results.get() or {}
-
-    if task_name not in results:
+    state = _validated_results.get()
+    if state is None:
         raise RuntimeError(f"No validated result available for {task_name}.")
+    results, _, lock = state
+    with lock:
+        if task_name not in results:
+            raise RuntimeError(f"No validated result available for {task_name}.")
+        return results[task_name].model_copy(deep=True)
 
-    return results[task_name].model_copy(deep=True)
+
+def record_collected_evidence(results: list[dict]) -> None:
+    """Record URLs only at the actual search-result boundary, never from LLM claims."""
+    from pydantic import HttpUrl, TypeAdapter
+
+    get_research_context()
+    _, urls, lock = _validated_results.get()
+    with lock:
+        for item in results:
+            if item.get("url") and item.get("text", "").strip():
+                try:
+                    urls.add(str(TypeAdapter(HttpUrl).validate_python(item["url"])))
+                except ValueError:
+                    # An unusable URL is not verified evidence and must not
+                    # turn a completed paid search into a retry.
+                    continue
+
+
+def get_collected_urls() -> set[str]:
+    """Return a defensive copy of evidence collected within this execution."""
+    get_research_context()
+    _, urls, lock = _validated_results.get()
+    with lock:
+        return set(urls)
 
 
 _search_usage: ContextVar[tuple | None] = ContextVar(

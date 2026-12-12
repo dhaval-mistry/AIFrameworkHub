@@ -3,7 +3,11 @@
 import re
 from datetime import UTC, datetime, time, timedelta
 
-from projects.stock_picker.runtime_context import get_research_context, reserve_search
+from projects.stock_picker.runtime_context import (
+    get_research_context,
+    record_collected_evidence,
+    reserve_search,
+)
 from shared.dates import research_timezone
 from shared.providers.aws.web_search import search_web
 
@@ -46,7 +50,7 @@ def research_search(stage: str, query: str, max_results: int | None = None):
             datetime.combine(start, time.min, zone).astimezone(UTC).isoformat()
         )
     # Financial periods and ongoing risks deliberately have no lower date bound.
-    return search_web(
+    results = search_web(
         query,
         max_results,
         filters={"domainFilter": {"include": allowed}, "publishedDateFilter": dates},
@@ -54,3 +58,6 @@ def research_search(stage: str, query: str, max_results: int | None = None):
             stage, getattr(settings, stage + "_max_searches")
         ),
     )
+
+    record_collected_evidence(results)
+    return results

@@ -10,9 +10,9 @@ The repository contains a JSONC research crew, shared provider adapters, structu
 
 The synchronous [execution service](projects/stock_picker/services/execution.py) connects the CLI to a fresh crew and returns only a guardrail-approved report. Its lifecycle is offline-tested.
 
-Live integration on **2026-12-11** used two authorized attempts. Both approved Discovery and Financial Research; Market Intelligence was interrupted after repeated research. The second run rejected an out-of-window event. No approved final report was produced; live scoring and downstream context propagation remain unverified.
+The latest live validation on **2026-12-11** approved all four research tasks within nine searches, then stopped during Ranking. Scoring evidence mismatches and unavailable parent scoring authority prevented completion. Risk citation provenance and shared-state corrections are now offline-tested; no corrected live final report has been verified.
 
-Operational settings now come from the environment, with validated DEV defaults, AWS authentication preflight and plain task progress. Publication dates share a configurable timezone, search evidence is bounded and task outputs require JSON. Approved stage outputs and local execution diagnostics can now be retained in unique ignored run directories for offline review. Trusted source filters and stage search budgets are implemented and offline-tested; see [configuration](docs/GETTING_STARTED.md#trusted-research-sources-and-budgets). The Gradio portal is planned. Paid requests were limited to the two authorized integration attempts.
+Operational settings now come from the environment, with validated DEV defaults, AWS authentication preflight and plain task progress. Publication dates share a configurable timezone, search evidence is bounded and task outputs require JSON. Approved stage outputs and local execution diagnostics can now be retained in unique ignored run directories for offline review. Trusted source filters and stage search budgets are implemented and offline-tested; see [configuration](docs/GETTING_STARTED.md#trusted-research-sources-and-budgets). Risk citation provenance and shared ranking state have offline fixes; a new live run remains unverified. The Gradio portal is planned. No paid calls were made for the current corrections.
 
 ```mermaid
 flowchart LR

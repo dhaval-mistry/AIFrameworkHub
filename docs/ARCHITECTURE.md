@@ -133,3 +133,6 @@ Each run has separate JSON authority snapshots, UTF-8 diagnostics, a safe config
 ## Research policy boundary
 
 The runtime settings bind each research tool to its stage. The project policy creates trusted-domain/publication filters; the shared AWS provider dispatches them unchanged and invokes a reservation callback immediately before its single CLI attempt. A locked counter holder belongs to each initialized research execution; copied native contexts share that holder without sharing budgets across runs. No mutable global counter or event-thread budget inference is used. [Configuration and limitations](GETTING_STARTED.md#trusted-research-sources-and-budgets) cover coverage trade-offs. Scoring and research validation are unchanged.
+
+
+Risk citation provenance uses the execution-local collected URL set at the research search boundary. The pure validation service compares proposed citations to that set. Validated snapshots and this evidence set share an execution-owned locked holder across copied native contexts; the ContextVar binding is restored at scope exit. The existing synchronous artifact observer runs after authoritative saves and preserves its invalidation/history behavior. See [offline correction limits](GETTING_STARTED.md#risk-and-ranking-corrections).

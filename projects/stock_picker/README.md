@@ -8,9 +8,9 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 Reviewed **2026-12-11**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 150 Stock Picker tests and seven root tests pass (157 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
+**Offline tested:** 153 Stock Picker tests and seven root tests pass (160 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
 
-**Live integration, 2026-12-11:** Two authorized attempts each approved Discovery and Financial Research, then were stopped during Market Intelligence after repeated searches. Attempt 2 used 3/5/13 searches across those stages; its Market guardrail rejected an old event and native retry repeated research. No approved Market, Risk, scoring, ranking or final report exists. Approved financial prose incorrectly says 57% expense growth outpaces 103% revenue growth; guardrail acceptance does not guarantee factual accuracy.
+**Latest live integration, 2026-12-11:** Four research tasks passed within nine searches. The scoring tool returned evidence-mismatch exclusions, but Ranking could not retrieve its saved authority; the run stopped without a final report. Risk accepted invented internal citations. The focused corrections below passed offline validation; no corrected live execution has occurred.
 
 **Implemented:** a scoped synchronous execution service and CLI integration. **Planned:** Gradio portal. Configured tools and passing unit tests do not establish end-to-end research quality.
 
@@ -279,3 +279,14 @@ Illustrative single-company flow (not a live result): Discovery uses one listing
 The manager is instructed to prefer one delegation and repair format/date/metadata errors from collected evidence. Financial instructions consolidate metrics from official statements and check mathematical comparisons. These prompts encourage reuse; they do not guarantee model compliance or factual accuracy. Native task context supplies prior outputs. No research cache, agent, task or custom retry framework was added.
 
 **Next:** inspect offline evidence and obtain separate approval before any further live validation. Gradio and deployment remain planned.
+
+
+## Risk provenance and shared ranking authority
+
+**Offline correction, 2026-12-11:** the prior live Risk output's invented internal citation URLs are now rejected against actual collected search evidence. Runtime results use a locked execution-local holder so scoring writes in copied/delegated contexts remain visible to the parent ranking guard. No global mutable result dictionary or external communication store is used.
+
+Valid empty scoring results retain exclusions and can complete explained empty rankings/reports. Existing numeric, evidence-identity and report consistency validation remains unchanged. Risk and Stock Picker iteration defaults are now three; Risk/Ranking retries default to one, while Final Report keeps the shared retry setting. See [settings and limitations](../../docs/GETTING_STARTED.md#risk-and-ranking-corrections).
+
+Study `record_collected_evidence()`, `save_validated_result()` and `get_validated_result()` in [runtime_context.py](runtime_context.py), then `validate_risk_citations()` in [validation.py](services/validation.py). ContextVar bindings are copied by native contexts, but the contained execution-owned holder is shared. Deep copies protect model contents from caller mutation.
+
+**Next, with approval:** one live validation of the corrected workflow. Offline delegation, saved-artifact replay and artifact tests passed; no new live completion, latency or cost claim is established. Gradio remains planned.
