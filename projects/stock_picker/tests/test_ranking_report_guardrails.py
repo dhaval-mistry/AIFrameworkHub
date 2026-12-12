@@ -19,13 +19,17 @@ from projects.stock_picker.runtime_context import (
     get_validated_result,
     initialize_research_context,
     research_execution_scope,
+    save_scoring_result,
     save_validated_result,
 )
 from projects.stock_picker.services.validation import (
     validate_final_report,
     validate_stock_ranking,
 )
-from projects.stock_picker.tools.scoring_tool import StockScoringTool
+from projects.stock_picker.tools.scoring_tool import (
+    APPROVED_RANKING_MESSAGE,
+    StockScoringTool,
+)
 
 
 class TestRankingAndReportGuardrails(unittest.TestCase):
@@ -260,35 +264,89 @@ class TestRankingAndReportGuardrails(unittest.TestCase):
                 report.excluded_companies = ranking.excluded_companies
                 self.reject_report(report, approved, "exclusion reasons")
 
-    def test_latest_successful_scoring_invalidates_old_approvals_not_failed_calls(self):
+    def test_scoring_retries_before_approval_then_preserves_approved_results(self):
+        tool = StockScoringTool()
+        self.assertFalse(tool.cache_function({}, None))
+        # Legitimate pre-approval retries can replace the previous calculation.
+        previous_ranking = self.ranking()
+        self.research[-1][0].competitive_advantage.score = 90
+        tool.run(companies=self.research[-1])
+        self.authoritative = get_validated_result("hybrid_scoring")
+        self.assertEqual(self.authoritative.companies[0].weighted_score, 65.25)
+        passed, _ = stock_ranking_guardrail(self.output(previous_ranking))
+        self.assertFalse(passed)  # The earlier 63.75 result is stale before approval.
         ranking = self.approve_ranking()
         passed, _ = final_report_guardrail(self.output(self.report(ranking)))
         self.assertTrue(passed)
-        tool = StockScoringTool()
-        self.assertFalse(tool.cache_function({}, None))
-        self.research[-1][0].competitive_advantage.score = 90
-        tool.run(companies=self.research[-1])
-        self.assert_absent("rank_companies")
-        self.assert_absent("generate_final_report")
-        passed, _ = stock_ranking_guardrail(self.output(ranking))
-        self.assertFalse(
-            passed
-        )  # Previous 63.75 is stale after a successful new score.
-        self.authoritative = get_validated_result("hybrid_scoring")
-        self.assertEqual(self.authoritative.companies[0].weighted_score, 65.25)
-        self.approve_ranking()
         latest = get_validated_result("hybrid_scoring")
         invalid = self.research[-1][0].model_dump(mode="json")
         invalid["risk_profile"]["score"] = 200
         with self.assertRaises(ValueError):
             tool.run(companies=[invalid])
         self.assertEqual(get_validated_result("hybrid_scoring"), latest)
-        self.assertIsInstance(
-            get_validated_result("rank_companies"), StockRankingResult
-        )
+        self.assertEqual(get_validated_result("rank_companies"), ranking)
+        # Upstream changes still invalidate all dependent approvals and reopen scoring.
         save_validated_result("analyze_market", self.research[1])
         for key in ("hybrid_scoring", "rank_companies", "generate_final_report"):
             self.assert_absent(key)
+        with self.assertRaises(ValueError):
+            tool.run(companies=[invalid])
+        self.assert_absent("hybrid_scoring")
+        # Market replacement also invalidates Risk; complete that prerequisite.
+        save_validated_result("evaluate_risks", self.research[2])
+        tool.run(companies=self.research[-1])
+        self.assertEqual(get_validated_result("hybrid_scoring"), latest)
+
+    def test_report_time_scoring_preserves_empty_and_nonempty_rankings(self):
+        for empty in (False, True):
+            with self.subTest(empty=empty):
+                research = create_research()
+                if empty:
+                    research[-1].clear()
+                self.prepare(research)
+                ranking = self.approve_ranking()
+                original = get_validated_result("hybrid_scoring")
+                with patch(
+                    "projects.stock_picker.tools.scoring_tool.rank_hybrid_companies"
+                ) as calculate:
+                    for _ in range(2):
+                        self.assertEqual(
+                            StockScoringTool().run(companies=[]),
+                            APPROVED_RANKING_MESSAGE,
+                        )
+                    calculate.assert_not_called()
+                # A late result from a copied worker must also be refused.
+                replacement = original.model_copy(deep=True)
+                replacement.excluded_companies = {"AAA": ["Must not replace approval"]}
+                self.assertFalse(copy_context().run(save_scoring_result, replacement))
+                self.assertEqual(get_validated_result("hybrid_scoring"), original)
+                self.assertEqual(get_validated_result("rank_companies"), ranking)
+                passed, feedback = final_report_guardrail(
+                    self.output(self.report(ranking))
+                )
+                self.assertTrue(passed, feedback)
+
+    def test_ranking_approved_during_calculation_blocks_late_save(self):
+        original = get_validated_result("hybrid_scoring")
+
+        def approve_while_calculating(*args):
+            self.approve_ranking()
+            return original.model_copy(
+                update={"excluded_companies": {"AAA": ["Late result"]}}
+            )
+
+        with patch(
+            "projects.stock_picker.tools.scoring_tool.rank_hybrid_companies",
+            side_effect=approve_while_calculating,
+        ):
+            self.assertEqual(
+                StockScoringTool().run(companies=self.research[-1]),
+                APPROVED_RANKING_MESSAGE,
+            )
+        self.assertEqual(get_validated_result("hybrid_scoring"), original)
+        self.assertEqual(
+            get_validated_result("rank_companies").companies, original.companies
+        )
 
     def test_valid_final_report_raw_and_structured_is_stored(self):
         for structured in (False, True):

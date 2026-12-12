@@ -8,7 +8,7 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 Reviewed **2026-12-11**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 153 Stock Picker tests and seven root tests pass (160 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
+**Offline tested:** 155 Stock Picker tests and seven root tests pass (162 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
 
 **Latest live integration, 2026-12-11:** Four research tasks passed within nine searches. The scoring tool returned evidence-mismatch exclusions, but Ranking could not retrieve its saved authority; the run stopped without a final report. Risk accepted invented internal citations. The focused corrections below passed offline validation; no corrected live execution has occurred.
 
@@ -290,3 +290,10 @@ Valid empty scoring results retain exclusions and can complete explained empty r
 Study `record_collected_evidence()`, `save_validated_result()` and `get_validated_result()` in [runtime_context.py](runtime_context.py), then `validate_risk_citations()` in [validation.py](services/validation.py). ContextVar bindings are copied by native contexts, but the contained execution-owned holder is shared. Deep copies protect model contents from caller mutation.
 
 **Next, with approval:** one live validation of the corrected workflow. Offline delegation, saved-artifact replay and artifact tests passed; no new live completion, latency or cost claim is established. Gradio remains planned.
+
+
+### Approved ranking becomes read-only
+
+**Implemented/offline-tested, 2026-12-12:** the scoring tool now returns a reuse message before calculation when a ranking is approved. `save_scoring_result()` in [runtime_context.py](runtime_context.py) repeats the approval check and saves under the same execution-local lock, protecting against a ranking approved while scoring was in flight. Pre-approval retries remain possible. Legitimate upstream changes still invalidate dependent approvals and reopen scoring after prerequisites are restored.
+
+No guardrail, model, scoring rule, task assignment or storage behavior changed. Both empty and nonempty approvals are protected. The historical ON score **63.9** survived three attempted report-time scoring calls in offline replay; a labelled synthetic Final Report passed and produced JSON/Markdown through existing storage. This is not a new live report. Native invalid tool arguments can still be rejected before the early check; they do not change accepted results. Live completion remains unverified.

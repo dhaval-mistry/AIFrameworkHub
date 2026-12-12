@@ -136,3 +136,6 @@ The runtime settings bind each research tool to its stage. The project policy cr
 
 
 Risk citation provenance uses the execution-local collected URL set at the research search boundary. The pure validation service compares proposed citations to that set. Validated snapshots and this evidence set share an execution-owned locked holder across copied native contexts; the ContextVar binding is restored at scope exit. The existing synchronous artifact observer runs after authoritative saves and preserves its invalidation/history behavior. See [offline correction limits](GETTING_STARTED.md#risk-and-ranking-corrections).
+
+
+The scoring-specific `save_scoring_result()` checks for accepted ranking and saves under the same execution-local lock. The tool also checks before calculation. This keeps report-time tool calls from replacing ranking authority, without changing general snapshot saves or legitimate upstream invalidation. No task-tracking layer was added.

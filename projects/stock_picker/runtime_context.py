@@ -141,6 +141,22 @@ def save_validated_result(
             writer(task_name, result.model_copy(deep=True), invalidated)
 
 
+def save_scoring_result(result: BaseModel) -> bool:
+    """Save scoring only before ranking approval, atomically with that check.
+
+    Reporting must read the accepted ranking, not replace its scoring authority.
+    The existing RLock permits the general save to retain its normal deep-copy,
+    invalidation and artifact-observer behavior inside this protected operation.
+    """
+    get_research_context()
+    results, _, lock = _validated_results.get()
+    with lock:
+        if "rank_companies" in results:
+            return False
+        save_validated_result("hybrid_scoring", result)
+        return True
+
+
 def get_validated_result(
     task_name: str,
 ) -> BaseModel:

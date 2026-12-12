@@ -12,9 +12,14 @@ from projects.stock_picker.models.risk import RiskAnalysisResult
 from projects.stock_picker.runtime_context import (
     get_research_context,
     get_validated_result,
-    save_validated_result,
+    save_scoring_result,
 )
 from projects.stock_picker.services.hybrid_scoring import rank_hybrid_companies
+
+APPROVED_RANKING_MESSAGE = (
+    "Ranking is already approved. Use the existing approved ranking to generate "
+    "the final report. Do not recalculate scores."
+)
 
 
 class ScoringToolInput(BaseModel):
@@ -49,8 +54,14 @@ class StockScoringTool(BaseTool):
 
     def _run(self, companies: list[CompanyQualitativeAssessment]) -> str:
         """Resolve execution-local facts; keep business calculations reusable."""
-        inputs = ScoringToolInput(companies=companies)
         context = get_research_context()
+        try:
+            get_validated_result("rank_companies")
+        except RuntimeError:
+            pass
+        else:
+            return APPROVED_RANKING_MESSAGE
+        inputs = ScoringToolInput(companies=companies)
         # Canonical models also accept snapshots loaded via JSONC short imports.
         discovery = CompanyDiscoveryResult.model_validate(
             get_validated_result("find_trending_companies").model_dump()
@@ -78,7 +89,8 @@ class StockScoringTool(BaseTool):
         }:
             raise ValueError("Financial companies must match approved discovery.")
         result = rank_hybrid_companies(financials, market, risks, inputs.companies)
-        # The latest successful tool execution wins. Failed executions never
-        # reach this save; successful saves invalidate older rank/report approvals.
-        save_validated_result("hybrid_scoring", result)
+        # A ranking may be approved while this calculation is in flight. The
+        # locked save prevents that late result from invalidating its authority.
+        if not save_scoring_result(result):
+            return APPROVED_RANKING_MESSAGE
         return result.model_dump_json()
