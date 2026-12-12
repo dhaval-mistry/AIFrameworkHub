@@ -1,0 +1,492 @@
+"""Local, per-run evidence files. No provider calls or business validation."""
+
+import json
+import os
+import re
+import sys
+from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdout
+from datetime import UTC, datetime
+from pathlib import Path
+from threading import RLock
+from time import perf_counter
+from uuid import uuid4
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from crewai.events.event_bus import crewai_event_bus
+from crewai.events.types.agent_events import (
+    AgentExecutionCompletedEvent,
+    AgentExecutionErrorEvent,
+    AgentExecutionStartedEvent,
+)
+from crewai.events.types.llm_events import (
+    LLMCallCompletedEvent,
+    LLMCallFailedEvent,
+    LLMCallStartedEvent,
+)
+from crewai.events.types.llm_guardrail_events import LLMGuardrailCompletedEvent
+from crewai.events.types.task_events import (
+    TaskCompletedEvent,
+    TaskFailedEvent,
+    TaskStartedEvent,
+)
+from crewai.events.types.tool_usage_events import (
+    ToolUsageErrorEvent,
+    ToolUsageFinishedEvent,
+    ToolUsageStartedEvent,
+)
+from pydantic import BaseModel
+
+from projects.stock_picker.runtime_context import validated_result_persistence
+from shared.dates import research_timezone
+from shared.environment import REPOSITORY_ROOT
+
+OUTPUT_FILES = {
+    "find_trending_companies": "01_discovery.json",
+    "research_financials": "02_financial_research.json",
+    "analyze_market": "03_market_intelligence.json",
+    "evaluate_risks": "04_risk_analysis.json",
+    "hybrid_scoring": "05_hybrid_scoring.json",
+    "rank_companies": "05_ranking.json",
+    "generate_final_report": "06_final_report.json",
+}
+EVENT_TYPES = (
+    TaskStartedEvent,
+    TaskCompletedEvent,
+    TaskFailedEvent,
+    ToolUsageStartedEvent,
+    ToolUsageFinishedEvent,
+    ToolUsageErrorEvent,
+    AgentExecutionStartedEvent,
+    AgentExecutionCompletedEvent,
+    AgentExecutionErrorEvent,
+    LLMCallStartedEvent,
+    LLMCallCompletedEvent,
+    LLMCallFailedEvent,
+    LLMGuardrailCompletedEvent,
+)
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+class ArtifactPersistenceError(RuntimeError):
+    """Storage failed; stop at a task boundary without retrying paid research."""
+
+
+def redact(text: str) -> str:
+    """Strip terminal controls and known secret values, never dump the environment."""
+    for key, value in os.environ.items():
+        if len(value) >= 8 and any(
+            word in key.upper()
+            for word in ("SECRET", "TOKEN", "PASSWORD", "ACCESS_KEY")
+        ):
+            text = text.replace(value, "[REDACTED]").replace(
+                json.dumps(value)[1:-1], "[REDACTED]"
+            )
+    text = re.sub(r"(?:AKIA|ASIA)[A-Z0-9]{16}", "[REDACTED_ACCESS_KEY]", text)
+    text = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]+", r"\1[REDACTED]", text)
+    return ANSI.sub("", text).replace("\r", "")
+
+
+def _json(value):
+    return value.model_dump(mode="json") if isinstance(value, BaseModel) else str(value)
+
+
+def report_markdown(report: BaseModel) -> str:
+    """Render every approved field deterministically; no extra model call."""
+
+    def lines(value, indent=0):
+        prefix = "  " * indent
+        if isinstance(value, dict):
+            return [
+                line
+                for key, item in value.items()
+                for line in (
+                    [f"{prefix}- **{key.replace('_', ' ').title()}:**"]
+                    + lines(item, indent + 1)
+                )
+            ]
+        if isinstance(value, list):
+            return [
+                line
+                for item in value
+                for line in ([f"{prefix}-"] + lines(item, indent + 1))
+            ] or [f"{prefix}None."]
+        return [f"{prefix}{value if value is not None else 'Unavailable.'}"]
+
+    sections = ["# Guardrail-approved Stock Picker report"]
+    for key, value in report.model_dump(mode="json").items():
+        sections.extend(["", f"## {key.replace('_', ' ').title()}", "", *lines(value)])
+    return "\n".join(sections) + "\n"
+
+
+class RunArtifacts:
+    def __init__(self, root: Path, configuration: dict, inputs: dict):
+        self.run_id = (
+            datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + "_" + uuid4().hex[:12]
+        )
+        self.path = root / self.run_id
+        self.path.mkdir(parents=True, exist_ok=False)
+        self.lock = RLock()
+        self.started = datetime.now(UTC)
+        self.clock = perf_counter()
+        self.configuration, self.inputs = configuration, inputs
+        self.approved, self.errors, self.events = {}, [], []
+        self.outcome, self.failure = "running", None
+        self.sequence = 0
+        (self.path / "events.jsonl").touch()
+        self.write_json(
+            "execution_config.json",
+            {
+                "run_id": self.run_id,
+                "configuration": configuration,
+                "research_inputs": inputs,
+            },
+        )
+        self.summary(None)
+
+    def write_json(self, filename, value):
+        # Atomic replacement inside a unique run; previous runs are never touched.
+        target = self.path / filename
+        temporary = target.with_name(target.name + ".tmp")
+        temporary.write_text(
+            redact(json.dumps(value, indent=2, default=_json, ensure_ascii=False)),
+            encoding="utf-8",
+        )
+        temporary.replace(target)
+
+    def save(self, name, result, invalidated=()):
+        """Called directly by successful snapshot saves, never by event threads."""
+        if name not in OUTPUT_FILES:
+            return
+        with self.lock:
+            try:
+                for old in (*invalidated, name):
+                    if old in self.approved:
+                        history = self.path / "history"
+                        history.mkdir(exist_ok=True)
+                        self.sequence += 1
+                        (self.path / OUTPUT_FILES[old]).replace(
+                            history / f"{self.sequence:03d}_{OUTPUT_FILES[old]}"
+                        )
+                        self.approved.pop(old)
+                        if old == "generate_final_report":
+                            (self.path / "06_final_report.md").unlink(missing_ok=True)
+                self.write_json(OUTPUT_FILES[name], result.model_dump(mode="json"))
+                self.approved[name] = datetime.now(UTC).isoformat()
+                if name == "generate_final_report":
+                    (self.path / "06_final_report.md").write_text(
+                        redact(report_markdown(result)), encoding="utf-8"
+                    )
+                self.summary(None)
+            except (OSError, TypeError, ValueError) as exc:
+                # Raising inside a guardrail/tool could trigger paid retries.
+                # The synchronous post-task checkpoint stops before the next task.
+                self.errors.append(f"{name}: {type(exc).__name__}: {redact(str(exc))}")
+                print(
+                    f"[stock-picker] ARTIFACT WRITE FAILED: {name}; stopping at task boundary.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+
+    def checkpoint(self):
+        if self.errors:
+            raise ArtifactPersistenceError(
+                "Execution artifact persistence failed; inspect the run directory. Do not repeat paid research to recover files."
+            )
+
+    def event(self, source, event):
+        """Persist allowlisted native diagnostics, without reading ContextVars."""
+        with self.lock:
+            fields = (
+                "timestamp",
+                "type",
+                "event_id",
+                "call_id",
+                "task_id",
+                "task_name",
+                "agent_id",
+                "agent_role",
+                "tool_name",
+                "tool_args",
+                "output",
+                "response",
+                "usage",
+                "success",
+                "error",
+                "retry_count",
+                "from_cache",
+            )
+            record = {
+                key: getattr(event, key)
+                for key in fields
+                if getattr(event, key, None) is not None
+            }
+            record["timestamp"] = event.timestamp.isoformat()
+            task = getattr(event, "task", None)
+            if task is not None:
+                record["task_id"], record["task_name"] = str(task.id), task.name
+            self.events.append(record)
+            try:
+                with (self.path / "events.jsonl").open("a", encoding="utf-8") as stream:
+                    stream.write(
+                        redact(json.dumps(record, default=_json, ensure_ascii=False))
+                        + "\n"
+                    )
+                print(
+                    "[native-event] "
+                    + redact(json.dumps(record, default=_json, ensure_ascii=False)),
+                    flush=True,
+                )
+            except (OSError, TypeError, ValueError) as exc:
+                self.errors.append(f"Diagnostic output: {type(exc).__name__}")
+
+    def summary(self, crew):
+        usage = getattr(crew, "usage_metrics", None)
+        starts = sorted(
+            (e["timestamp"], e["task_name"])
+            for e in self.events
+            if e["type"] == "task_started" and e.get("task_name") in OUTPUT_FILES
+        )
+        groups = {name: [] for name in OUTPUT_FILES if name != "hybrid_scoring"}
+        for event in self.events:
+            name = event.get("task_name")
+            if name not in groups:
+                prior = [
+                    stage
+                    for timestamp, stage in starts
+                    if timestamp <= event["timestamp"]
+                ]
+                name = prior[-1] if prior else None
+            if name in groups:
+                groups[name].append(event)
+
+        def counts(events):
+            def tool_count(kind, word):
+                return sum(
+                    e["type"] == kind
+                    and word in re.sub(r"[^a-z]", "", e.get("tool_name", "").lower())
+                    for e in events
+                )
+
+            guardrails = [e for e in events if e["type"] == "llm_guardrail_completed"]
+            calls = {
+                e.get("call_id", e["event_id"]): e
+                for e in events
+                if e["type"] == "llm_call_completed"
+            }
+            usages = [
+                e["usage"] for e in calls.values() if isinstance(e.get("usage"), dict)
+            ]
+            return {
+                "web_search_tool_starts": tool_count(
+                    "tool_usage_started", "awswebsearch"
+                ),
+                "web_search_tool_completions": tool_count(
+                    "tool_usage_finished", "awswebsearch"
+                ),
+                "delegation_starts": tool_count(
+                    "tool_usage_started", "delegateworktocoworker"
+                ),
+                "question_starts": tool_count(
+                    "tool_usage_started", "askquestiontocoworker"
+                ),
+                "scoring_tool_starts": tool_count(
+                    "tool_usage_started", "stockscoringtool"
+                ),
+                "guardrail_attempts": len(guardrails),
+                "guardrail_failures": sum(
+                    not e.get("success", False) for e in guardrails
+                ),
+                "llm_completed_calls": len(calls),
+                "input_tokens_reported": sum(
+                    u.get("inputTokens", u.get("prompt_tokens", 0)) or 0 for u in usages
+                )
+                if usages
+                else None,
+                "output_tokens_reported": sum(
+                    u.get("outputTokens", u.get("completion_tokens", 0)) or 0
+                    for u in usages
+                )
+                if usages
+                else None,
+            }
+
+        tasks = []
+        for task in getattr(crew, "tasks", []):
+            duration = (
+                (task.end_time - task.start_time).total_seconds()
+                if task.start_time and task.end_time
+                else None
+            )
+            tasks.append(
+                {
+                    "name": task.name,
+                    "approved": task.name in self.approved,
+                    "duration_seconds": duration,
+                    "guardrail_retries": task.retry_count,
+                    "native_output_available": task.output is not None,
+                    "observed_native_events": counts(groups.get(task.name, [])),
+                }
+            )
+        completed = [name for name in self.approved if name != "hybrid_scoring"]
+        failed = list(
+            dict.fromkeys(
+                e.get("task_name")
+                for e in self.events
+                if e["type"] == "task_failed" and e.get("task_name") in OUTPUT_FILES
+            )
+        )
+        self.write_json(
+            "execution_summary.json",
+            {
+                "run_id": self.run_id,
+                "process_id": os.getpid(),
+                "started_at": self.started.isoformat(),
+                "ended_at": datetime.now(UTC).isoformat()
+                if self.outcome != "running"
+                else None,
+                "duration_seconds": round(perf_counter() - self.clock, 3),
+                "outcome": self.outcome,
+                "configuration": self.configuration,
+                "research_inputs": self.inputs,
+                "completed_guardrail_tasks": completed,
+                "failed_tasks": failed,
+                "tasks": tasks,
+                "approved_outputs": self.approved,
+                "final_report_available": "generate_final_report" in self.approved,
+                "failure_reason": self.failure,
+                "persistence_errors": self.errors,
+                "native_token_usage": usage.model_dump()
+                if isinstance(usage, BaseModel)
+                else None,
+                "observed_native_events": counts(self.events),
+                "metrics_note": "Durations are measured. Native event counts are available in events.jsonl; task attribution may require timestamp correlation. Missing metrics are unavailable, not zero. Native token totals can duplicate shared model counters; not AWS billing.",
+                "termination_note": "Forced process termination may leave this summary running; approved files already flushed remain available. history files are superseded, not current approvals.",
+            },
+        )
+
+
+class _Tee:
+    encoding = "utf-8"
+
+    def __init__(self, parent, stream, lock):
+        self.parent, self.stream, self.lock = parent, stream, lock
+
+    def write(self, text):
+        with self.lock:
+            clean = redact(text)
+            self.stream.write(clean)
+            self.stream.flush()
+            self.parent.write(clean)
+        return len(text)
+
+    def flush(self):
+        self.stream.flush()
+        self.parent.flush()
+
+    def isatty(self):
+        return False
+
+
+@contextmanager
+def execution_artifacts(crew, settings, search_settings, inputs):
+    """Install temporary synchronous persistence and native diagnostic hooks."""
+    if not settings.save_outputs:
+        yield None
+        return
+    root = settings.output_dir.expanduser()
+    if not root.is_absolute():
+        root = REPOSITORY_ROOT / root
+    store = RunArtifacts(
+        root,
+        {
+            "execution": settings.model_dump(mode="json"),
+            "web_search": search_settings.model_dump(),
+            "research_timezone": research_timezone().key,
+        },
+        inputs,
+    )
+    print(f"[stock-picker] execution artifacts: {store.path}", flush=True)
+    callbacks = [(task, task.callback) for task in crew.tasks]
+    # Native callbacks run after guardrails in the task's execution context.
+    for task, previous in callbacks:
+
+        def callback(output, previous=previous):
+            store.checkpoint()
+            # Native Task sets end_time before callbacks. Retain measured
+            # completed-task timings even if the process is killed later.
+            store.summary(crew)
+            if previous is not None:
+                previous(output)
+
+        task.callback = callback
+    with ExitStack() as stack:
+        stream = stack.enter_context(
+            (store.path / "execution.log").open("a", encoding="utf-8")
+        )
+        stack.enter_context(redirect_stdout(_Tee(sys.stdout, stream, store.lock)))
+        stack.enter_context(redirect_stderr(_Tee(sys.stderr, stream, store.lock)))
+        stack.enter_context(validated_result_persistence(store.save))
+        for kind in EVENT_TYPES:
+            crewai_event_bus.on(kind)(store.event)
+        try:
+            yield store
+            store.checkpoint()
+            store.outcome = "succeeded"
+        except BaseException as exc:
+            store.outcome = (
+                "interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
+            )
+            store.failure = redact(f"{type(exc).__name__}: {exc}")
+            raise
+        finally:
+            try:
+                crewai_event_bus.flush()
+            finally:
+                for kind in EVENT_TYPES:
+                    crewai_event_bus.off(kind, store.event)
+                for task, previous in callbacks:
+                    task.callback = previous
+                store.summary(crew)
+
+
+def archive_run(directory: Path) -> Path:
+    """Sanitize all generated text, then bundle a manifest; no paid requests."""
+    directory = directory.resolve()
+    summary = json.loads(
+        (directory / "execution_summary.json").read_text(encoding="utf-8")
+    )
+    files = sorted(
+        p
+        for p in directory.rglob("*")
+        if p.is_file()
+        and p.name != "MANIFEST.json"
+        and p.suffix in {".json", ".jsonl", ".md", ".log"}
+    )
+    for path in files:
+        path.write_text(redact(path.read_text(encoding="utf-8")), encoding="utf-8")
+    manifest = {
+        "run_id": summary["run_id"],
+        "outcome": summary["outcome"],
+        "completed": list(summary["approved_outputs"]),
+        "failed": summary["failed_tasks"],
+        "interrupted": summary["outcome"] == "interrupted",
+        "unavailable": [
+            filename
+            for name, filename in OUTPUT_FILES.items()
+            if name not in summary["approved_outputs"]
+        ]
+        + ([] if summary["final_report_available"] else ["06_final_report.md"]),
+        "files": [
+            {"path": p.relative_to(directory).as_posix(), "bytes": p.stat().st_size}
+            for p in files
+        ],
+        "sanitization": "Known environment secret values, AWS access IDs, bearer tokens and terminal controls removed. No environment dump included. History files are superseded approvals.",
+    }
+    (directory / "MANIFEST.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
+    archive = directory.with_suffix(".zip")
+    with ZipFile(archive, "x", compression=ZIP_DEFLATED) as bundle:
+        for path in [*files, directory / "MANIFEST.json"]:
+            bundle.write(path, path.relative_to(directory))
+    return archive

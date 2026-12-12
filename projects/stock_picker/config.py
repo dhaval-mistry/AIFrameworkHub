@@ -1,6 +1,7 @@
 """Operational settings overlay the JSONC-defined research architecture."""
 
 import os
+from pathlib import Path
 from typing import Self
 
 from crewai import Crew
@@ -20,15 +21,24 @@ class StockPickerSettings(BaseModel):
     company_count: int = Field(default=1, ge=1, le=10)
     news_days: int = Field(default=30, gt=0)
     verbose: bool = True
+    save_outputs: bool = True
+    output_dir: Path = Path("outputs/stock_picker")
 
-    @field_validator("verbose", mode="before")
+    @field_validator("verbose", "save_outputs", mode="before")
     @classmethod
     def parse_verbose(cls, value):
         if value is True or value is False:
             return value
         if isinstance(value, str) and value.lower() in {"true", "false"}:
             return value.lower() == "true"
-        raise ValueError("Verbose must be true or false.")
+        raise ValueError("Boolean settings must be true or false.")
+
+    @field_validator("output_dir", mode="before")
+    @classmethod
+    def check_output_dir(cls, value):
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("Output directory cannot be empty.")
+        return value
 
     @classmethod
     def from_environment(cls) -> Self:
@@ -42,7 +52,7 @@ class StockPickerSettings(BaseModel):
 
 
 def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
-    """Apply public fields before kickoff; leave assignments/tools untouched.
+    """Apply public controls and keep specialist tools out of manager tasks.
 
     Task IDs identify specialists without depending on editable role wording
     or on the order of agents in the JSONC file.
@@ -63,3 +73,9 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
     for task in crew.tasks:
         task.agent.max_iter = limits[task.name]
         task.guardrail_max_retries = settings.guardrail_max_retries
+        if crew.process.value == "hierarchical":
+            # CrewAI 1.15.50 aliases Task.tools to specialist Agent.tools at
+            # construction, then offers those tools to the manager. Assign a
+            # NEW list (do not clear the shared list): native delegation still
+            # builds worker tasks with each specialist's unchanged own tools.
+            task.tools = []

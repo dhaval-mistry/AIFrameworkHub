@@ -12,6 +12,7 @@ from shared.environment import REPOSITORY_ROOT, load_environment
 from shared.providers.aws.auth import check_aws_authentication
 from shared.settings import WebSearchSettings
 
+from .artifacts import execution_artifacts
 from .execution_output import execution_output
 
 
@@ -44,7 +45,10 @@ def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport
         }
         validated = ResearchContext.model_validate(merged)
         prepared_inputs = validated.model_dump(mode="json")
-        with execution_output(crew, settings, search_settings, prepared_inputs):
+        with (
+            execution_artifacts(crew, settings, search_settings, prepared_inputs),
+            execution_output(crew, settings, search_settings, prepared_inputs),
+        ):
             # The configured crew always uses AWS Web Search; its credential
             # chain must be valid even when a non-AWS LLM is selected.
             print("[stock-picker] AWS authentication preflight", flush=True)

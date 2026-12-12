@@ -25,3 +25,4 @@ build/
 htmlcov/
 .DS_Store
 report.md
+outputs/

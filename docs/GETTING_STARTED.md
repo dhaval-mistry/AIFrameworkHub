@@ -22,7 +22,7 @@ Use existing AWS profiles/sessions locally and future runtime IAM roles. Explici
 
 CrewAI **1.15.50** is pinned in the root manifest. Installed boto3/botocore are **1.43.46**, Gradio **6.33.0** and Pydantic **2.12.5**. The earlier missing-boto3/empty-manager blockers are resolved in the current code. Python is still **3.13.18**, permitted by the manifest but different from the original 3.12 target.
 
-AWS CLI search needs a CLI version exposing the required AgentCore operation. No live AWS/API compatibility was checked in this assignment.
+AWS CLI search needs a CLI version exposing the required AgentCore operation. The authorized 2026-12-11 runs verified the configured CLI operation; this does not establish compatibility for other CLI versions.
 
 ## Launcher behavior
 
@@ -57,7 +57,7 @@ No Gradio application exists yet. Future handlers can import `execute_stock_pick
 Inspect scripts first; do not run broad smoke/evaluation commands. From the root:
 
 ```powershell
-# Stock Picker regression suite only: 137 tests.
+# Stock Picker regression suite only: 144 tests.
 .venv/Scripts/python.exe -m unittest discover -s projects/stock_picker/tests -p "test_*.py"
 
 # Both existing unit-test suites; no smoke scripts are collected.
@@ -71,9 +71,9 @@ Two additional modules load configuration or simulate callbacks/guardrails witho
 
 Run them with `python -m <module>` using the root environment. CrewAI may initialize local SQLite bookkeeping during construction. In this review, its default user-storage path was blocked by the sandbox; temporary `CREWAI_STORAGE_DIR` under ignored `.pytest_cache/` allowed validation. This was a process-only test setting, not a change to root configuration. Verification blocked external connections and AWS subprocess calls; Windows event-loop loopback sockets were allowed.
 
-**Latest results:** 144 offline tests pass (137 Stock Picker and seven root), up from 137. Seven focused additions cover validated configuration, effective native objects, research overrides, AWS authentication and execution cleanup/output. Both validators now apply operational settings before checking the crew. All six guardrails default to two retries; no dependency was added.
+**Latest results:** 151 offline tests pass (144 Stock Picker and seven root), up from the 144-test baseline. Six artifact tests cover unique directories, immediate guardrail-approved storage, disabled storage, partial failure, invalidation/history, Markdown/ZIP sanitation and write failures. The existing native lifecycle test now also verifies real synchronous artifact capture. Both validators now apply operational settings before checking the crew. All six guardrails default to two retries; no dependency was added.
 
-Most execution tests mock kickoff. One focused sequential crew runs native synchronous kickoff with mocked agent responses, the registered initialization callback and actual final-report guardrail. It verifies one rejection/retry and same-context access; it does not test hierarchical manager delegation or worker/timeout context propagation. A separate native-helper test verifies tool-free structured finalization and the embedded-JSON shortcut using mocked model responses. These improvements have not been live-tested. External network and AWS subprocess calls were blocked during verification. Windows' internal event-loop loopback sockets were allowed. CrewAI emits dependency deprecation warnings; no live provider request was made.
+Most execution tests mock kickoff. One focused sequential crew runs native synchronous kickoff with mocked agent responses, the registered initialization callback and actual final-report guardrail. It verifies one rejection/retry and same-context access. A separate native hierarchical test uses real delegation with mocked responses to check manager/worker tool separation. Scoring worker/timeout context propagation remains unverified. A separate native-helper test verifies tool-free structured finalization and the embedded-JSON shortcut using mocked model responses. Two live runs verified Discovery and Financial guardrails; full completion remains unverified. External network and AWS subprocess calls were blocked during verification. Windows' internal event-loop loopback sockets were allowed. CrewAI emits dependency deprecation warnings; offline checks made no live provider requests.
 
 **Never use as offline checks:** `smoke_web_search.py`, `smoke_structured_output.py`, `crewai run` or `crewai eval`. They can execute agents, contact AWS and incur costs. Existing smoke scripts are not evidence that live behavior was verified in this review.
 
@@ -121,7 +121,7 @@ For durable logs, set verbose false. This keeps append-only application progress
 
 The summary displays native CrewAI usage when available; failure/interrupt totals can be unavailable. Native Bedrock counters come from provider response usage, rather than our own token estimate. **CrewAI's aggregate is not a billing total:** the installed method sums agent/manager counters, while this project shares LLM objects across specialists. Shared/cached objects can cause duplicate or cumulative counts. No custom accounting correction was added.
 
-The following Windows PowerShell 5 syntax was verified using synthetic JSON/Unicode output only. The final command executes live research and was not run here:
+The following Windows PowerShell 5 syntax was used for the authorized integration runs. The final command executes billable live research and requires separate approval for future runs:
 
 ```powershell
 $env:PYTHONIOENCODING = 'utf-8'
@@ -140,3 +140,17 @@ Installed CrewAI 1.15.50 has agent `max_execution_time`, but no crew-wide execut
 The async path uses `asyncio.wait_for`, which cannot guarantee cancellation of remote requests or synchronous provider work either. It is not a safe shortcut for the current synchronous service or future Gradio.
 
 Therefore a 600-second development deadline is **deferred**. No timeout thread, background execution or deadline variable was added. Safe hard cancellation would require a separate process and a deliberate cleanup/accounting design; that redesign is outside this task. Iteration limits are per agent execution, not a wall-clock deadline or a total token/search-call budget. Native retries and final-answer requests can add work. Small DEV limits may exhaust before sufficient evidence is available; guardrails still reject incomplete results. Manual interruption/in-flight request cancellation is also not a guaranteed immediate stop.
+
+## Local execution artifacts
+
+`STOCK_PICKER_SAVE_OUTPUTS=true` and `STOCK_PICKER_OUTPUT_DIR=outputs/stock_picker` enable unique UTC-timestamp/UUID run directories. Relative paths are anchored to the repository root. Set save outputs false to disable all artifact I/O. Custom directories must be outside Git or explicitly ignored; the default `outputs/` tree is ignored.
+
+The service captures UTF-8 `execution.log`, safe `execution_config.json`, native diagnostic `events.jsonl`, seven approved JSON snapshots (including Python hybrid scoring), deterministic final-report Markdown and `execution_summary.json`. Task and tool responses in the log/events are diagnostics, not approved research. Only snapshot JSON files come from the trusted successful-save path.
+
+Native CrewAI `output_file` saves completed task output but does not cover the scoring tool's separate authority snapshot. Native task callbacks run synchronously after guardrails; they are used for storage-error checkpoints. The application therefore adds an optional execution-local persistence observer to `save_validated_result()`, which writes in the exact caller context immediately after acceptance. Event handlers never retrieve ContextVar snapshots.
+
+A later upstream replacement archives superseded downstream JSON under `history/` and removes it from current approvals. A rejected output is never saved as approved. A storage error is reported and checked outside the guardrail retry path, so it does not cause paid research to repeat automatically. Partial approved outputs survive later exceptions and handled interruptions.
+
+Final summaries distinguish native outputs from guardrail approvals and include available measured durations and observed native counters. Zero observed events does not establish zero AWS requests; caches, unattributed events or missing provider usage can limit interpretation. Native token totals are not billing totals. Forced termination can bypass finalization and leave the last summary marked running; already flushed files and events remain available. Errors before artifact initialization cannot produce a run directory.
+
+After inspection, `archive_run()` in [artifacts.py](../projects/stock_picker/services/artifacts.py) sanitizes generated text and creates a ZIP with `MANIFEST.json`. The manifest distinguishes current approvals, superseded history, failed/interrupted execution and unavailable outputs. Known environment secrets, AWS access IDs and bearer tokens are redacted; always inspect the files before sharing. No environment dump, credentials, external storage, database or additional model call is used. Concurrent crews sharing redirected process streams are not supported by this CLI-oriented capture.

@@ -2,7 +2,7 @@
 
 [Home](../README.md) | [Setup](GETTING_STARTED.md) | [Stock Picker](../projects/stock_picker/README.md)
 
-Reviewed against the working tree on **2026-12-09**. **Implemented** means code exists; **tested** means the stated offline check passed; **planned** means not connected or not implemented. Offline checks do not establish live provider behavior.
+Reviewed against the working tree on **2026-12-11**. **Implemented** means code exists; **tested** means the stated offline check passed; **planned** means not connected or not implemented. Offline checks do not establish live provider behavior.
 
 ## Shared architecture
 
@@ -50,7 +50,7 @@ Why CLI temporarily? CrewAI 1.15.50's Bedrock extra constrains boto3 to `~=1.43.
 
 **This application supplies:** model compatibility, search/scoring adapters, Pydantic contracts, validation rules, date injection, scoped execution and accepted-result retrieval.
 
-Installed 1.15.50 source shows hierarchical tasks execute through the manager. Explicit `task.agent` assignments restrict the manager's delegation choices for each task. Preserve this controlled design; manager instructions requesting arbitrary cross-specialist follow-up do not override that restriction. Offline configuration checks confirm references resolve, not that agents delegate successfully in a live run.
+Installed 1.15.50 source shows hierarchical tasks execute through the manager. Explicit `task.agent` assignments restrict the manager's delegation choices for each task. Preserve this controlled design; manager instructions requesting arbitrary cross-specialist follow-up do not override that restriction. Live integration verified this delegation through Market. The runtime overlay clears parent task tool lists inherited from specialists, preserving worker tools and keeping the manager on native collaboration tools.
 
 ## Application execution lifecycle
 
@@ -87,7 +87,7 @@ sequenceDiagram
 
 The existing research input model is the single validation source for research inputs: nonblank industry, integer company count 1-10, positive integer news days, explicit preference choices and no unknown keys. No new configuration framework or dependency is required. Fresh crews still use Python's cached `llm_config` model objects; restart after configuration changes.
 
-The focused native test uses a small **sequential** crew with mocked `Agent.execute_task` responses. It exercises synchronous kickoff, the registered initialization callback, task processing, the final-report guardrail, one rejection/retry and cleanup. It establishes same-call-context access on that path. It does not establish hierarchical delegation, worker/timeout context propagation, live provider behavior or concurrent Gradio execution. Other service tests mock kickoff and verify the application boundary only.
+The focused native test uses a small **sequential** crew with mocked `Agent.execute_task` responses. It exercises synchronous kickoff, the registered initialization callback, task processing, the final-report guardrail, one rejection/retry and cleanup. It establishes same-call-context access on that path. A separate mocked native hierarchical test verifies manager/worker tool separation and delegation. Neither test establishes real scoring worker/timeout context propagation or concurrent Gradio execution. Other service tests mock kickoff and verify the application boundary only.
 
 ## Publication dates and bounded evidence
 
@@ -121,4 +121,10 @@ See [DEV/PROD values, logs and timeout findings](GETTING_STARTED.md#environment-
 3. **State:** study [runtime context](../projects/stock_picker/runtime_context.py), especially cleanup and copy-on-save/read.
 4. **Supporting code:** dotenv loading, CLI arguments and JSON serialization support the lesson; avoid turning them into a configuration framework.
 
-Four research guardrails now store approved snapshots. The hybrid scorer combines Python-derived financial/growth/valuation scores with two evidence-bound agent judgments, then reuses the weighted ranking service. See the [hybrid design and worked example](../projects/stock_picker/README.md#hybrid-scoring-design). Ranking/report consistency guards now compare structured outputs to saved authority without recalculation. Successful research/scoring/ranking updates invalidate stale downstream approvals. The execution service is implemented. The owner reports successful delegation, search, guardrails and retries in the first live attempt; full end-to-end completion and worker-context behavior remain unverified. The [project walkthrough](../projects/stock_picker/README.md#guided-code-walkthrough) covers the flow in detail.
+Four research guardrails now store approved snapshots. The hybrid scorer combines Python-derived financial/growth/valuation scores with two evidence-bound agent judgments, then reuses the weighted ranking service. See the [hybrid design and worked example](../projects/stock_picker/README.md#hybrid-scoring-design). Ranking/report consistency guards now compare structured outputs to saved authority without recalculation. Successful research/scoring/ranking updates invalidate stale downstream approvals. The execution service is implemented. Two authorized integration attempts on 2026-12-11 verified delegation, search and two approved research stages. Market retry repeated research; both attempts were interrupted. Full completion and scoring worker-context behavior remain unverified. The [project walkthrough](../projects/stock_picker/README.md#guided-code-walkthrough) covers the flow in detail.
+
+## Local evidence boundary
+
+The optional [artifact adapter](../projects/stock_picker/services/artifacts.py) observes successful [runtime snapshot saves](../projects/stock_picker/runtime_context.py) synchronously. It does not change guardrails or scoring. Its execution-local writer binding is restored alongside the research scope. Native task callbacks stop at a task boundary on storage failure; native diagnostic event handlers never read ContextVars.
+
+Each run has separate JSON authority snapshots, UTF-8 diagnostics, a safe configuration/summary and deterministic report Markdown. Files and ZIPs remain under ignored output storage. Superseded approvals are archived separately. This is local evidence retention, not an observability platform or execution queue. See [storage and termination limitations](GETTING_STARTED.md#local-execution-artifacts).

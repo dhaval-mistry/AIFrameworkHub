@@ -41,7 +41,7 @@ def execution_output(crew, settings, search_settings, inputs=None):
         handler = task_status(status)
         crewai_event_bus.on(event_type)(handler)
         registrations.append((event_type, handler))
-    effective = settings.model_dump()
+    effective = settings.model_dump(mode="json")
     if inputs is not None:
         # Show effective request values, not defaults that CLI/UI overrode.
         effective.update(

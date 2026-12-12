@@ -7,17 +7,81 @@ from types import ModuleType
 from unittest.mock import patch
 
 import test_execution as fixtures
+from crewai import Agent
 from crewai.project.crew_loader import load_crew
 from pydantic import ValidationError
+from test_validation import create_company, create_result
 
 from projects.stock_picker.config import StockPickerSettings, configure_crew
-from projects.stock_picker.runtime_context import get_research_context
+from projects.stock_picker.runtime_context import (
+    get_research_context,
+    get_validated_result,
+    research_execution_scope,
+)
 from projects.stock_picker.services.execution import execute_stock_picker
 from shared.environment import REPOSITORY_ROOT
 from shared.settings import WebSearchSettings
 
 
 class TestConfiguration(unittest.TestCase):
+    def test_native_hierarchy_manager_only_delegates_while_worker_keeps_search(self):
+        module = ModuleType("llm_config")
+        module.specialist_llm = fixtures.NeverCalledLLM(model="offline")
+        module.manager_llm = fixtures.NeverCalledLLM(model="offline")
+        with (
+            patch.dict(sys.modules, {"llm_config": module}),
+            research_execution_scope(),
+        ):
+            crew, _ = load_crew(REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc")
+            configure_crew(crew, StockPickerSettings(verbose=False))
+            self.assertTrue(all(not task.tools for task in crew.tasks))
+            self.assertEqual(len(crew.agents[-1].tools), 1)
+            self.assertEqual(crew.agents[-1].tools[0].name, "Stock Scoring Tool")
+            # One real native hierarchical task isolates the demonstrated
+            # permission boundary. No model or provider response is requested.
+            crew.tasks = crew.tasks[:1]
+            crew.tracing = False
+            seen = []
+
+            def respond(agent, task, context=None, tools=None):
+                if agent is crew.manager_agent:
+                    self.assertEqual(
+                        {tool.name for tool in tools},
+                        {"Delegate work to coworker", "Ask question to coworker"},
+                    )
+                    delegate = next(
+                        tool
+                        for tool in tools
+                        if tool.name == "Delegate work to coworker"
+                    )
+                    return delegate.run(
+                        task="Synthetic discovery",
+                        context="Existing synthetic context",
+                        coworker=crew.agents[0].role,
+                    )
+                seen.append(agent.role)
+                self.assertEqual([tool.name for tool in task.tools], ["AWS Web Search"])
+                return create_result([create_company()]).model_dump_json()
+
+            with patch.object(
+                Agent, "execute_task", autospec=True, side_effect=respond
+            ):
+                crew.kickoff(
+                    inputs={
+                        "industry": "Technology",
+                        "current_date": "2026-12-07",
+                        "company_count": 1,
+                        "news_days": 30,
+                        "risk_tolerance": "Moderate",
+                        "investment_horizon": "Long",
+                    }
+                )
+            self.assertEqual(seen, ["trending_company_finder"])
+            self.assertEqual(
+                get_validated_result("find_trending_companies").companies[0].ticker,
+                "AAA",
+            )
+
     def test_defaults_and_invalid_settings_fail_before_loading_or_authentication(self):
         with patch.dict(os.environ, {}, clear=True):
             defaults = StockPickerSettings.from_environment()

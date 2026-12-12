@@ -1,8 +1,11 @@
 """Offline service tests; only the final test uses native synchronous kickoff."""
 
+import os
+import tempfile
 import unittest
 from contextlib import nullcontext, redirect_stdout
 from io import StringIO
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from crewai import Agent, Crew, Task
@@ -51,6 +54,9 @@ class NeverCalledLLM(BaseLLM):
 
 class TestExecution(unittest.TestCase):
     def setUp(self):
+        self.enterContext(
+            patch.dict(os.environ, {"STOCK_PICKER_SAVE_OUTPUTS": "false"})
+        )
         self.enterContext(
             patch("projects.stock_picker.services.execution.configure_crew")
         )
@@ -259,6 +265,16 @@ class TestExecution(unittest.TestCase):
                 approved.industry = "Wrong industry triggers guardrail retry"
             return approved
 
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                {
+                    "STOCK_PICKER_SAVE_OUTPUTS": "true",
+                    "STOCK_PICKER_OUTPUT_DIR": directory,
+                },
+            )
+        )
         self.output_patch.stop()
         printed = StringIO()
         with (
@@ -269,6 +285,8 @@ class TestExecution(unittest.TestCase):
         self.assertIn("task generate_final_report: started", printed.getvalue())
         self.assertIn("task generate_final_report: completed", printed.getvalue())
         self.assertIn('"outcome": "succeeded"', printed.getvalue())
+        self.assertTrue(list(Path(directory).glob("*/06_final_report.json")))
+        self.assertTrue(list(Path(directory).glob("*/06_final_report.md")))
         self.assertEqual(attempts, ["Technology", "Technology"])
         self.assertEqual(result.industry, "Technology")
         self.assertIsNotNone(task.output)

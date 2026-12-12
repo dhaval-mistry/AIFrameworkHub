@@ -6,11 +6,11 @@ Learn CrewAI by building a research assistant that discovers, compares and ranks
 
 ## Implementation status
 
-Reviewed **2026-12-09**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
+Reviewed **2026-12-11**. The JSONC crew, shared Bedrock/DeepSeek and AgentCore search adapters, structured outputs, hybrid scoring, runtime context, kickoff callback, four research guardrails, and ranking/final-report consistency guardrails exist.
 
-**Offline tested:** 137 Stock Picker tests and seven root tests pass (144 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; no live requests were made for this change.
+**Offline tested:** 144 Stock Picker tests and seven root tests pass (151 total). Both validators check the configured crew. Operational settings, effective native objects, authentication failures and console cleanup have offline coverage; offline verification blocks external network and AWS subprocess calls.
 
-**Owner-reported latest live findings:** Discovery used three searches and Financial Research used six; both passed their guardrail on the first attempt. Market Intelligence made four searches before manual interruption. Structured JSON and publication timezone improvements worked for the completed tasks. Complete report execution and the new efficiency settings remain unverified.
+**Live integration, 2026-12-11:** Two authorized attempts each approved Discovery and Financial Research, then were stopped during Market Intelligence after repeated searches. Attempt 2 used 3/5/13 searches across those stages; its Market guardrail rejected an old event and native retry repeated research. No approved Market, Risk, scoring, ranking or final report exists. Approved financial prose incorrectly says 57% expense growth outpaces 103% revenue growth; guardrail acceptance does not guarantee factual accuracy.
 
 **Implemented:** a scoped synchronous execution service and CLI integration. **Planned:** Gradio portal. Configured tools and passing unit tests do not establish end-to-end research quality.
 
@@ -50,7 +50,7 @@ flowchart TD
 
 [crew.jsonc](crew.jsonc) defines full dependencies: financials use discovery; market uses discovery/financials; risk uses all three; ranking uses all four; final reporting uses all five earlier outputs. The diagram shows main execution order.
 
-Installed CrewAI 1.15.50 routes hierarchical tasks through the manager. Explicit assignments restrict delegation to each task's named specialist; manager backstory alone cannot guarantee arbitrary cross-specialist follow-up. Preserve these assignments. Full execution/delegation behavior is not live-verified in this review.
+Installed CrewAI 1.15.50 routes hierarchical tasks through the manager. Explicit assignments restrict delegation to each task's named specialist; manager backstory alone cannot guarantee arbitrary cross-specialist follow-up. Preserve these assignments. Live runs verified delegation through Market; scoring delegation remains unverified. The runtime overlay clears inherited parent task tools so the manager coordinates while workers retain their research/scoring tools.
 
 ## Guided code walkthrough
 
@@ -138,7 +138,7 @@ Successful saves invalidate the complete downstream suffix of discovery -> finan
 
 Thin adapters retrieve canonical models, accept raw JSON or `TaskOutput.pydantic`, call pure validation and return `(False, feedback)` or `(True, validated_model)`. Missing authority produces actionable feedback: run Stock Scoring Tool, or complete `rank_companies` first. Only passing results are saved under `rank_companies` and `generate_final_report`.
 
-Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks use the validated `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` setting, default two. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. Those offline checks do not verify manager delegation, worker-context propagation or paid-provider behavior; the separate first live findings above are owner-reported.
+Native CrewAI invokes the configured guardrail and handles feedback/retries; our code supplies comparisons and state rules. All six tasks use the validated `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` setting, default two. Offline checks exercise adapter calls and registration. A small native sequential crew additionally verifies callback/task execution and one real guardrail retry with mocked agent responses. An additional native hierarchical test uses mocked responses and real delegation to verify that the manager receives only collaboration tools while the worker retains search. Live research delegation is verified through Market; scoring worker-context propagation remains unverified.
 
 ```mermaid
 sequenceDiagram
@@ -179,8 +179,8 @@ Synthetic example, exercised with simulated TaskOutput: Python saves AAA at **63
 
 - **Implemented/tested:** six task guardrails and accepted-result storage; hybrid methodology; deterministic quantitative engine; evidence-bound qualitative input schema; existing weighted/ranking integration. Ten new tests cover rules, missing data, invalid valuation, boundaries/configuration, determinism, peer compatibility, eligibility, evidence identity, override rejection and stored-input integration. Existing adapter tests were updated for its intentional qualitative-only API. Twelve new tests cover rank/report consistency, successful and rejected storage, invalid JSON, exclusions, metadata, shortlist rules and repeated scoring calls.
 - **Implemented/offline-tested:** `execute_stock_picker()` wraps the full request, returns only the saved approved final report and resets state on success/failure. CLI JSON parsing and readable approved-report output use the same service.
-- **Next, with approval:** rerun discovery with these improvements, validate a complete hierarchical report, then Gradio integration.
-- **Deferred:** bounded live validation, financial-provider evaluation, global execution/cost limits and stronger source verification. No observability infrastructure.
+- **Next, with approval:** address repeated Market research using retained evidence, then validate a complete hierarchical report including scoring context propagation. Gradio remains planned.
+- **Deferred:** successful full live validation, financial-provider evaluation, global execution/cost limits and stronger source verification. No observability infrastructure.
 
 Study `calculate_quantitative_scores()` and `rank_hybrid_companies()` in [hybrid_scoring.py](services/hybrid_scoring.py), the narrow [_run adapter](tools/scoring_tool.py), [qualitative/output models](models/ranking.py) and the [10 synthetic tests](tests/test_hybrid_scoring.py). Python computes repeatable arithmetic; the LLM interprets competitive and risk evidence. Context snapshots connect those responsibilities without accepting generated financial facts.
 
@@ -253,4 +253,18 @@ These are **prompt-based guidance**, not new mathematical validation or enforced
 
 The service validates settings and research inputs, checks AWS authentication, runs the native crew and returns only the accepted report. Console task events are temporary and filtered to the main tasks. See [readable log commands](../../docs/GETTING_STARTED.md#readable-local-execution-logs), [AWS preflight](../../docs/GETTING_STARTED.md#aws-authentication-preflight) and [why the 600-second deadline is deferred](../../docs/GETTING_STARTED.md#timeout-limitations). Native usage aggregation can duplicate shared LLM counters and is not a billing total.
 
-**Study next:** settings `from_environment()` -> `configure_crew()` ? service input precedence/preflight -> temporary task events -> unchanged scoring and guardrails. Restart after settings changes. No measured performance or accuracy improvement is claimed until another approved live run.
+**Study next:** settings `from_environment()` -> `configure_crew()` ? service input precedence/preflight -> temporary task events -> unchanged scoring and guardrails. Restart after settings changes. The two observed runs are diagnostic samples, not a controlled performance benchmark.
+
+## Execution evidence
+
+[Configurable local artifact storage](../../docs/GETTING_STARTED.md#local-execution-artifacts) retains each approved research stage, actual Python scoring, ranking and final report in a unique ignored run directory. Storage is synchronous at the validated-save point. Native callbacks provide fail-fast storage checkpoints; native events provide diagnostics without reading request snapshots from event threads.
+
+The final approved model is formatted into Markdown by Python, without another model call. Earlier approvals remain available after a later failure; superseded snapshots are history, not current authority. A sanitized ZIP manifest makes completed and unavailable artifacts explicit. Artifact persistence is offline-tested and retained the two approved research stages from each interrupted live run. Complete end-to-end execution remains unverified.
+
+### Live troubleshooting lessons (2026-12-11)
+
+CrewAI 1.15.50 inherits a specialist agent's tools into `Task.tools` during construction, then offers parent task tools to the hierarchical manager. In attempt 1 the manager performed six direct searches in addition to worker research. `configure_crew()` now assigns a new empty parent task tool list; native delegation still creates worker tasks with the original specialist tools. Attempt 2 recorded no direct manager searches. Do not clear the aliased list in place: that would remove worker tools too.
+
+Native retries re-execute the manager task and can delegate research again. One invalid November 1 event caused a Market retry, followed by more searches and a question back to the same specialist. A native iteration-limit message was also observed; iteration limits do not bound all nested collaborations or total execution time. No retry framework or guardrail relaxation was added.
+
+The authorized two-attempt budget is exhausted. Risk, real scoring-tool ContextVar propagation, ranking approval, final report and successful live cleanup still require a separately approved future run. Existing logs and offline tests should guide the next small correction before further paid execution.

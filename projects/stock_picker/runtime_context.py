@@ -1,6 +1,6 @@
 """Execution-specific context for Stock Picker research."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
@@ -33,6 +33,22 @@ _research_context: ContextVar[ResearchContext | None] = ContextVar(
     "stock_picker_research_context", default=None
 )
 
+# Optional execution-local I/O observer; business validation remains independent
+# of storage. Native tool workers inherit this binding through copied contexts.
+_result_writer: ContextVar[Callable | None] = ContextVar(
+    "validated_result_writer", default=None
+)
+
+
+@contextmanager
+def validated_result_persistence(writer: Callable) -> Iterator[None]:
+    """Observe successful saves synchronously in their actual execution context."""
+    token = _result_writer.set(writer)
+    try:
+        yield
+    finally:
+        _result_writer.reset(token)
+
 
 def initialize_research_context(inputs: dict) -> dict:
     """Validate and store the runtime research inputs."""
@@ -63,12 +79,14 @@ def research_execution_scope() -> Iterator[None]:
 
     context_token = _research_context.set(None)
     results_token = _validated_results.set(None)
+    writer_token = _result_writer.set(None)
 
     try:
         yield
     finally:
         _validated_results.reset(results_token)
         _research_context.reset(context_token)
+        _result_writer.reset(writer_token)
 
 
 # Store validated task results within the current execution.
@@ -101,14 +119,17 @@ def save_validated_result(
         "rank_companies",
         "generate_final_report",
     )
+    invalidated = order[order.index(task_name) + 1 :] if task_name in order else ()
     if task_name in order:
-        for name in order[order.index(task_name) + 1 :]:
+        for name in invalidated:
             results.pop(name, None)
 
     # Keep a separate snapshot to prevent accidental modification.
     results[task_name] = result.model_copy(deep=True)
 
     _validated_results.set(results)
+    if writer := _result_writer.get():
+        writer(task_name, result.model_copy(deep=True), invalidated)
 
 
 def get_validated_result(
