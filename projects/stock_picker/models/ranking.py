@@ -118,6 +118,35 @@ class QualitativeJudgment(StrictContract):
     competitive_advantage: ResearchParameter[StrictFloat]
     risk_profile: ResearchParameter[StrictFloat]
 
+    @field_validator("competitive_advantage", "risk_profile", mode="before")
+    @classmethod
+    def discard_unknown_numeric_score(cls, value, info):
+        """Discard an explicitly unknown judgment before the shared contract runs.
+
+        Bedrock validates its response model before our approval guardrail. A
+        field-level copy fixes only this qualitative format inconsistency; the
+        global research contract, extra-field and evidence checks stay intact.
+        """
+        if (
+            isinstance(value, dict)
+            and set(value) == {"status", "value", "evidence_ids", "reason"}
+            and value.get("status") in {"UNAVAILABLE", "UNVERIFIED"}
+            and isinstance(value.get("value"), (int, float))
+            and not isinstance(value["value"], bool)
+        ):
+            from projects.stock_picker.runtime_context import emit_activity
+
+            cleaned = {**value, "value": None}
+            emit_activity(
+                "qualitative_normalization",
+                ticker=info.data.get("ticker", "unidentified company"),
+                category=info.field_name,
+                status=value["status"],
+                discarded=value["value"],
+            )
+            return cleaned
+        return value
+
     @model_validator(mode="after")
     def ranges(self):
         for item in (self.competitive_advantage, self.risk_profile):

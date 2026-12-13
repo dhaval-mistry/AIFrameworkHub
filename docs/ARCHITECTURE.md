@@ -64,7 +64,7 @@ Before Ranking and Report, ValidatedTask replaces raw aggregated context with a 
 
 The [coverage scoring service](../projects/stock_picker/services/contract_scoring.py) reuses existing quantitative formulas and weights. It normalizes available weights and ranks identical category sets separately. Default minimum coverage is 60% with two quantitative categories; the percentage is configurable. Unscorable companies retain their research.
 
-The [report assembler](../projects/stock_picker/services/report_assembly.py) combines approved research/ranking with a closed narrative. Python derives missing-data summaries and source metadata. The guard returns a fully populated native TaskOutput so CrewAI does not invoke an LLM to re-export authoritative fields. Valid incomplete research, including no scorable companies, can produce JSON and Markdown without verbatim caveat copying.
+The [report assembler](../projects/stock_picker/services/report_assembly.py) combines approved research/ranking with a closed narrative. Python derives missing-data summaries and source metadata. The guard returns a fully populated native TaskOutput so CrewAI does not invoke an LLM to re-export authoritative fields. Before that guard is reached, Bedrock itself validates RankingAnalysis. Field-level qualitative validators discard numeric unknowns before the shared availability invariant; they never rewrite status, reason or evidence IDs. Existing approval guards remain responsible for evidence authorization. The native parser, rather than only mocked Agent output, is covered by offline transport tests. Valid incomplete research, including no scorable companies, can produce JSON and Markdown without verbatim caveat copying.
 
 ## Logs and artifacts
 

@@ -38,7 +38,12 @@ class ActivityLog:
 
     def notice(self, kind, **data):
         actor = data.get("stage", "execution")
-        if kind == "scoring":
+        if kind == "qualitative_normalization":
+            self.write(
+                f"{data['ticker']} {data['category']}: DISCARDED numeric value {data['discarded']} for {data['status']}; normalized to null. Status, reason and evidence IDs preserved. Format cleanup only, not approval or research.",
+                "stock_picker",
+            )
+        elif kind == "scoring":
             with self.lock:
                 self.scoring_calls += 1
             self.write(

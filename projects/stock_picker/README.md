@@ -64,6 +64,8 @@ Only identical available-category sets share a ranking group, with ticker tie-br
 
 Ranking's LLM returns only qualitative judgments/analysis; Final Report's LLM returns only analytical narrative. Python supplies identities, numbers, sources, coverage, exclusions and derived missing-data summaries. A completed native `TaskOutput` prevents a second LLM conversion. Protected saves still refuse scoring after Ranking approval. No verbatim limitation-copying task remains.
 
+Qualitative numeric values marked UNAVAILABLE/UNVERIFIED are discarded to null before native Bedrock Pydantic validation. Only competitive advantage and risk profile receive this cleanup; global research contracts stay strict. Status, reason and evidence IDs are preserved, and activity.log labels the discarded value as cleanup, not approval. Invalid AVAILABLE scores and unauthorized evidence still fail. This correction is offline-tested through the installed Bedrock parser with mocked AWS responses, not live-verified.
+
 ## Activity and artifacts
 
 `activity.log` updates continuously beside technical diagnostics. It identifies agents/tasks/companies,parallel progress and the waiting barrier,allowed domains,full COLLECTED/CITED/REJECTED URLs,evidence IDs,blocked searches,scores/ranks,guardrails,provider-reported usage and estimated costs. Missing metrics stay unavailable; native event IDs/call IDs prevent duplicate aggregation. No raw prompts or complete JSON dumps belong in this readable stream.
