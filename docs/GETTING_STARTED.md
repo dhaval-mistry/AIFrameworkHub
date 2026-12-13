@@ -12,23 +12,19 @@ CrewAI remains pinned to1.15.50. Existing Bedrock DeepSeek V3.2 and AgentCore CL
 
 ## Search settings
 
-| Setting | DEV default | Suggested PROD value |
-| --- | ---: | ---: |
-| Discovery/Financial/Market/Risk searches | 2/3/2/2 | 3/5/4/4 |
-| Default/maximum results | 5/10 | 5/10 |
-| Text characters per result | 4000 | 4000 |
-| Discovery/Financial/Market iterations | 5/7/6 | Owner-configured |
-| Risk/Stock Picker iterations | 3/3 | Owner-configured |
-| Discovery/Financial/Market/Final retries | 2 | Owner-configured |
-| Risk/Ranking retries | 1 | Owner-configured |
+- Discovery/Financial/Market/Risk searches: **2/3/2/2** across the execution, including retries; company count does not multiply budgets.
+- Default results: **3**, configurable with `WEB_SEARCH_DEFAULT_RESULTS`; maximum remains `WEB_SEARCH_MAX_RESULTS=10`. Text cap remains 4,000 characters per result. Truncated extracts may need a targeted follow-up within the same budget.
+- Iterations remain 5/7/6/3/3; research/report guard retries remain 2, with Risk/Ranking at 1. These are not total model-call or runtime limits.
 
-DEV/PROD are documented values, not an automatic mode switch. Budgets apply to the whole stage/request and do not multiply by company count. All operational limits remain environment-configurable.
+For each research stage, `STOCK_PICKER_<STAGE>_PREFERRED_DOMAINS` selects first-choice sources; the existing `STOCK_PICKER_<STAGE>_DOMAINS` selects fallback sources. Root `.env.example` shows directory-first Discovery (Stock Analysis, Yahoo Finance, Finviz), financial portals/official statements, recent news and filing-oriented risk sources. Domain order within a group does not rank AWS results. An empty preferred list retains the earlier combined allowlist for existing setups.
 
-The four `STOCK_PICKER_*_DOMAINS` lists and optional `STOCK_PICKER_OFFICIAL_DOMAINS` accept explicit approved hostnames. Empty stage lists, URLs and wildcard domains are rejected. Approve company/IR domains independently before adding them. Missing trusted evidence must be disclosed instead of searching unapproved sites.
+The tool accepts `source_group=preferred|fallback`; each lookup sends at most one AWS request. Fallback is explicit and uses the same remaining budget. `STOCK_PICKER_OFFICIAL_DOMAINS` remains owner-controlled: its approved hosts join non-Discovery preferred queries and fallback verification. Discovery's first preferred query stays directory-focused. URLs/wildcards, invalid groups and overlarge domain unions are rejected. LLM suggestions never add domains.
 
-Market publication bounds use research date minus news days through the end of the research day in `RESEARCH_TIMEZONE` (default America/Los_Angeles), converted to UTC. Other stages have no lower date bound. Article publication and actual event dates remain separate. The provider sends native domain/date filters; returned domains are also checked locally.
+Market `purpose=recent` uses the request's news window (default 30 days); M01/M02/M06/M07 must cite evidence within it. `purpose=background` uses `STOCK_PICKER_MARKET_BACKGROUND_MAX_AGE_DAYS=365` for M03 positioning, M04 competitors and M05 advantages. Python validates each parameter's citations, so a background lookup cannot bypass recent-event rules. Future dates remain rejected; unknown publication dates cannot establish AVAILABLE Market freshness. Other stages have no lower publication bound. Dates use `RESEARCH_TIMEZONE` (default America/Los_Angeles) and preserve original timestamps and date-only values.
 
-Failed provider attempts consume budget; blocked/invalid requests do not. AWS CLI automatic retries are disabled for this operation to avoid hidden attempts. The manager and Stock Picker do not have web search tools.
+Research tool responses contain `search_status`, `results`, `reason` and `reused`. Empty, filtered, provider_error and budget_exhausted are distinct; nonempty retrieval is not research approval. Completed identical searches reuse their evidence IDs only within the same execution/stage/effective policy. Failed results are not cached. Native tool caching is disabled so it cannot bypass this scope. Similar paraphrases and simultaneous in-flight queries are not coalesced.
+
+Failed outgoing requests consume budget; invalid, blocked and reused requests do not. AWS CLI retries remain disabled for search. No source subscriptions, API integration or scraping was added. Source preferences are offline-tested policy, **not proof of AWS portal retrievability**; paid validation requires separate approval. Stock Picker has no search tools.
 
 ## Run only with explicit paid-execution approval
 

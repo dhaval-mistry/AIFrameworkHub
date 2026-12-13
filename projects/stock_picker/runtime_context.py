@@ -59,7 +59,7 @@ def initialize_research_context(inputs: dict) -> dict:
     _research_context.set(context)
     # Copied native tool contexts share this execution-local holder, not a global budget.
     _search_usage.set(
-        ({name: 0 for name in ("discovery", "financial", "market", "risk")}, Lock())
+        ({name: 0 for name in ("discovery", "financial", "market", "risk")}, Lock(), {})
     )
     _validated_results.set(({}, {}, RLock()))
 
@@ -402,7 +402,7 @@ def reserve_search(stage: str, limit: int) -> None:
     state = _search_usage.get()
     if state is None:
         raise RuntimeError("Research search context has not been initialized.")
-    counts, lock = state
+    counts, lock, _ = state
     with lock:
         if counts[stage] >= limit:
             emit_activity("blocked", stage=stage)
@@ -413,6 +413,24 @@ def reserve_search(stage: str, limit: int) -> None:
         emit_activity(
             "budget", stage=stage, number=counts[stage], remaining=limit - counts[stage]
         )
+
+
+def search_cache(key, result=None):
+    """Reuse completed lookups only inside this execution and effective policy.
+
+    Do not hold a lock during AWS I/O or coalesce in-flight work. Reservations
+    still enforce the cap even if simultaneous identical lookups both miss.
+    """
+    from copy import deepcopy
+
+    state = _search_usage.get()
+    if state is None:
+        raise RuntimeError("Research search context has not been initialized.")
+    _, lock, completed = state
+    with lock:
+        if result is not None:
+            completed[key] = deepcopy(result)
+        return deepcopy(completed.get(key))
 
 
 _activity_writer: ContextVar[Callable | None] = ContextVar(

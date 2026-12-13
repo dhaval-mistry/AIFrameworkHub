@@ -35,6 +35,9 @@ class TestResearchSearch(unittest.TestCase):
                     "RESEARCH_TIMEZONE": "America/Los_Angeles",
                     "STOCK_PICKER_MARKET_MAX_SEARCHES": "2",
                     "STOCK_PICKER_OFFICIAL_DOMAINS": "example.com",
+                    "STOCK_PICKER_MARKET_PREFERRED_DOMAINS": "",
+                    "STOCK_PICKER_MARKET_DOMAINS": "reuters.com,bloomberg.com,cnbc.com",
+                    "STOCK_PICKER_FINANCIAL_PREFERRED_DOMAINS": "",
                 },
             )
         )
@@ -70,10 +73,10 @@ class TestResearchSearch(unittest.TestCase):
         self.assertNotIn("publishedAfter", self.filters()["publishedDateFilter"])
 
     def test_budget_shared_by_fresh_tools_and_copied_delegation_contexts(self):
-        for _ in range(2):
+        for number in range(2):
             copy_context().run(
                 AWSWebSearchTool(research_stage="market").run,
-                query="Synthetic evidence",
+                query=f"Synthetic evidence {number}",
             )
         result = AWSWebSearchTool(research_stage="market").run(query="Retry question")
         self.assertIn("budget exhausted", result)
@@ -87,10 +90,13 @@ class TestResearchSearch(unittest.TestCase):
         self.run.assert_not_called()
         self.run.side_effect = subprocess.CalledProcessError(1, ["aws"])
         for _ in range(2):
-            with self.assertRaises(subprocess.CalledProcessError):
-                research_search("market", "Synthetic failed request")
-        with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
-            research_search("market", "Retry")
+            self.assertEqual(
+                research_search("market", "Synthetic failed request")["search_status"],
+                "provider_error",
+            )
+        self.assertEqual(
+            research_search("market", "Retry")["search_status"], "budget_exhausted"
+        )
         self.assertEqual(self.run.call_count, 2)
 
     def test_execution_isolation_and_missing_context_fail_closed(self):
@@ -101,8 +107,10 @@ class TestResearchSearch(unittest.TestCase):
                 research_search("market", "No context")
             initialize_research_context(INPUTS)
             research_search("market", "Independent run")
-        with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
-            research_search("market", "Original run")
+        self.assertEqual(
+            research_search("market", "Original run")["search_status"],
+            "budget_exhausted",
+        )
         self.assertEqual(self.run.call_count, 3)
 
     def test_invalid_configuration_and_unapproved_stages(self):

@@ -81,9 +81,13 @@ def search_web(
     )
 
     response = json.loads(result.stdout)
+    if not isinstance(response, dict) or not isinstance(response.get("results"), list):
+        raise TypeError("AWS search response requires a results array.")
 
     results = []
     for item in response["results"]:
+        if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+            raise TypeError("AWS search result requires a text extract.")
         item = dict(item)
         # Keep AWS's original publishedAt timestamp for provenance. Do not
         # truncate it to its UTC date before converting to the research zone.

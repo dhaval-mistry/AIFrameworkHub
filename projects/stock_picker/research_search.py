@@ -1,6 +1,7 @@
 """Stage-bound search policy; agents cannot supply domains or date overrides."""
 
 import re
+import subprocess
 from datetime import UTC, datetime, time, timedelta
 
 from projects.stock_picker.runtime_context import (
@@ -8,6 +9,7 @@ from projects.stock_picker.runtime_context import (
     get_research_context,
     record_collected_evidence,
     reserve_search,
+    search_cache,
 )
 from shared.dates import research_timezone
 from shared.providers.aws.web_search import search_web
@@ -30,59 +32,161 @@ def domains(value: str) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def research_search(stage: str, query: str, max_results: int | None = None):
-    """Apply a fixed stage allowlist and reserve the shared run budget at dispatch."""
+def research_search(
+    stage: str,
+    query: str,
+    max_results: int | None = None,
+    source_group: str = "preferred",
+    purpose: str = "recent",
+):
+    """One policy-bound request, or reuse a completed identical lookup.
+
+    Preferred/fallback are separate domain groups, not AWS ranking hints. The
+    caller must explicitly spend another existing reservation to try fallback.
+    A tool result is retrieval evidence, never an approved research conclusion.
+    """
+    from urllib.parse import urlparse
+
     from projects.stock_picker.config import StockPickerSettings
+    from shared.settings import WebSearchSettings
 
     if stage not in {"discovery", "financial", "market", "risk"}:
         raise RuntimeError("Web search is not permitted for this research stage.")
+    if source_group not in {"preferred", "fallback"}:
+        raise ValueError("Unknown source group.")
+    if purpose not in {"recent", "background"} or (
+        stage != "market" and purpose != "recent"
+    ):
+        raise ValueError("Background searches are permitted only for Market.")
     settings = StockPickerSettings.from_environment()
+    web = WebSearchSettings.from_environment()
+    count = web.default_results if max_results is None else max_results
+    if not isinstance(query, str) or not query.strip() or len(query) > 200:
+        raise ValueError("Search query must contain 1-200 characters.")
+    if type(count) is not int or not 1 <= count <= web.max_results:
+        raise ValueError("Requested search results exceed the configured range.")
     context = get_research_context()
-    allowed = domains(
+    preferred = domains(getattr(settings, stage + "_preferred_domains"))
+    fallback = domains(
         getattr(settings, stage + "_domains") + "," + settings.official_domains
     )
+    if preferred and source_group == "preferred":
+        # Directory-first Discovery must not be diluted by company newsrooms.
+        allowed = domains(
+            ",".join(preferred)
+            + ("," + settings.official_domains if stage != "discovery" else "")
+        )
+    else:
+        allowed = fallback
     zone = research_timezone()
-    # Calendar-day bounds become UTC instants; DST can change the day's length.
     end = datetime.combine(context.current_date, time.max, zone).astimezone(UTC)
     dates = {"publishedBefore": end.isoformat()}
     if stage == "market":
-        start = context.current_date - timedelta(days=context.news_days)
+        age = (
+            settings.market_background_max_age_days
+            if purpose == "background"
+            else context.news_days
+        )
+        start = context.current_date - timedelta(days=age)
         dates["publishedAfter"] = (
             datetime.combine(start, time.min, zone).astimezone(UTC).isoformat()
         )
-    # Financial periods and ongoing risks deliberately have no lower date bound.
-    emit_activity("search", stage=stage, query=query, domains=allowed)
-    results = search_web(
-        query,
-        max_results,
-        filters={"domainFilter": {"include": allowed}, "publishedDateFilter": dates},
-        before_request=lambda: reserve_search(
-            stage, getattr(settings, stage + "_max_searches")
-        ),
+    key = (
+        stage,
+        " ".join(query.split()).casefold(),
+        count,
+        web.max_text_chars,
+        source_group,
+        purpose,
+        tuple(allowed),
+        tuple(sorted(dates.items())),
     )
-
-    # Defend against unexpected provider output; never register unauthorized hosts.
-    from urllib.parse import urlparse
-
+    cached = search_cache(key)
+    if cached is not None:
+        cached["reused"] = True
+        emit_activity(
+            "search_outcome",
+            stage=stage,
+            outcome=cached["search_status"],
+            count=len(cached["results"]),
+            reused=True,
+        )
+        return cached
+    emit_activity("search", stage=stage, query=query, domains=allowed)
+    try:
+        results = search_web(
+            query,
+            count,
+            filters={
+                "domainFilter": {"include": allowed},
+                "publishedDateFilter": dates,
+            },
+            before_request=lambda: reserve_search(
+                stage, getattr(settings, stage + "_max_searches")
+            ),
+        )
+    except RuntimeError as exc:
+        if not str(exc).startswith("Search budget exhausted"):
+            raise
+        return {
+            "search_status": "budget_exhausted",
+            "results": [],
+            "reused": False,
+            "reason": str(exc),
+        }
+    except (
+        subprocess.SubprocessError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+    ) as exc:
+        # Do not echo CLI stderr, credentials, raw responses or treat an outage
+        # as evidence that no relevant companies exist. No hidden retry here.
+        emit_activity(
+            "search_outcome",
+            stage=stage,
+            outcome="provider_error",
+            count=0,
+            reused=False,
+        )
+        return {
+            "search_status": "provider_error",
+            "results": [],
+            "reused": False,
+            "reason": f"AWS search provider failed ({type(exc).__name__}); disclose the gap. No automatic fallback request was sent.",
+        }
+    eligible = []
     for item in results:
-        host = urlparse(item.get("url", "")).hostname or ""
-        if not any(host == domain or host.endswith("." + domain) for domain in allowed):
+        try:
+            host = urlparse(item.get("url", "")).hostname or ""
+        except (ValueError, AttributeError, TypeError):
+            host = ""  # Malformed provider URLs cannot crash or enter evidence.
+        if any(host == domain or host.endswith("." + domain) for domain in allowed):
+            eligible.append(item)
+        else:
             emit_activity(
                 "rejected",
                 stage=stage,
                 url=item.get("url"),
                 reason="Returned domain is not approved",
             )
-    results = [
-        item
-        for item in results
-        if any(
-            (urlparse(item.get("url", "")).hostname or "") == domain
-            or (urlparse(item.get("url", "")).hostname or "").endswith("." + domain)
-            for domain in allowed
-        )
-    ]
-    registered = record_collected_evidence(results, stage)
-    if not registered:
-        emit_activity("empty", stage=stage)
-    return registered
+    registered = record_collected_evidence(eligible, stage)
+    status = "ok" if registered else "filtered" if results else "empty"
+    response = {
+        "search_status": status,
+        "results": registered,
+        "reused": False,
+        "reason": "Collected records require relevance and research validation; retrieval is not approval."
+        if registered
+        else "No usable records; disclose gaps or explicitly try fallback within the remaining budget.",
+    }
+    search_cache(key, response)
+    emit_activity(
+        "search_outcome",
+        stage=stage,
+        outcome=status,
+        count=len(registered),
+        reused=False,
+    )
+    return response

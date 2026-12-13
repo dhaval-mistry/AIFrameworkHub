@@ -52,6 +52,12 @@ class ActivityLog:
             )
         elif kind == "scoring_reused":
             self.write("Approved ranking reused; no repeated scoring", actor)
+        elif kind == "search_outcome":
+            self.write(
+                f"Search outcome {data['outcome']}; collected records {data['count']}; "
+                f"reused={data['reused']}. Retrieval is not research approval.",
+                actor,
+            )
         elif kind == "search":
             self.write(
                 f"Search query: {data['query']}; allowed domains: {', '.join(data['domains'])}",

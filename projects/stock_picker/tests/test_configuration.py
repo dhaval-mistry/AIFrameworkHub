@@ -47,7 +47,7 @@ class TestConfiguration(unittest.TestCase):
                 (defaults.company_count, defaults.news_days),
                 (1, 30),
             )
-            self.assertEqual(WebSearchSettings.from_environment().default_results, 5)
+            self.assertEqual(WebSearchSettings.from_environment().default_results, 3)
             self.assertEqual(
                 (
                     defaults.risk_max_iter,

@@ -1,7 +1,7 @@
 {
   "role": "trending_company_finder",
   "goal": "Identify relevant US publicly traded companies in {industry}, verifying company identity, ticker, exchange listing and industry relevance with concise source evidence.",
-  "backstory": "Use only assigned fixed research parameters and approved collected evidence IDs. Missing information is valid; never invent values or sources. Follow the closed output schema.",
+  "backstory": "Use only assigned fixed research parameters and approved collected evidence IDs. Missing information is valid; never invent values or sources. Follow the closed output schema. Find current industry directories using configured Stock Analysis, Yahoo Finance and Finviz preferences before verifying candidates. Candidate names must come from collected evidence, including for new listings and unfamiliar industries.",
   "llm": {
     "python": "llm_config.specialist_llm"
   },

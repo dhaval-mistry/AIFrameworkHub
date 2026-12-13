@@ -2,7 +2,7 @@
 
 [Home](../README.md) | [Setup](GETTING_STARTED.md) | [Stock Picker](../projects/stock_picker/README.md)
 
-Reviewed 2026-12-12 for `feature/stock-picker-sequential`. Main retains the previous hierarchy. Implemented and offline-tested behavior below is not a claim of live success.
+Reviewed 2026-12-13 for `feature/stock-picker-sequential`. Main retains the previous hierarchy. Implemented and offline-tested behavior below is not a claim of live success.
 
 ## Application boundary
 
@@ -65,6 +65,16 @@ Before Ranking and Report, ValidatedTask replaces raw aggregated context with a 
 The [coverage scoring service](../projects/stock_picker/services/contract_scoring.py) reuses existing quantitative formulas and weights. It normalizes available weights and ranks identical category sets separately. Default minimum coverage is 60% with two quantitative categories; the percentage is configurable. Unscorable companies retain their research.
 
 The [report assembler](../projects/stock_picker/services/report_assembly.py) combines approved research/ranking with a closed narrative. Python derives missing-data summaries and source metadata. The guard returns a fully populated native TaskOutput so CrewAI does not invoke an LLM to re-export authoritative fields. Before that guard is reached, Bedrock itself validates RankingAnalysis. Field-level qualitative validators discard numeric unknowns before the shared availability invariant; they never rewrite status, reason or evidence IDs. Existing approval guards remain responsible for evidence authorization. The native parser, rather than only mocked Agent output, is covered by offline transport tests. Valid incomplete research, including no scorable companies, can produce JSON and Markdown without verbatim caveat copying.
+
+## Phase 1 source policy
+
+The existing search tool accepts constrained preferred/fallback source groups. Python selects configured domains, never arbitrary model-provided hosts; Discovery starts with directory sources. Company-specific templates use collected/approved identities, without a built-in candidate list. One lookup makes at most one outgoing request against the unchanged stage budget. A fallback is another explicit lookup, not a hidden retry.
+
+Market lookups distinguish recent news from background competitive research. Active validation owns the citation age by parameter: M03/M04/M05 may use the configurable 365-day background bound; M01/M02/M06/M07 retain the requested recent window. Every source still undergoes future-date and visibility checks. AVAILABLE Market evidence needs a publication date; dates are never fabricated from retrieval time. The research wire contracts and global availability invariant remain unchanged.
+
+A small completed-query record shares the existing execution-local search-state lock. Keys include stage, normalized query, source group, purpose, domains, dates, count and text limit. Success/empty/filtered responses can be reused with their original IDs; provider errors are not retained. Native tool caching is disabled so it cannot retain an error or bypass policy. No persistent cache, cross-stage sharing or in-flight query coalescing exists.
+
+The research adapter returns explicit retrieval outcomes and the existing activity log reports outcome/reuse. Retrieval success does not prove relevance or numerical truth. All Phase 1 behavior is offline-tested; AWS retrieval of the preferred screeners is not verified. No company-scope gate, retry-framework redesign, failed-agent acceptance or report fallback was added. [Setup](GETTING_STARTED.md#search-settings) lists operational settings.
 
 ## Logs and artifacts
 

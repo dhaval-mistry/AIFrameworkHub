@@ -118,6 +118,7 @@ class TestEvidence(unittest.TestCase):
     def test_unauthorized_provider_domains_empty_results_and_exhaustion(self):
         env = {
             "STOCK_PICKER_MARKET_DOMAINS": "example.com",
+            "STOCK_PICKER_MARKET_PREFERRED_DOMAINS": "",
             "STOCK_PICKER_OFFICIAL_DOMAINS": "",
             "STOCK_PICKER_MARKET_MAX_SEARCHES": "2",
         }
@@ -134,12 +135,20 @@ class TestEvidence(unittest.TestCase):
                     }
                 )
             )
-            self.assertEqual(research_search("market", "Synthetic query"), [])
+            self.assertEqual(
+                research_search("market", "Synthetic query")["search_status"],
+                "filtered",
+            )
             self.assertEqual(get_collected_urls(), set())
             run.return_value = SimpleNamespace(stdout='{"results":[]}')
-            self.assertEqual(research_search("market", "Empty query results"), [])
-            with self.assertRaisesRegex(RuntimeError, "exhausted"):
-                research_search("market", "Blocked")
+            self.assertEqual(
+                research_search("market", "Empty query results")["search_status"],
+                "empty",
+            )
+            self.assertEqual(
+                research_search("market", "Blocked")["search_status"],
+                "budget_exhausted",
+            )
             self.assertEqual(run.call_count, 2)
 
     def test_atomic_budget_across_copied_workers(self):

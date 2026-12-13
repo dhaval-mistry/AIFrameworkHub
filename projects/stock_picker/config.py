@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Self
 
 from crewai import Crew
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class StockPickerSettings(BaseModel):
@@ -32,6 +32,12 @@ class StockPickerSettings(BaseModel):
     financial_domains: str = "sec.gov,finance.yahoo.com"
     market_domains: str = "reuters.com,bloomberg.com,cnbc.com"
     risk_domains: str = "sec.gov,reuters.com,ftc.gov,justice.gov"
+    # Empty preferences retain the previous combined allowlist for old setups.
+    discovery_preferred_domains: str = ""
+    financial_preferred_domains: str = ""
+    market_preferred_domains: str = ""
+    risk_preferred_domains: str = ""
+    market_background_max_age_days: int = Field(default=365, ge=1)
     official_domains: str = ""
     verbose: bool = True
     save_outputs: bool = True
@@ -43,14 +49,36 @@ class StockPickerSettings(BaseModel):
         "market_domains",
         "risk_domains",
         "official_domains",
+        "discovery_preferred_domains",
+        "financial_preferred_domains",
+        "market_preferred_domains",
+        "risk_preferred_domains",
     )
     @classmethod
     def validate_domains(cls, value, info):
         from projects.stock_picker.research_search import domains
 
-        if not domains(value) and info.field_name != "official_domains":
+        if (
+            not domains(value)
+            and info.field_name != "official_domains"
+            and not info.field_name.endswith("_preferred_domains")
+        ):
             raise ValueError("Stage domain lists cannot be empty.")
         return value
+
+    @model_validator(mode="after")
+    def validate_source_unions(self):
+        from projects.stock_picker.research_search import domains
+
+        for stage in ("discovery", "financial", "market", "risk"):
+            domains(
+                getattr(self, stage + "_domains")
+                + ","
+                + getattr(self, stage + "_preferred_domains")
+                + ","
+                + self.official_domains
+            )
+        return self
 
     @field_validator("verbose", "save_outputs", mode="before")
     @classmethod
@@ -107,6 +135,16 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
         for tool in task.agent.tools:
             if tool.name == "AWS Web Search":
                 tool.research_stage = stages.get(task.name)
+                if tool.research_stage:
+                    stage = tool.research_stage
+                    tool.description += (
+                        f" Stage {stage}. Preferred domains: "
+                        f"{getattr(settings, stage + '_preferred_domains') or 'legacy combined allowlist'}. "
+                        f"Fallback domains: {getattr(settings, stage + '_domains')}. "
+                        f"Owner-approved official domains: {settings.official_domains or 'none'}. "
+                        f"Market background freshness: {settings.market_background_max_age_days} days. "
+                        "Each lookup sends at most one request; fallback consumes the same stage budget."
+                    )
         if task.name in {"rank_companies", "generate_final_report"}:
             task.agent.tools = []
             task.tools = []

@@ -8,7 +8,9 @@ An educational equity research application using CrewAI1.15.50, AWS Bedrock Deep
 
 `feature/stock-picker-sequential` replaces manager delegation with native sequential processing and three asynchronous research tasks. The hierarchical implementation remains in `main`; no merge is authorized. The five specialists and six tasks remain. Delegation, memory and planning are disabled.
 
-**Implemented/offline-tested:** fixed research contracts, controlled analyst input, coverage-aware scoring and Python-owned report assembly, alongside the existing native parallel workflow and artifact storage. The baseline live run confirmed concurrent research and Ranking, but Final Report failed on repeated limitation copying. The revised contracts/report assembly are not live-verified.
+**Implemented/offline-tested:** fixed contracts, parallel research, coverage-aware Python scoring/report assembly, and Phase 1 configurable source groups, query reuse, clear search outcomes and Market freshness. Discovery prioritizes Stock Analysis, Yahoo Finance and Finviz; candidates still require collected identity evidence. See [source configuration](../../docs/GETTING_STARTED.md#search-settings).
+
+**Live evidence before Phase 1:** a targeted Intel run completed Ranking/Report and qualitative normalization. The subsequent full run approved zero Discovery companies; Financial/Risk failed and Stock Picker correctly stayed blocked. The new source policy has not been live-tested. Phase 2 scope/orchestration, failure handling and deterministic fallback remain unimplemented.
 
 ## Inputs and output
 
@@ -64,7 +66,7 @@ Only identical available-category sets share a ranking group, with ticker tie-br
 
 Ranking's LLM returns only qualitative judgments/analysis; Final Report's LLM returns only analytical narrative. Python supplies identities, numbers, sources, coverage, exclusions and derived missing-data summaries. A completed native `TaskOutput` prevents a second LLM conversion. Protected saves still refuse scoring after Ranking approval. No verbatim limitation-copying task remains.
 
-Qualitative numeric values marked UNAVAILABLE/UNVERIFIED are discarded to null before native Bedrock Pydantic validation. Only competitive advantage and risk profile receive this cleanup; global research contracts stay strict. Status, reason and evidence IDs are preserved, and activity.log labels the discarded value as cleanup, not approval. Invalid AVAILABLE scores and unauthorized evidence still fail. This correction is offline-tested through the installed Bedrock parser with mocked AWS responses, not live-verified.
+Qualitative numeric values marked UNAVAILABLE/UNVERIFIED are discarded to null before native Bedrock Pydantic validation. Only competitive advantage and risk profile receive this cleanup; global research contracts stay strict. Status, reason and evidence IDs are preserved, and activity.log labels the discarded value as cleanup, not approval. Invalid AVAILABLE scores and unauthorized evidence still fail. This correction is offline-tested through the installed Bedrock parser and was observed in the targeted Intel live run; the Phase 1 source changes remain offline-only.
 
 ## Activity and artifacts
 
@@ -76,7 +78,7 @@ Existing persistence synchronously saves approved snapshots,retains partial resu
 
 Study [crew.jsonc](crew.jsonc),[ValidatedTask](workflow.py),[runtime state](runtime_context.py),[search policy](research_search.py),then [activity formatting](services/activity.py). Native CrewAI owns execution/retries/context copies. Python owns approval gates,worker draining,dependency invalidation,evidence provenance,scoring and persistence. File formatting and ZIP packaging are supporting code.
 
-**Next, only with approval:** live validation of the fixed-contract workflow. No paid execution occurred during implementation. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
+**Next, only with approval:** Phase 2A company-scope/orchestration planning, followed by separately scoped implementation. Phase 1 does not change empty-Discovery execution or provide failed-agent/report fallbacks. No paid execution occurred during Phase 1 implementation. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
 
 ## Requirement traceability
 

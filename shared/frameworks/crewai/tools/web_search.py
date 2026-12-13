@@ -1,19 +1,31 @@
 """CrewAI adapter for the shared AWS Web Search service."""
 
 import json
-from typing import Self
+from typing import Literal, Self
 
 from crewai.tools import BaseTool
+from crewai.types.callback import SerializableCallable
 from pydantic import BaseModel, Field, create_model, model_validator
 
 from shared.providers.aws.web_search import search_web
 from shared.settings import WebSearchSettings
 
 
+def never_cache_search(_arguments=None, _result=None):
+    # The execution-local policy cache owns reuse. Native caching must not
+    # retain provider errors or bypass source/date policy in another run.
+    return False
+
+
 class WebSearchInput(BaseModel):
     """Define the input arguments available to the AI agent."""
 
     query: str = Field(..., description="A specific web search query.")
+    source_group: Literal["preferred", "fallback"] = "preferred"
+    purpose: Literal["recent", "background"] = Field(
+        default="recent",
+        description="background is only for Market competitive positioning, competitors and advantages.",
+    )
 
     max_results: int = Field(
         default_factory=lambda: WebSearchSettings.from_environment().default_results,
@@ -27,6 +39,7 @@ class AWSWebSearchTool(BaseTool):
     """Allow CrewAI agents to search the web using AWS AgentCore."""
 
     research_stage: str | None = Field(default=None, exclude=True)
+    cache_function: SerializableCallable = never_cache_search
     name: str = "AWS Web Search"
 
     description: str = (
@@ -37,6 +50,9 @@ class AWSWebSearchTool(BaseTool):
         "publishedAt timestamps when available. Text is capped per result; "
         "text_truncated=true means a targeted follow-up query may be needed. "
         "Start with the configured result default; request more only when necessary."
+        " Research-stage results contain search_status and results. Empty, filtered, provider_error "
+        "and budget_exhausted are distinct; none permits invented facts. Use fallback explicitly "
+        "only for evidence gaps; it is not a free extra request. Reuse returned evidence IDs."
     )
 
     args_schema: type[BaseModel] = WebSearchInput
@@ -55,14 +71,22 @@ class AWSWebSearchTool(BaseTool):
         )
         return self
 
-    def _run(self, query: str, max_results: int | None = None) -> str:
+    def _run(
+        self,
+        query: str,
+        max_results: int | None = None,
+        source_group: str = "preferred",
+        purpose: str = "recent",
+    ) -> str:
         """Execute the search and return structured results to the agent."""
 
         if self.research_stage is not None:
             from projects.stock_picker.research_search import research_search
 
             try:
-                results = research_search(self.research_stage, query, max_results)
+                results = research_search(
+                    self.research_stage, query, max_results, source_group, purpose
+                )
             except RuntimeError as exc:
                 return str(exc)
         else:

@@ -120,13 +120,34 @@ def validate_research(result, stage):
         )
         if date and date > context.current_date:
             raise ValueError(f"Rejected citation {key}: future-dated source.")
-        if (
-            date
-            and stage == "market"
-            and date < context.current_date - timedelta(days=context.news_days)
-        ):
-            raise ValueError(f"Rejected citation {key}: outside news window.")
     for c in result.companies:
+        if stage == "market":
+            from projects.stock_picker.config import StockPickerSettings
+
+            background_age = (
+                StockPickerSettings.from_environment().market_background_max_age_days
+            )
+            for name, parameter in parameters(c).items():
+                age = (
+                    background_age
+                    if name in {"M03", "M04", "M05"}
+                    else context.news_days
+                )
+                for key in evidence_ids(parameter):
+                    record = resolve_evidence(key)
+                    date = publication_date(
+                        record.get("publishedAt") or record.get("published_date")
+                    )
+                    # Search purpose cannot authorize an older citation for a
+                    # recent parameter, including evidence nested in M02 events.
+                    if date and date < context.current_date - timedelta(days=age):
+                        raise ValueError(
+                            f"Rejected citation {key}: outside {'background' if name in {'M03', 'M04', 'M05'} else 'news'} window for {name}."
+                        )
+                    if date is None and parameter.status == "AVAILABLE":
+                        raise ValueError(
+                            f"{name}: AVAILABLE Market evidence needs a publication date to establish freshness."
+                        )
         if stage == "financial":
             for key, p in parameters(c).items():
                 if p.status == "AVAILABLE" and (

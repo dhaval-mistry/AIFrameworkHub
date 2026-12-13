@@ -231,7 +231,9 @@ def mocked_run(
             if retry and name == order[0] and attempts[name] == 1:
                 return "invalid JSON once"
         if name in models:
-            results = json.loads(run_tool(agent, task, agent.tools[0], query=name))
+            results = json.loads(run_tool(agent, task, agent.tools[0], query=name))[
+                "results"
+            ]
             if (
                 exercise_policy
                 and name == "research_financials"
@@ -239,8 +241,8 @@ def mocked_run(
             ):
                 # Exercise the configured cap with duplicate mocked responses;
                 # the final attempt is blocked and performs no provider call.
-                for _ in range(3):
-                    run_tool(agent, task, agent.tools[0], query=name)
+                for count in (1, 2, 4):
+                    run_tool(agent, task, agent.tools[0], query=name, max_results=count)
             ids = {item["url"]: item["evidence_id"] for item in results}
             data = models[name].model_dump(mode="json")
 
@@ -359,6 +361,10 @@ def mocked_run(
                     "STOCK_PICKER_MARKET_DOMAINS": "example.com",
                     "STOCK_PICKER_RISK_DOMAINS": "example.com",
                     "STOCK_PICKER_OFFICIAL_DOMAINS": "",
+                    **{
+                        f"STOCK_PICKER_{stage}_PREFERRED_DOMAINS": ""
+                        for stage in ("DISCOVERY", "FINANCIAL", "MARKET", "RISK")
+                    },
                 },
             )
         )
