@@ -4,13 +4,13 @@ import unittest
 from datetime import date
 
 from crewai.tasks.task_output import TaskOutput
+from legacy_guardrails.company_discovery import (
+    company_discovery_guardrail,
+)
 
 # Reuse existing synthetic test data.
 from test_validation import create_company, create_result
 
-from projects.stock_picker.guardrails.company_discovery import (
-    company_discovery_guardrail,
-)
 from projects.stock_picker.models.company import (
     CompanyDiscoveryResult,
 )

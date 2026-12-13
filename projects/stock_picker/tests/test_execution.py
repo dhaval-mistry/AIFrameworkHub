@@ -10,9 +10,9 @@ from unittest.mock import Mock, patch
 
 from crewai import Agent, Crew, Task
 from crewai.llms.base_llm import BaseLLM
+from legacy_guardrails.final_report import final_report_guardrail
 from pydantic import ValidationError
 
-from projects.stock_picker.guardrails.final_report import final_report_guardrail
 from projects.stock_picker.models.ranking import StockRankingResult
 from projects.stock_picker.models.report import InvestmentResearchReport
 from projects.stock_picker.runtime_context import (
@@ -176,7 +176,7 @@ class TestExecution(unittest.TestCase):
         second.kickoff.assert_called_once()
         self.assert_clean()
 
-    def test_short_module_snapshot_is_returned_as_canonical_model(self):
+    def test_approved_snapshot_content_is_returned_without_llm_recopy(self):
         def approve_other_class(*, inputs):
             initialize_research_context(inputs)
 
@@ -190,9 +190,8 @@ class TestExecution(unittest.TestCase):
             )
 
         self.crew.kickoff.side_effect = approve_other_class
-        self.assertIs(
-            type(execute_stock_picker({"industry": "Technology"})),
-            InvestmentResearchReport,
+        self.assertEqual(
+            execute_stock_picker({"industry": "Technology"}).industry, "Technology"
         )
         self.assert_clean()
 

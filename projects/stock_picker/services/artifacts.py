@@ -117,6 +117,10 @@ def report_markdown(report: BaseModel) -> str:
             ] or [f"{prefix}None."]
         return [f"{prefix}{value if value is not None else 'Unavailable.'}"]
 
+    if hasattr(report, "narrative"):
+        from .report_assembly import report_markdown as render_contract
+
+        return render_contract(report)
     sections = ["# Guardrail-approved Stock Picker report"]
     for key, value in report.model_dump(mode="json").items():
         sections.extend(["", f"## {key.replace('_', ' ').title()}", "", *lines(value)])
@@ -391,6 +395,7 @@ class RunArtifacts:
                 "final_report_available": "generate_final_report" in self.approved,
                 "failure_reason": self.failure,
                 "persistence_errors": self.errors,
+                "python_scoring_invocations": self.activity.scoring_calls,
                 "native_token_usage": usage.model_dump()
                 if isinstance(usage, BaseModel)
                 else None,

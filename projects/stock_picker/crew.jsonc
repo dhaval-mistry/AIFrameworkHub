@@ -10,13 +10,13 @@
   "tasks": [
     {
       "name": "find_trending_companies",
-      "description": "Identify up to {company_count} US publicly traded companies in {industry} as of {current_date}. Verify identity, ticker, exchange and industry relevance only. Do not perform detailed financial, market or risk research. Disclose missing evidence and allow explained empty discovery. Return exactly one valid JSON object matching the output_pydantic schema. No introductory text, Markdown fences or closing commentary. Cite collected evidence_id values (E001 etc.) with source evidence; Python resolves IDs to canonical URLs. Never reconstruct URLs or cite evidence unavailable to your stage. Reuse collected evidence on retry; stop searching at budget exhaustion. On format-only retry, reuse collected evidence. Use the configured search-result default. Do not collect detailed financial metrics.",
+      "description": "Research date {current_date}; industry {industry}. D01 company name, D02 ticker, D03 exchange, D04 industry, D05 business description, D06 industry relevance. Identify only evidence-backed companies; return fewer or zero if necessary. Do not perform detailed Financial, Market or Risk research. Every predefined parameter is required; no undefined fields. Use status AVAILABLE, UNAVAILABLE or UNVERIFIED, typed value (null when unknown), collected evidence_ids and reason. AVAILABLE needs evidence. Unavailable/unverified needs null and a reason. Never fabricate evidence IDs, dates or facts. Reuse collected research on retries; obey fixed search budgets and trusted domains. Do not depend on sibling research. Return exactly one valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary. On format-only retry reuse approved research. Use the configured search-result default. Do not collect detailed financial metrics.",
       "expected_output": "One valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary.",
       "guardrail": {
         "python": "guardrails.company_discovery.company_discovery_guardrail"
       },
       "output_pydantic": {
-        "python": "models.company.CompanyDiscoveryResult"
+        "python": "models.company.DiscoveryContract"
       },
       "agent": "trending_company_finder",
       "type": {
@@ -25,13 +25,13 @@
     },
     {
       "name": "research_financials",
-      "description": "Analyze only approved discovery companies as of {current_date}. Find the latest available reporting period and publication date; collect financial metrics together. Distinguish GAAP/non-GAAP, quarterly/annual/TTM values. Use null for unavailable metrics and disclose limitations. Do not depend on Market or Risk research. Return exactly one valid JSON object matching the output_pydantic schema. No introductory text, Markdown fences or closing commentary. Cite collected evidence_id values (E001 etc.) with source evidence; Python resolves IDs to canonical URLs. Never reconstruct URLs or cite evidence unavailable to your stage. Reuse collected evidence on retry; stop searching at budget exhaustion. On format-only retry, reuse collected evidence. Use the configured search-result default. Verify the latest available reporting period published on or before {current_date}; disclose when it cannot be verified.",
+      "description": "Research date {current_date}; industry {industry}. F01 revenue, F02 revenue YoY growth, F03 net income, F04 gross margin, F05 operating margin, F06 total debt, F07 cash and equivalents, F08 free cash flow, F09 EPS, F10 trailing P/E, F11 forward P/E. Identify the latest available reporting period as of {current_date}. Require compatible statement periods, units, currency and GAAP/non-GAAP basis. Never substitute operating cash flow for free cash flow. Do not estimate unsupported values. Every predefined parameter is required; no undefined fields. Use status AVAILABLE, UNAVAILABLE or UNVERIFIED, typed value (null when unknown), collected evidence_ids and reason. AVAILABLE needs evidence. Unavailable/unverified needs null and a reason. Never fabricate evidence IDs, dates or facts. Reuse collected research on retries; obey fixed search budgets and trusted domains. Do not depend on sibling research. Return exactly one valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary. On format-only retry reuse approved research. Use statements published on or before {current_date}. Mark data UNVERIFIED when it cannot be verified.",
       "expected_output": "One valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary.",
       "guardrail": {
         "python": "guardrails.financial_research.financial_research_guardrail"
       },
       "output_pydantic": {
-        "python": "models.financial.FinancialResearchResult"
+        "python": "models.financial.FinancialContract"
       },
       "agent": "financial_researcher",
       "context": [
@@ -44,13 +44,13 @@
     },
     {
       "name": "analyze_market",
-      "description": "Analyze recent news, products, partnerships, competition and growth opportunities for approved discovery companies in {industry}. Research date {current_date}; news window {news_days} days. Verify actual event dates separately from publication dates. Do not depend on Financial or Risk research. Return exactly one valid JSON object matching the output_pydantic schema. No introductory text, Markdown fences or closing commentary. Cite collected evidence_id values (E001 etc.) with source evidence; Python resolves IDs to canonical URLs. Never reconstruct URLs or cite evidence unavailable to your stage. Reuse collected evidence on retry; stop searching at budget exhaustion. On format-only retry, reuse collected evidence. Use the configured search-result default.",
+      "description": "Research date {current_date}; industry {industry}. M01 industry outlook, M02 recent company developments, M03 competitive positioning, M04 major competitors, M05 competitive advantages, M06 growth opportunities, M07 market sentiment. Distinguish event dates from publication dates; use the {news_days}-day window ending {current_date}. Every predefined parameter is required; no undefined fields. Use status AVAILABLE, UNAVAILABLE or UNVERIFIED, typed value (null when unknown), collected evidence_ids and reason. AVAILABLE needs evidence. Unavailable/unverified needs null and a reason. Never fabricate evidence IDs, dates or facts. Reuse collected research on retries; obey fixed search budgets and trusted domains. Do not depend on sibling research. Return exactly one valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary. On format-only retry reuse approved research.",
       "expected_output": "One valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary.",
       "guardrail": {
         "python": "guardrails.market_analysis.market_analysis_guardrail"
       },
       "output_pydantic": {
-        "python": "models.market.MarketAnalysisResult"
+        "python": "models.market.MarketContract"
       },
       "agent": "market_intelligence_analyst",
       "context": [
@@ -63,13 +63,13 @@
     },
     {
       "name": "evaluate_risks",
-      "description": "Independently assess material financial, competitive, operational, regulatory, geopolitical and valuation risks for approved discovery companies as of {current_date}. Use Discovery and your own collected evidence only, not Financial or Market output. Missing information is a limitation, not proof of risk. Omit unsupported findings and disclose missing evidence. Return exactly one valid JSON object matching the output_pydantic schema. No introductory text, Markdown fences or closing commentary. Cite collected evidence_id values (E001 etc.) with source evidence; Python resolves IDs to canonical URLs. Never reconstruct URLs or cite evidence unavailable to your stage. Reuse collected evidence on retry; stop searching at budget exhaustion. On format-only retry, reuse collected evidence. Use the configured search-result default.",
+      "description": "Research date {current_date}; industry {industry}. R01 financial, R02 competitive, R03 regulatory, R04 geopolitical, R05 operational, R06 valuation, R07 technology risks. Each finding requires description, severity, potential impact and collected evidence IDs. AVAILABLE with an evidence-backed empty list means completed research found no material risk; UNAVAILABLE is not high risk. Every predefined parameter is required; no undefined fields. Use status AVAILABLE, UNAVAILABLE or UNVERIFIED, typed value (null when unknown), collected evidence_ids and reason. AVAILABLE needs evidence. Unavailable/unverified needs null and a reason. Never fabricate evidence IDs, dates or facts. Reuse collected research on retries; obey fixed search budgets and trusted domains. Do not depend on sibling research. Return exactly one valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary. On format-only retry reuse approved research.",
       "expected_output": "One valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary.",
       "guardrail": {
         "python": "guardrails.risk_analysis.risk_analysis_guardrail"
       },
       "output_pydantic": {
-        "python": "models.risk.RiskAnalysisResult"
+        "python": "models.risk.RiskContract"
       },
       "agent": "risk_analyst",
       "context": [
@@ -82,13 +82,13 @@
     },
     {
       "name": "rank_companies",
-      "description": "As of {current_date}. Act as an experienced investment research analyst. Review all approved Discovery, Financial, Market and Risk output. Interpret strengths, weaknesses, opportunities and conflicting findings for {risk_tolerance} risk tolerance and {investment_horizon} horizon. Do not invent financial facts, current events or citations. Call Stock Scoring Tool with qualitative judgments and exact approved evidence URLs only. Python owns quantitative scores, weights and rank. Copy all scores, order, methodology, explanations, limitations and exclusions unchanged. A single company and an explained empty result are valid. Do not rescore merely because no companies qualify. Return exactly one valid JSON object matching the output_pydantic schema. No introductory text, Markdown fences or closing commentary. Cite collected evidence_id values (E001 etc.) with source evidence; Python resolves IDs to canonical URLs. Never reconstruct URLs or cite evidence unavailable to your stage. Reuse collected evidence on retry; stop searching at budget exhaustion. On format-only retry, reuse collected evidence. Use the configured search-result default.",
+      "description": "Research date {current_date}; industry {industry}. Use only the provided StockPickerInput approved research for {risk_tolerance} risk tolerance and {investment_horizon} horizon. Return RankingAnalysis with ticker and only competitive_advantage and risk_profile judgments (0-100, higher risk_profile means lower assessed risk), plus expert analysis. Judgments use the same status/value/evidence_ids/reason structure; missing judgment evidence means null/unavailable. Cite approved Market parameter evidence IDs for advantage and Risk parameter evidence IDs for risk. No new criteria, searches, coworker questions or invented facts. Python calculates scores, coverage and ranking; do not output or copy those fields. Return exactly one valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary. On format-only retry reuse approved research. Every qualitative reason must explain its judgment or unavailability.",
       "expected_output": "One valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary.",
       "guardrail": {
         "python": "guardrails.stock_ranking.stock_ranking_guardrail"
       },
       "output_pydantic": {
-        "python": "models.ranking.StockRankingResult"
+        "python": "models.ranking.RankingAnalysis"
       },
       "agent": "stock_picker",
       "context": [
@@ -104,13 +104,13 @@
     },
     {
       "name": "generate_final_report",
-      "description": "As of {current_date}. Generate a consolidated report using approved research and Ranking. Preserve all approved scores, ranking, explanations, exclusions and limitations. Include supported sources. Do not call scoring again; reuse approved Ranking, including an explained empty shortlist. Do not invent facts, current events or citations. Return exactly one valid JSON object matching the output_pydantic schema. No introductory text, Markdown fences or closing commentary. Cite collected evidence_id values (E001 etc.) with source evidence; Python resolves IDs to canonical URLs. Never reconstruct URLs or cite evidence unavailable to your stage. Reuse collected evidence on retry; stop searching at budget exhaustion. On format-only retry, reuse collected evidence. Use the configured search-result default.",
+      "description": "Research date {current_date}; industry {industry}. Use only the provided approved StockPickerInput and ranking. Return ReportNarrative containing executive_summary, industry_outlook, financial_analysis, market_analysis, risk_analysis, expert_conclusion and evidence_ids. Interpret approved research; unknown values stay unknown. No new criteria, searches or scoring. Write a useful research article even if every company is unscorable. Python assembles identities, scores, groups, sources and missing-data information; do not copy these or long limitation lists. Return exactly one valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary. On format-only retry reuse approved research.",
       "expected_output": "One valid JSON object matching the output_pydantic schema; no introductory text, Markdown fences or closing commentary.",
       "guardrail": {
         "python": "guardrails.final_report.final_report_guardrail"
       },
       "output_pydantic": {
-        "python": "models.report.InvestmentResearchReport"
+        "python": "models.report.ReportNarrative"
       },
       "agent": "stock_picker",
       "context": [

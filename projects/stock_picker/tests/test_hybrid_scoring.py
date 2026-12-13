@@ -275,18 +275,18 @@ class TestHybridScoring(unittest.TestCase):
                     CompanyQualitativeAssessment.model_validate(payload)
 
     def test_tool_uses_stored_snapshots_and_requires_prerequisites(self):
+        from contract_fixtures import seed_contracts
+
         research = create_research()
         with research_execution_scope():
             with self.assertRaises(RuntimeError):
-                StockScoringTool().run(companies=research[-1])
-            seed_runtime(research)
-            research[0].companies[
-                0
-            ].revenue_millions = 1  # Caller cannot mutate saved facts.
-            StockScoringTool().run(companies=research[-1])
+                StockScoringTool()._run([])
+            judgments = seed_contracts(research)
+            research[0].companies[0].revenue_millions = 1
+            StockScoringTool().run(companies=judgments, analysis="Synthetic analysis")
             stored = get_validated_result("hybrid_scoring")
             self.assertEqual(stored.companies[0].weighted_score, 63.75)
-            self.assertEqual(stored.companies[0].scores.financial_strength, 67.5)
+            self.assertEqual(stored.companies[0].scores["financial_strength"], 67.5)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-
 """Structured output models for market intelligence research."""
 
 from datetime import date
@@ -6,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .common import ResearchSource
+from .common import ResearchParameter, ResearchSource, StrictContract
 
 
 class MarketDevelopment(BaseModel):
@@ -37,9 +36,7 @@ class MarketDevelopment(BaseModel):
 
     impact_reason: str
 
-    sources: list[ResearchSource] = Field(
-        min_length=1
-    )
+    sources: list[ResearchSource] = Field(min_length=1)
 
 
 class CompanyMarketAnalysis(BaseModel):
@@ -58,29 +55,17 @@ class CompanyMarketAnalysis(BaseModel):
 
     competitive_position: str
 
-    competitors: list[str] = Field(
-        default_factory=list
-    )
+    competitors: list[str] = Field(default_factory=list)
 
-    growth_opportunities: list[str] = Field(
-        default_factory=list
-    )
+    growth_opportunities: list[str] = Field(default_factory=list)
 
-    competitive_advantages: list[str] = Field(
-        default_factory=list
-    )
+    competitive_advantages: list[str] = Field(default_factory=list)
 
-    developments: list[MarketDevelopment] = Field(
-        default_factory=list
-    )
+    developments: list[MarketDevelopment] = Field(default_factory=list)
 
-    sources: list[ResearchSource] = Field(
-        default_factory=list
-    )
+    sources: list[ResearchSource] = Field(default_factory=list)
 
-    limitations: list[str] = Field(
-        default_factory=list
-    )
+    limitations: list[str] = Field(default_factory=list)
 
 
 class MarketAnalysisResult(BaseModel):
@@ -94,6 +79,32 @@ class MarketAnalysisResult(BaseModel):
 
     companies: list[CompanyMarketAnalysis]
 
-    limitations: list[str] = Field(
-        default_factory=list
-    )
+    limitations: list[str] = Field(default_factory=list)
+
+
+class DevelopmentContract(StrictContract):
+    title: str = Field(min_length=1)
+    event_date: date | None
+    summary: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+    date_reason: str | None
+
+
+class MarketCompanyContract(StrictContract):
+    ticker: str
+    M01: ResearchParameter[str]
+    M02: ResearchParameter[list[DevelopmentContract]]
+    M03: ResearchParameter[str]
+    M04: ResearchParameter[list[str]]
+    M05: ResearchParameter[list[str]]
+    M06: ResearchParameter[list[str]]
+    M07: ResearchParameter[
+        Literal["positive", "negative", "neutral", "mixed", "unknown"]
+    ]
+
+
+class MarketContract(StrictContract):
+    research_date: date
+    industry: str
+    news_days: int = Field(gt=0)
+    companies: list[MarketCompanyContract]

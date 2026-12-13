@@ -1,54 +1,38 @@
-"""CrewAI adapter protecting the latest successful hybrid-scoring snapshot."""
+"""Active closed-contract guardrail. Historical v1 adapters live only in tests."""
 
-from typing import Any
-
-from crewai.tasks.task_output import TaskOutput
-from pydantic import ValidationError
-
-from projects.stock_picker.models.ranking import HybridScoringResult, StockRankingResult
 from projects.stock_picker.runtime_context import (
-    get_research_context,
     get_validated_result,
     save_validated_result,
 )
-from projects.stock_picker.services.validation import validate_stock_ranking
 
 
-def stock_ranking_guardrail(output: TaskOutput) -> tuple[bool, Any]:
-    """Reject missing authority or changed results; never recalculate scores."""
+def stock_ranking_guardrail(output):
+    """Assemble authoritative Python output without a second LLM conversion."""
     try:
-        context = get_research_context()
-    except RuntimeError:
-        return (
-            False,
-            "Research context is missing. Restart through the configured kickoff callback.",
+        from projects.stock_picker.models.ranking import (
+            ContractScoringResult,
+            RankingAnalysis,
         )
-    try:
-        authoritative = HybridScoringResult.model_validate(
+        from projects.stock_picker.tools.scoring_tool import StockScoringTool
+
+        result = (
+            RankingAnalysis.model_validate(output.pydantic.model_dump())
+            if output.pydantic is not None
+            else RankingAnalysis.model_validate_json(output.raw)
+        )
+        StockScoringTool()._run(result.companies, result.analysis)
+        approved = ContractScoringResult.model_validate(
             get_validated_result("hybrid_scoring").model_dump()
         )
-    except (RuntimeError, ValidationError):
-        return False, (
-            "No valid authoritative scoring result is available. Use Stock Scoring Tool "
-            "successfully in this execution, then copy its latest scores, order and exclusions."
+        save_validated_result("rank_companies", approved)
+        # CrewAI accepts a complete TaskOutput. Supplying pydantic explicitly
+        # prevents native export from asking an LLM to copy assembled fields.
+        return True, output.model_copy(
+            update={
+                "raw": approved.model_dump_json(),
+                "pydantic": approved,
+                "json_dict": None,
+            }
         )
-    try:
-        result = (
-            StockRankingResult.model_validate(output.pydantic.model_dump())
-            if output.pydantic is not None
-            else StockRankingResult.model_validate_json(output.raw)
-        )
-    except ValidationError as exc:
-        return False, f"Return valid StockRankingResult JSON. Schema errors: {exc}"
-    errors = validate_stock_ranking(
-        result,
-        authoritative,
-        context.current_date,
-        context.industry,
-        context.risk_tolerance,
-        context.investment_horizon,
-    )
-    if errors:
-        return False, "\n".join(errors)
-    save_validated_result("rank_companies", result)
-    return True, result
+    except (ValueError, RuntimeError) as exc:
+        return False, str(exc)

@@ -4,9 +4,9 @@ import unittest
 from datetime import timedelta
 
 from crewai.tasks.task_output import TaskOutput
+from legacy_guardrails.market_analysis import market_analysis_guardrail
 from test_validation import RESEARCH_DATE, create_company, create_result
 
-from projects.stock_picker.guardrails.market_analysis import market_analysis_guardrail
 from projects.stock_picker.models.common import ResearchSource
 from projects.stock_picker.models.market import (
     CompanyMarketAnalysis,

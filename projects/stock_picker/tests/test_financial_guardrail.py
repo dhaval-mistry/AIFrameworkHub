@@ -4,11 +4,11 @@ import unittest
 from datetime import date
 
 from crewai.tasks.task_output import TaskOutput
-from test_validation import create_company, create_result
-
-from projects.stock_picker.guardrails.financial_research import (
+from legacy_guardrails.financial_research import (
     financial_research_guardrail,
 )
+from test_validation import create_company, create_result
+
 from projects.stock_picker.models.common import ResearchSource
 from projects.stock_picker.models.financial import (
     CompanyFinancials,

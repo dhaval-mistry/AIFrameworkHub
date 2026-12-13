@@ -58,7 +58,13 @@ The [search policy](../projects/stock_picker/research_search.py) applies configu
 
 Python allocates E001-style IDs under the existing state lock and retains full URL, title, content and original publication metadata. Duplicate URLs within one stage reuse an ID; separate stages get independently scoped records. Research sees its own results and citations in approved Discovery, not unseen sibling searches. Reporting may cite collected sources present in approved research.
 
-[ResearchSource](../projects/stock_picker/models/common.py) accepts evidence_id and resolves its canonical URL. All research and Final Report adapters verify provenance before saving. Unknown IDs, conflicting ID/URL pairs, uncollected URLs and out-of-scope sources fail. Legacy URL-only responses remain compatible only when the exact URL is visible collected evidence. Python never substitutes unrelated sources. Provenance is necessary, not proof of factual support.
+Active research schemas require fixed typed parameters and forbid extra fields. Each parameter references Python-managed evidence IDs; no LLM-authored URL mapping is accepted. Source visibility and publication-date checks precede snapshot approval. Historical v1 models support pure-formula regression and saved-artifact replay, not current execution.
+
+Before Ranking and Report, ValidatedTask replaces raw aggregated context with a [StockPickerInput](../projects/stock_picker/models/stock_picker_input.py) built from approved snapshots. The input is bound to the task description for the duration of execution because native guard retries replace context with feedback. Every retry retains the same approved input; the description is restored afterward. The three native workers and synchronization barrier are unchanged. The analyst has no tools; only fixed competitive-advantage and risk judgments enter Python scoring.
+
+The [coverage scoring service](../projects/stock_picker/services/contract_scoring.py) reuses existing quantitative formulas and weights. It normalizes available weights and ranks identical category sets separately. Default minimum coverage is 60% with two quantitative categories; the percentage is configurable. Unscorable companies retain their research.
+
+The [report assembler](../projects/stock_picker/services/report_assembly.py) combines approved research/ranking with a closed narrative. Python derives missing-data summaries and source metadata. The guard returns a fully populated native TaskOutput so CrewAI does not invoke an LLM to re-export authoritative fields. Valid incomplete research, including no scorable companies, can produce JSON and Markdown without verbatim caveat copying.
 
 ## Logs and artifacts
 

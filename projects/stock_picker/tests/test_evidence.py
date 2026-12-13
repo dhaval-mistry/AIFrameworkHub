@@ -12,13 +12,13 @@ from unittest.mock import patch
 
 import test_financial_guardrail as financial_fixtures
 from crewai.tasks.task_output import TaskOutput
+from legacy_guardrails.financial_research import (
+    financial_research_guardrail,
+)
 from pydantic import HttpUrl
 from test_runtime_context import create_inputs
 from test_validation import create_company, create_result
 
-from projects.stock_picker.guardrails.financial_research import (
-    financial_research_guardrail,
-)
 from projects.stock_picker.models.common import ResearchSource
 from projects.stock_picker.models.financial import FinancialResearchResult
 from projects.stock_picker.research_search import research_search

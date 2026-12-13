@@ -38,7 +38,7 @@ class TestConfiguration(unittest.TestCase):
                 [a.tools[0].research_stage for a in crew.agents[:4]],
                 ["discovery", "financial", "market", "risk"],
             )
-            self.assertEqual(crew.agents[-1].tools[0].name, "Stock Scoring Tool")
+            self.assertEqual(crew.agents[-1].tools, [])
 
     def test_defaults_and_invalid_settings_fail_before_loading_or_authentication(self):
         with patch.dict(os.environ, {}, clear=True):

@@ -11,13 +11,13 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from crewai.tasks.task_output import TaskOutput
+from legacy_guardrails.company_discovery import (
+    company_discovery_guardrail,
+)
 from test_execution import report_for
 from test_validation import create_company, create_result
 
 from projects.stock_picker.config import StockPickerSettings
-from projects.stock_picker.guardrails.company_discovery import (
-    company_discovery_guardrail,
-)
 from projects.stock_picker.runtime_context import (
     get_validated_result,
     initialize_research_context,

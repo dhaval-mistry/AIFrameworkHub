@@ -19,6 +19,9 @@ class StockPickerSettings(BaseModel):
     guardrail_max_retries: int = Field(default=2, ge=0, le=10)
     risk_guardrail_max_retries: int = Field(default=1, ge=0, le=10)
     ranking_guardrail_max_retries: int = Field(default=1, ge=0, le=10)
+    minimum_scoring_coverage: float = Field(
+        default=60, ge=0, le=100, allow_inf_nan=False
+    )
     company_count: int = Field(default=1, ge=1, le=10)
     news_days: int = Field(default=30, gt=0)
     discovery_max_searches: int = Field(default=2, ge=0)
@@ -104,6 +107,9 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
         for tool in task.agent.tools:
             if tool.name == "AWS Web Search":
                 tool.research_stage = stages.get(task.name)
+        if task.name in {"rank_companies", "generate_final_report"}:
+            task.agent.tools = []
+            task.tools = []
         task.agent.max_iter = limits[task.name]
         task.guardrail_max_retries = settings.guardrail_max_retries
         if task.name == "evaluate_risks":

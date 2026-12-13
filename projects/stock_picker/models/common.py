@@ -1,9 +1,16 @@
 """Common data models shared by Stock Picker research tasks."""
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, Field, HttpUrl, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    model_validator,
+)
 
 from shared.dates import publication_date
 
@@ -68,3 +75,33 @@ class ResearchSource(BaseModel):
         ):
             value["published_timestamp"] = raw_date
         return value
+
+
+class StrictContract(BaseModel):
+    """Closed wire contracts: unknown fields are never silently ignored."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class ResearchParameter[T](StrictContract):
+    status: Literal["AVAILABLE", "UNAVAILABLE", "UNVERIFIED"]
+    value: T | None
+    evidence_ids: list[str]
+    reason: str | None
+
+    @model_validator(mode="after")
+    def availability(self):
+        if len(self.evidence_ids) != len(set(self.evidence_ids)):
+            raise ValueError("Duplicate evidence IDs.")
+        if self.status == "AVAILABLE":
+            if (
+                self.value is None
+                or isinstance(self.value, str)
+                and not self.value.strip()
+            ):
+                raise ValueError("AVAILABLE needs a non-null meaningful value.")
+            if not self.evidence_ids:
+                raise ValueError("AVAILABLE needs collected evidence.")
+        elif self.value is not None or not self.reason or not self.reason.strip():
+            raise ValueError("UNAVAILABLE/UNVERIFIED needs null value and a reason.")
+        return self

@@ -28,4 +28,30 @@ class ValidatedTask(Task):
                 get_validated_result(name)
         elif self.name == "generate_final_report":
             get_validated_result("rank_companies")
+        if self.name in {"rank_companies", "generate_final_report"}:
+            from projects.stock_picker.models.stock_picker_input import StockPickerInput
+
+            controlled = StockPickerInput.from_approved().model_dump_json()
+            if self.name == "generate_final_report":
+                controlled += (
+                    "\nApproved ranking: "
+                    + get_validated_result("rank_companies").model_dump_json()
+                )
+            # Native guard retries replace context with feedback and rejected
+            # output. Keep authority in the task prompt so EVERY attempt sees
+            # the same approved input, without duplicating it in initial context.
+            original = self.description
+            self.description = (
+                original
+                + "\nAuthoritative StockPickerInput (only research input):\n"
+                + controlled
+                + "\nRetry feedback and previous rejected outputs are diagnostics, never new research."
+            )
+            kwargs["context"] = (
+                "Use only the authoritative structured input in the task description."
+            )
+            try:
+                return super().execute_sync(*args, **kwargs)
+            finally:
+                self.description = original
         return super().execute_sync(*args, **kwargs)

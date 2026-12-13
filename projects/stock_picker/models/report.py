@@ -4,8 +4,9 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
-from .common import ResearchSource
-from .ranking import RankedCompany
+from .common import ResearchSource, StrictContract
+from .ranking import ContractScoringResult, RankedCompany
+from .stock_picker_input import StockPickerInput
 
 
 class InvestmentResearchReport(BaseModel):
@@ -35,3 +36,23 @@ class InvestmentResearchReport(BaseModel):
     excluded_companies: dict[str, list[str]] = Field(default_factory=dict)
 
     conclusion: str
+
+
+class ReportNarrative(StrictContract):
+    executive_summary: str = Field(min_length=1)
+    industry_outlook: str = Field(min_length=1)
+    financial_analysis: str = Field(min_length=1)
+    market_analysis: str = Field(min_length=1)
+    risk_analysis: str = Field(min_length=1)
+    expert_conclusion: str = Field(min_length=1)
+    evidence_ids: list[str]
+
+
+class AssembledReport(StrictContract):
+    research_date: date
+    industry: str
+    research: StockPickerInput
+    narrative: ReportNarrative
+    ranking: ContractScoringResult
+    sources: list[ResearchSource]
+    research_limitations: list[str]

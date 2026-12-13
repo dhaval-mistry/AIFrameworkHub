@@ -1,7 +1,7 @@
 """Synchronous application boundary shared by the CLI and future Gradio UI."""
 
 from projects.stock_picker.config import StockPickerSettings, configure_crew
-from projects.stock_picker.models.report import InvestmentResearchReport
+from projects.stock_picker.models.report import AssembledReport
 from projects.stock_picker.runtime_context import (
     ResearchContext,
     drain_research_tasks,
@@ -17,7 +17,7 @@ from .artifacts import execution_artifacts
 from .execution_output import execution_output
 
 
-def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport:
+def execute_stock_picker(inputs: dict | None = None) -> AssembledReport:
     """Run a fresh crew and return only its guardrail-approved report.
 
     The scope surrounds loading as well as kickoff so every failure restores
@@ -64,5 +64,5 @@ def execute_stock_picker(inputs: dict | None = None) -> InvestmentResearchReport
                 raise RuntimeError(
                     "Stock Picker completed without a guardrail-approved final report."
                 ) from exc
-            # Canonicalize JSONC's possible short-module model identity.
-            return InvestmentResearchReport.model_validate(approved.model_dump())
+            # The report guard already assembled the canonical Python model.
+            return approved

@@ -1,4 +1,3 @@
-
 """Structured output models for independent risk research."""
 
 from datetime import date
@@ -6,8 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from .common import ResearchSource
-
+from .common import ResearchParameter, ResearchSource, StrictContract
 
 RiskLevel = Literal[
     "low",
@@ -42,13 +40,9 @@ class RiskFinding(BaseModel):
 
     potential_impact: str
 
-    mitigating_factors: list[str] = Field(
-        default_factory=list
-    )
+    mitigating_factors: list[str] = Field(default_factory=list)
 
-    sources: list[ResearchSource] = Field(
-        min_length=1
-    )
+    sources: list[ResearchSource] = Field(min_length=1)
 
 
 class CompanyRiskAnalysis(BaseModel):
@@ -60,13 +54,9 @@ class CompanyRiskAnalysis(BaseModel):
     overall_risk: RiskLevel
     assessment_reason: str
 
-    risks: list[RiskFinding] = Field(
-        default_factory=list
-    )
+    risks: list[RiskFinding] = Field(default_factory=list)
 
-    limitations: list[str] = Field(
-        default_factory=list
-    )
+    limitations: list[str] = Field(default_factory=list)
 
 
 class RiskAnalysisResult(BaseModel):
@@ -75,12 +65,32 @@ class RiskAnalysisResult(BaseModel):
     research_date: date
     industry: str
 
-    industry_risks: list[RiskFinding] = Field(
-        default_factory=list
-    )
+    industry_risks: list[RiskFinding] = Field(default_factory=list)
 
     companies: list[CompanyRiskAnalysis]
 
-    limitations: list[str] = Field(
-        default_factory=list
-    )
+    limitations: list[str] = Field(default_factory=list)
+
+
+class RiskContractFinding(StrictContract):
+    description: str = Field(min_length=1)
+    severity: Literal["low", "moderate", "high", "critical"]
+    potential_impact: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class RiskCompanyContract(StrictContract):
+    ticker: str
+    R01: ResearchParameter[list[RiskContractFinding]]
+    R02: ResearchParameter[list[RiskContractFinding]]
+    R03: ResearchParameter[list[RiskContractFinding]]
+    R04: ResearchParameter[list[RiskContractFinding]]
+    R05: ResearchParameter[list[RiskContractFinding]]
+    R06: ResearchParameter[list[RiskContractFinding]]
+    R07: ResearchParameter[list[RiskContractFinding]]
+
+
+class RiskContract(StrictContract):
+    research_date: date
+    industry: str
+    companies: list[RiskCompanyContract]

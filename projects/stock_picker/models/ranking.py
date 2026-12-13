@@ -2,7 +2,17 @@
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    StrictFloat,
+    field_validator,
+    model_validator,
+)
+
+from .common import ResearchParameter, StrictContract
 
 
 class QualitativeScore(BaseModel):
@@ -101,3 +111,50 @@ class HybridScoringResult(BaseModel):
     excluded_companies: dict[str, list[str]] = Field(default_factory=dict)
     methodology: str
     rules: dict[str, float | int]
+
+
+class QualitativeJudgment(StrictContract):
+    ticker: str
+    competitive_advantage: ResearchParameter[StrictFloat]
+    risk_profile: ResearchParameter[StrictFloat]
+
+    @model_validator(mode="after")
+    def ranges(self):
+        for item in (self.competitive_advantage, self.risk_profile):
+            if not item.reason:
+                raise ValueError(
+                    "Qualitative judgments require an explanation in reason."
+                )
+            if item.status == "AVAILABLE" and not 0 <= item.value <= 100:
+                raise ValueError("Qualitative scores must be between 0 and 100.")
+        return self
+
+
+class RankingAnalysis(StrictContract):
+    companies: list[QualitativeJudgment]
+    analysis: str = Field(min_length=1)
+
+
+class CoveredCompany(StrictContract):
+    company_name: str
+    ticker: str
+    scores: dict[str, float | None]
+    weighted_score: float | None
+    rank: int | None
+    ranking_group: str | None
+    coverage: float
+    missing_categories: list[str]
+    assessment_status: str
+    limitations: list[str]
+    reasons: list[str]
+    score_explanations: dict[str, str]
+
+
+class ContractScoringResult(StrictContract):
+    companies: list[CoveredCompany]
+    company_assessments: list[CoveredCompany]
+    excluded_companies: dict[str, list[str]]
+    methodology: str
+    minimum_coverage: float
+    analysis: str
+    qualitative_assessments: list[QualitativeJudgment]

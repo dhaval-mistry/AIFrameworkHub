@@ -29,8 +29,6 @@ from test_execution import NeverCalledLLM
 from test_hybrid_scoring import create_research
 from test_validation import RESEARCH_DATE, create_company, create_result
 
-from projects.stock_picker.models.ranking import StockRankingResult
-from projects.stock_picker.models.report import InvestmentResearchReport
 from projects.stock_picker.runtime_context import get_validated_result
 from projects.stock_picker.services.execution import execute_stock_picker
 from projects.stock_picker.tools.scoring_tool import (
@@ -52,6 +50,9 @@ def mocked_run(
     missing=False,
     excluded=False,
     exercise_policy=False,
+    unscorable=False,
+    analyst_retry=False,
+    provisional=False,
 ):
     """A barrier proves overlapping research; events control completion, not sleeps.
 
@@ -71,9 +72,39 @@ def mocked_run(
     if excluded:
         financial.companies[0].pe_ratio = None
         financial.companies[0].forward_pe_ratio = None
+        for field in (
+            "revenue_millions",
+            "revenue_growth_yoy_pct",
+            "net_income_millions",
+            "free_cash_flow_millions",
+            "cash_and_equivalents_millions",
+            "total_debt_millions",
+        ):
+            setattr(financial.companies[0], field, None)
         financial.companies[0].limitations.append(
             "OFFLINE: no reliable valuation multiples available."
         )
+    if unscorable:
+        for company in financial.companies:
+            for field in (
+                "revenue_millions",
+                "revenue_growth_yoy_pct",
+                "net_income_millions",
+                "gross_margin_pct",
+                "operating_margin_pct",
+                "total_debt_millions",
+                "cash_and_equivalents_millions",
+                "free_cash_flow_millions",
+                "earnings_per_share",
+                "pe_ratio",
+                "forward_pe_ratio",
+            ):
+                setattr(company, field, None)
+    if provisional:
+        for company in financial.companies:
+            company.earnings_per_share = 1.0
+        financial.companies[0].pe_ratio = None
+        financial.companies[0].forward_pe_ratio = None
     discovery = create_result([create_company("AAA"), create_company("BBB")])
     if empty:
         discovery.companies = []
@@ -136,6 +167,13 @@ def mocked_run(
             search_barrier.wait(timeout=10)
             note(name, "mock_search_released")
         items = list(source_records(models[name].model_dump(mode="json")))
+        if name == "find_trending_companies":
+            identity = " ".join(
+                f"{c.company_name} {c.ticker} {c.exchange}"
+                for c in models[name].companies
+            )
+            for item in items:
+                item["text"] += " OFFLINE synthetic listing: " + identity
         if exercise_policy and name == "analyze_market":
             items.append(
                 {
@@ -216,7 +254,15 @@ def mocked_run(
                     for item in value:
                         use_ids(item)
 
-            use_ids(data)
+            from contract_fixtures import migrate
+
+            stage = {
+                "find_trending_companies": "discovery",
+                "research_financials": "financial",
+                "analyze_market": "market",
+                "evaluate_risks": "risk",
+            }[name]
+            data = migrate(stage, models[name], ids).model_dump(mode="json")
             if name in STAGES and not failure:
                 previous = order.index(name) - 1
                 if previous >= 0:
@@ -227,32 +273,28 @@ def mocked_run(
             assert all(approved[s].is_set() for s in STAGES)
             for s in STAGES:
                 get_validated_result(s)
-            scoring = json.loads(
-                run_tool(agent, task, StockScoringTool(), companies=assessments)
+            from contract_fixtures import judgments
+
+            from projects.stock_picker.models.ranking import RankingAnalysis
+
+            approved_market = get_validated_result("analyze_market")
+            approved_risk = get_validated_result("evaluate_risks")
+            converted = judgments(assessments, approved_market, approved_risk)
+            assert not agent.tools and not task.tools
+            assert (
+                '"discovery"' in task.description and '"financial"' in task.description
             )
-            ranking = StockRankingResult(
-                research_date=RESEARCH_DATE,
-                industry="Technology",
-                risk_tolerance="Moderate",
-                investment_horizon="Long",
-                companies=scoring["companies"],
-                methodology=scoring["methodology"],
-                excluded_companies=scoring["excluded_companies"],
-                limitations=[
-                    "OFFLINE fixture; empty outcome explained."
-                    if not scoring["companies"]
-                    else "OFFLINE fixture only."
-                ],
-            )
+            if analyst_retry and attempts[name] == 1:
+                return "invalid analyst JSON once"
             note(name, "agent_returned")
-            return ranking.model_dump_json()
+            return RankingAnalysis(
+                companies=converted,
+                analysis="OFFLINE fixture: supported interpretation only.",
+            ).model_dump_json()
         ranking = get_validated_result("rank_companies")
         ranking_before = ranking.model_dump(mode="json")
         scoring_before = get_validated_result("hybrid_scoring").model_dump(mode="json")
-        assert (
-            run_tool(agent, task, StockScoringTool(), companies=[])
-            == APPROVED_RANKING_MESSAGE
-        )
+        assert StockScoringTool()._run([]) == APPROVED_RANKING_MESSAGE
         assert (
             get_validated_result("rank_companies").model_dump(mode="json")
             == ranking_before
@@ -261,22 +303,24 @@ def mocked_run(
             get_validated_result("hybrid_scoring").model_dump(mode="json")
             == scoring_before
         )
-        report = InvestmentResearchReport(
-            research_date=RESEARCH_DATE,
-            industry="Technology",
-            risk_tolerance="Moderate",
-            investment_horizon="Long",
-            executive_summary="OFFLINE TEST FIXTURE, not live investment research.",
+        from projects.stock_picker.models.report import ReportNarrative
+
+        report = ReportNarrative(
+            executive_summary="OFFLINE fixture, not live research.",
             industry_outlook="Synthetic context.",
-            shortlisted_companies=ranking.companies[:3],
-            research_limitations=[
-                *ranking.limitations,
-                *(v for c in ranking.companies for v in c.limitations),
-            ],
-            excluded_companies=ranking.excluded_companies,
-            conclusion="OFFLINE TEST FIXTURE only.",
+            financial_analysis="Available synthetic financials; unknown remains unknown.",
+            market_analysis="Synthetic market.",
+            risk_analysis="Synthetic risks.",
+            expert_conclusion="Research report even if no company is scorable.",
+            evidence_ids=[],
         )
         note(name, "agent_returned")
+        assert (
+            '"discovery"' in task.description
+            and "Approved ranking:" in task.description
+        )
+        if analyst_retry and attempts[name] == 1:
+            return "invalid narrative JSON once"
         return report.model_dump_json()
 
     def agent_response(agent, task, context=None, tools=None):
@@ -402,8 +446,10 @@ class TestHybridWorkflow(unittest.TestCase):
         for first in STAGES:
             order = (first, *(s for s in STAGES if s != first))
             with self.subTest(first=first), tempfile.TemporaryDirectory() as directory:
-                result, trace, run = mocked_run(directory, order=order, retry=True)
-                self.assertEqual(len(result.shortlisted_companies), 2)
+                result, trace, run = mocked_run(
+                    directory, order=order, retry=True, analyst_retry=first == STAGES[0]
+                )
+                self.assertEqual(len(result.ranking.companies), 2)
                 search_starts = [
                     x["timestamp"]
                     for x in trace
@@ -455,10 +501,27 @@ class TestHybridWorkflow(unittest.TestCase):
     def test_empty_discovery_all_excluded_can_finish(self):
         with tempfile.TemporaryDirectory() as directory:
             result, _, _ = mocked_run(directory, empty=True)
-            self.assertEqual(result.shortlisted_companies, [])
+            self.assertEqual(result.ranking.companies, [])
+            self.assertTrue(
+                any(
+                    "No evidence-supported companies" in text
+                    for text in result.research_limitations
+                )
+            )
+
+    def test_nonempty_all_unscorable_still_completes_native_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result, _trace, run = mocked_run(directory, unscorable=True)
+            self.assertEqual(len(result.research.discovery.companies), 2)
+            self.assertEqual(result.ranking.companies, [])
+            self.assertEqual(len(result.ranking.excluded_companies), 2)
+            self.assertTrue((run / "06_final_report.md").exists())
+            self.assertIn(
+                "UNSCORABLE", (run / "activity.log").read_text(encoding="utf-8")
+            )
 
     def test_missing_and_conflicting_research_and_partial_exclusion(self):
         with tempfile.TemporaryDirectory() as directory:
             result, _, _ = mocked_run(directory, missing=True, excluded=True)
-            self.assertEqual(len(result.shortlisted_companies), 1)
-            self.assertIn("AAA", result.excluded_companies)
+            self.assertEqual(len(result.ranking.companies), 1)
+            self.assertIn("AAA", result.ranking.excluded_companies)

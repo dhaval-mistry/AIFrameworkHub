@@ -8,13 +8,13 @@ An educational equity research application using CrewAI1.15.50, AWS Bedrock Deep
 
 `feature/stock-picker-sequential` replaces manager delegation with native sequential processing and three asynchronous research tasks. The hierarchical implementation remains in `main`; no merge is authorized. The five specialists and six tasks remain. Delegation, memory and planning are disabled.
 
-**Implemented/offline-tested:** native parallel research and synchronization, evidence IDs and scope checks, dependency-based invalidation, protected scoring, all six guards, readable activity logging and existing artifact/ZIP persistence. A complete native crew executes with mocked agent/search responses. **Not live-verified:** successful end-to-end execution of this new branch or research accuracy. Earlier live runs failed at unsupported citations or report-time rescoring; they are historical evidence, not this workflow's results.
+**Implemented/offline-tested:** fixed research contracts, controlled analyst input, coverage-aware scoring and Python-owned report assembly, alongside the existing native parallel workflow and artifact storage. The baseline live run confirmed concurrent research and Ranking, but Final Report failed on repeated limitation copying. The revised contracts/report assembly are not live-verified.
 
 ## Inputs and output
 
 Inputs: industry,1-10 companies,positive news window,risk tolerance (Low/Moderate/High),investment horizon (Short/Medium/Long). Python supplies the current research date in the configured timezone. Multiple companies share fixed stage budgets; increase limits intentionally rather than multiplying automatically.
 
-Output: only a saved,guardrail-approved InvestmentResearchReport. It preserves sources,limitations,eligibility exclusions,category scores and ranks. Valid missing information may continue with nulls/limitations. Failed research validation prevents scoring. An explained empty shortlist is valid.
+Output: a saved, guardrail-approved `AssembledReport` JSON and readable Markdown. Python preserves research, sources, scores, comparison groups and missing-data details. Valid unavailable research continues; permanently invalid research blocks Stock Picker. A report is still assembled when every company is unscorable.
 
 ## Workflow and responsibilities
 
@@ -44,17 +44,25 @@ Each research task receives only Discovery and its own evidence. No sibling task
 
 Search uses configured domain/date filters and stage budgets. Python rejects unexpected provider domains,records original URL/title/content/publication metadata,and assigns unique E001-style IDs under a lock. Duplicate results within a stage reuse an ID. Research may cite its own IDs and approved Discovery citations,not unseen sibling evidence. The final report may cite evidence used in approved research.
 
-Agents provide evidence_id in source objects. Python resolves canonical URLs and rejects unknown IDs,ID/URL mismatches,out-of-scope records and uncollected URLs in every research/Final Report guard. Legacy URL-only output is accepted only when it matches visible collected evidence. The previous ON uncollected financial URL is now rejected before Financial approval,not deferred to Risk.
+Each required parameter contains `status` (AVAILABLE / UNAVAILABLE / UNVERIFIED), typed `value`, `evidence_ids` and `reason`. AVAILABLE requires a meaningful value and collected evidence; unknown values must be null with a reason. Undefined or omitted parameters are rejected. Discovery has D01-D06, Financial F01-F11, Market M01-M07 and Risk R01-R07; see the exact descriptions in [crew.jsonc](crew.jsonc). An evidence-backed empty risk list means completed research found no material risk; it is distinct from unavailable research.
 
-Do not invent evidence to satisfy a schema. Use null metrics,limitations,omitted unsupported findings or an explained empty shortlist. Provenance does not prove that the collected article supports every generated sentence; that remains a research-quality limitation.
+Financial values carry period, publication date, currency, unit and GAAP basis. Incompatible periods/bases and explicitly mislabeled operating cash flow are rejected. Ambiguous metrics must be UNVERIFIED, not estimated. Evidence provenance and declared consistency do not independently prove every financial claim.
+
+Python constructs [StockPickerInput](models/stock_picker_input.py) from the four approved snapshots. Stock Picker receives this closed structure, not concatenated raw agent outputs. It has no tools, searches or delegation. Its two qualitative judgments must cite AVAILABLE Market/Risk parameters. The report narrative cannot introduce new evidence IDs or URLs.
+
+Historical v1 models remain internal quantitative projections/replay types. Their old guard fixtures live in tests; they are not the registered execution contracts.
 
 ## Shared state and scoring
 
 One locked holder belongs to each execution. Parallel saves retain independent sibling research. Discovery invalidates all descendants; individual research changes invalidate scoring/Ranking/Report only. Snapshots are deep-copied. Atomic stage counters and evidence IDs survive native context copies without leaking into another run.
 
-Hybrid weights remain financial strength30%,growth25%,valuation20%,competitive advantage15%,risk profile10%. Python calculates the first three categories,eligibility,weighted score and deterministic rank. The LLM supplies only evidence-bound competitive/risk judgments. Missing essential categories exclude a company with reasons;higher risk-profile score means lower assessed risk. Risk tolerance/horizon affect suitability narrative,not weights.
+Hybrid weights remain financial strength 30%, growth 25%, valuation 20%, competitive advantage 15% and risk profile 10%. Existing quantitative formulas are reused. Unknown is neither zero nor high risk.
 
-Synthetic historical example:63.75 becomes65.25 after a legitimate pre-approval judgment change. After Ranking approval,the tool returns the existing reuse message and a locked save refuses late replacement. Upstream research changes still legitimately invalidate approval. Final Report must preserve accepted scores,order,exclusions and limitations.
+The default minimum is **60% original weight coverage plus two quantitative categories**. Set `STOCK_PICKER_MINIMUM_SCORING_COVERAGE` in the root environment to change the percentage (0-100); the two-category rule remains. Available weights are normalized for provisional scores. Companies below the policy remain in the research report as unscorable.
+
+Only identical available-category sets share a ranking group, with ticker tie-breaking. There is no overall rank across unlike groups, even when their percentage coverage matches. Category weight coverage is not a measure of factual accuracy; unknown parameters can make an assessment provisional even at 100% category coverage.
+
+Ranking's LLM returns only qualitative judgments/analysis; Final Report's LLM returns only analytical narrative. Python supplies identities, numbers, sources, coverage, exclusions and derived missing-data summaries. A completed native `TaskOutput` prevents a second LLM conversion. Protected saves still refuse scoring after Ranking approval. No verbatim limitation-copying task remains.
 
 ## Activity and artifacts
 
@@ -66,7 +74,7 @@ Existing persistence synchronously saves approved snapshots,retains partial resu
 
 Study [crew.jsonc](crew.jsonc),[ValidatedTask](workflow.py),[runtime state](runtime_context.py),[search policy](research_search.py),then [activity formatting](services/activity.py). Native CrewAI owns execution/retries/context copies. Python owns approval gates,worker draining,dependency invalidation,evidence provenance,scoring and persistence. File formatting and ZIP packaging are supporting code.
 
-**Next,only with approval:** live validation of this branch. No paid execution occurred during implementation. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
+**Next, only with approval:** live validation of the fixed-contract workflow. No paid execution occurred during implementation. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
 
 ## Requirement traceability
 

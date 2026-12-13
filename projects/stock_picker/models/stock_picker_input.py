@@ -1,0 +1,57 @@
+"""The analyst receives only approved, closed research snapshots."""
+
+from datetime import date
+
+from pydantic import model_validator
+
+from .common import StrictContract
+from .company import DiscoveryContract
+from .financial import FinancialContract
+from .market import MarketContract
+from .risk import RiskContract
+
+
+class StockPickerInput(StrictContract):
+    discovery: DiscoveryContract
+    financial: FinancialContract
+    market: MarketContract
+    risk: RiskContract
+    research_date: date
+    risk_tolerance: str
+    investment_horizon: str
+
+    @model_validator(mode="after")
+    def consistent(self):
+        expected = {c.ticker.upper() for c in self.discovery.companies}
+        for research in (self.discovery, self.financial, self.market, self.risk):
+            if (
+                research.research_date != self.research_date
+                or research.industry.casefold() != self.discovery.industry.casefold()
+            ):
+                raise ValueError("Research date and industry must match.")
+            tickers = [c.ticker.upper() for c in research.companies]
+            if len(tickers) != len(set(tickers)) or set(tickers) != expected:
+                raise ValueError("Research company sets must match approved Discovery.")
+        return self
+
+    @classmethod
+    def from_approved(cls):
+        from projects.stock_picker.runtime_context import (
+            get_research_context,
+            get_validated_result,
+        )
+
+        c = get_research_context()
+        return cls.model_validate(
+            {
+                "discovery": get_validated_result(
+                    "find_trending_companies"
+                ).model_dump(),
+                "financial": get_validated_result("research_financials").model_dump(),
+                "market": get_validated_result("analyze_market").model_dump(),
+                "risk": get_validated_result("evaluate_risks").model_dump(),
+                "research_date": c.current_date,
+                "risk_tolerance": c.risk_tolerance,
+                "investment_horizon": c.investment_horizon,
+            }
+        )

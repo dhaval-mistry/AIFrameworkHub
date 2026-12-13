@@ -13,6 +13,7 @@ class ActivityLog:
         self.completed_tasks, self.failed_tasks = set(), set()
         self.guard_attempts, self.guard_failures = 0, 0
         self.calls, self.input_tokens, self.output_tokens = 0, 0, 0
+        self.scoring_calls = 0
         self.missing_usage, self.searches, self.blocked = 0, 0, 0
         self.usage = {}
         self.agent_usage = {}
@@ -37,7 +38,16 @@ class ActivityLog:
 
     def notice(self, kind, **data):
         actor = data.get("stage", "execution")
-        if kind == "search":
+        if kind == "scoring":
+            with self.lock:
+                self.scoring_calls += 1
+            self.write(
+                f"Python scoring backend invoked #{self.scoring_calls}; no LLM tool request",
+                actor,
+            )
+        elif kind == "scoring_reused":
+            self.write("Approved ranking reused; no repeated scoring", actor)
+        elif kind == "search":
             self.write(
                 f"Search query: {data['query']}; allowed domains: {', '.join(data['domains'])}",
                 actor,
@@ -78,7 +88,8 @@ class ActivityLog:
         if name == "find_trending_companies":
             self.companies = (
                 ", ".join(
-                    f"{c.get('company_name')} ({c.get('ticker')})" for c in companies
+                    f"{getattr(c, 'company_name', 'Unknown')} ({c.ticker})"
+                    for c in result.companies
                 )
                 or "none; limitations disclosed"
             )
@@ -87,6 +98,35 @@ class ActivityLog:
                 "Stock Picker WAITING for Financial, Market and Risk approval", name
             )
         self.write("Validation APPROVED; companies: " + self.companies, name)
+        from projects.stock_picker.runtime_context import resolve_evidence
+        from projects.stock_picker.services.research_contracts import (
+            evidence_ids,
+            parameters,
+        )
+
+        for company in getattr(result, "companies", []):
+            for key, p in parameters(company).items():
+                self.write(
+                    f"{company.ticker} {key}: {p.status}; {p.reason or 'supported value'}",
+                    name,
+                )
+        for key in sorted(evidence_ids(result)):
+            record = resolve_evidence(key)
+            self.write(
+                f"CITED in approved research {key}: {record['url']}; {record.get('title', '')}; published {record.get('publishedAt') or record.get('published_date') or 'unavailable'}",
+                name,
+            )
+        for company in getattr(result, "company_assessments", []):
+            self.write(
+                f"{company.company_name} ({company.ticker}): {company.assessment_status}; coverage {company.coverage:g}%; missing categories {', '.join(company.missing_categories) or 'none'}; score {company.weighted_score}; group {company.ranking_group}; rank {company.rank}; reasons {'; '.join(company.reasons) or 'none'}",
+                name,
+            )
+        if name == "generate_final_report":
+            self.write(
+                "Report assembly completed; JSON and Markdown preserve Python-owned data",
+                name,
+            )
+
         if (
             name in {"research_financials", "analyze_market", "evaluate_risks"}
             and {"research_financials", "analyze_market", "evaluate_risks"}
@@ -273,6 +313,9 @@ class ActivityLog:
         )
 
     def finish(self, outcome, approved, failure):
+        self.write(
+            f"Python scoring backend invocations {self.scoring_calls}; distinct from native model tool-call counts"
+        )
         self.write(
             f"Completed tasks: {', '.join(sorted(self.completed_tasks)) or 'none recorded'}; failed tasks: {', '.join(sorted(self.failed_tasks)) or 'none recorded'}; guard attempts {self.guard_attempts}, guard failures {self.guard_failures}"
         )

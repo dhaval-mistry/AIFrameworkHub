@@ -87,3 +87,7 @@ assert {t.name for t in crew.tasks[4].context} == {
     "evaluate_risks",
 }
 print("Native parallel research dependencies: PASSED")
+
+assert not crew.agents[-1].tools
+assert all(t.output_pydantic.model_config.get("extra") == "forbid" for t in crew.tasks)
+print("Closed output schemas and no Stock Picker tools: PASSED")

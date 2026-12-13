@@ -96,7 +96,7 @@ class TestActivity(unittest.TestCase):
         )
         for stage in ("research_financials", "analyze_market", "evaluate_risks"):
             self.log.snapshot(stage, create_result([]), ())
-        from test_hybrid_scoring import create_research, seed_runtime
+        from test_hybrid_scoring import create_research
 
         from projects.stock_picker.runtime_context import (
             get_validated_result,
@@ -106,8 +106,10 @@ class TestActivity(unittest.TestCase):
 
         with research_execution_scope():
             research = create_research()
-            seed_runtime(research)
-            StockScoringTool().run(companies=research[-1])
+            from contract_fixtures import seed_contracts
+
+            judgments = seed_contracts(research)
+            StockScoringTool().run(companies=judgments, analysis="Synthetic analysis")
             self.log.snapshot(
                 "rank_companies", get_validated_result("hybrid_scoring"), ()
             )

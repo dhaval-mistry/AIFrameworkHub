@@ -62,4 +62,9 @@ The readable activity stream covers task/agent progress, companies, allowed doma
 
 After inspection, `archive_run()` in the existing artifact module sanitizes text and creates a ZIP/MANIFEST without overwriting earlier archives. Known secret values, access IDs, bearer tokens and terminal controls are redacted; inspect before sharing. No extra model call generates Markdown or packages files.
 
-Offline mocked workflow evidence goes under `outputs/stock_picker/hybrid_offline_validation/<run_id>/`. Reports explicitly identify fixtures; live timing/token/cost claims are not fabricated from mock execution.
+Fixed-contract offline verification goes under `outputs/stock_picker/contract_offline_validation/<run_id>/`; older workflow evidence remains in hybrid_offline_validation. Reports explicitly identify fixtures; live timing/token/cost claims are not fabricated from mock execution.
+
+
+## Scoring coverage
+
+Root `.env` may set `STOCK_PICKER_MINIMUM_SCORING_COVERAGE=60` (percentage, 0-100). Default is 60%; at least two quantitative categories are always required. Missing values stay null, available weights are normalized, and different category sets have separate ranks. No scorable companies is a valid report outcome. The five base weights and existing formulas are unchanged.
