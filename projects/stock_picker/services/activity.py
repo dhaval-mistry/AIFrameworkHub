@@ -39,7 +39,12 @@ class ActivityLog:
 
     def notice(self, kind, **data):
         actor = data.get("stage", "execution")
-        if kind == "research_validation":
+        if kind == "factual_fallback":
+            self.write(
+                "FACTUAL FALLBACK generated; AI-generated expert commentary unavailable. Native narrative task FAILED; approved research and Python Ranking preserved; no new scoring or model call.",
+                actor,
+            )
+        elif kind == "research_validation":
             for issue in data["diagnostics"]:
                 self.write(
                     f"{issue['path']}: {issue['action'].upper()}; {issue['reason']}. Original retained in research_validation.jsonl; rejected values are not approved research.",
@@ -47,7 +52,7 @@ class ActivityLog:
                 )
         elif kind == "research_publication_failed":
             self.write(
-                "Task FAILED during publication; no approved research snapshot; Ranking remains blocked.",
+                "Task FAILED during publication; no approved snapshot; downstream execution remains blocked.",
                 actor,
             )
         elif kind == "task_skipped":
@@ -345,12 +350,12 @@ class ActivityLog:
             )
         )
 
-    def finish(self, outcome, approved, failure):
+    def finish(self, outcome, approved, failure, *, factual_fallback=False):
         self.write(
             f"Python scoring backend invocations {self.scoring_calls}; distinct from native model tool-call counts"
         )
         self.write(
-            f"Completed tasks: {', '.join(sorted(self.completed_tasks)) or 'none recorded'}; failed tasks: {', '.join(sorted(self.failed_tasks)) or 'none recorded'}; guard attempts {self.guard_attempts}, guard failures {self.guard_failures}"
+            f"Completed tasks: {', '.join(sorted(self.completed_tasks - self.failed_tasks)) or 'none recorded'}; failed tasks: {', '.join(sorted(self.failed_tasks)) or 'none recorded'}; guard attempts {self.guard_attempts}, guard failures {self.guard_failures}"
         )
         self.write(f"Skipped tasks: {self.skipped_tasks or 'none'}")
         self.write(
@@ -377,10 +382,10 @@ class ActivityLog:
             f"ESTIMATED USD LLM {llm:.6f}, search {self.searches * 0.007:.6f}, combined {llm + self.searches * 0.007:.6f}; assumptions DeepSeek US standard $0.62/$1.85 per million input/output, search $7/1000 before free allowance/credits; not AWS billing. Missing usage/in-flight requests may add cost."
         )
         self.write(
-            f"Artifacts: {self.path.parent}; final JSON/Markdown available only if generate_final_report is approved"
+            f"Artifacts: {self.path.parent}; final report availability is recorded separately from native task approval"
         )
 
-        if "generate_final_report" in approved:
+        if "generate_final_report" in approved or factual_fallback:
             self.write(
                 f"Final report JSON: {self.path.parent / '06_final_report.json'}; Markdown: {self.path.parent / '06_final_report.md'}"
             )

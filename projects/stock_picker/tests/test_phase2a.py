@@ -50,6 +50,9 @@ def native_scope_run(
     transform=None,
     callback_failure=None,
     text_transform=None,
+    provider_failure=None,
+    provider_error_code="ThrottlingException",
+    save_outputs=True,
 ):
     """Mock only transport/auth/date and seed synthetic *collected* extracts.
 
@@ -130,20 +133,36 @@ def native_scope_run(
         with lock:
             attempts[title] += 1
             attempt = attempts[title]
-            calls.append(
-                {
-                    "schema": title,
-                    "attempt": attempt,
-                    "timestamp": datetime.now(UTC).isoformat(),
-                    "request": deepcopy(request),
-                    "native_response_schema": schema is not None,
-                }
-            )
+            entry = {
+                "schema": title,
+                "attempt": attempt,
+                "timestamp": datetime.now(UTC).isoformat(),
+                "request": deepcopy(request),
+                "native_response_schema": schema is not None,
+            }
+            calls.append(entry)
         if (
             title in {"FinancialContract", "MarketContract", "RiskContract"}
             and attempt == 1
         ):
             gate.wait(timeout=20)  # Real worker overlap, not a timing guess.
+        if provider_failure == title:
+            entry["provider_error_code"] = provider_error_code
+            from botocore.exceptions import ClientError
+
+            if provider_error_code == "PythonError":
+                raise RuntimeError("OFFLINE unknown application error")
+            if provider_error_code == "KeyboardInterrupt":
+                raise KeyboardInterrupt("OFFLINE user cancellation")
+            raise ClientError(
+                {
+                    "Error": {
+                        "Code": provider_error_code,
+                        "Message": "OFFLINE transport exhaustion fixture",
+                    }
+                },
+                "Converse",
+            )
         payload = models[title].model_dump(mode="json")
         if transform is not None:
             payload = transform(title, payload)
@@ -152,8 +171,10 @@ def native_scope_run(
         if title == "FinancialContract" and retry and attempt == 1:
             payload["companies"][0]["ticker"] = "UNEXPECTED"
         if schema is not None:
-            return aws_response(payload)
-        return {
+            response = aws_response(payload)
+            entry["response"] = deepcopy(response)
+            return response
+        response = {
             "output": {
                 "message": {
                     "role": "assistant",
@@ -169,6 +190,8 @@ def native_scope_run(
             "stopReason": "end_turn",
             "usage": {"inputTokens": 100, "outputTokens": 20, "totalTokens": 120},
         }
+        entry["response"] = deepcopy(response)
+        return response
 
     client = SimpleNamespace(converse=Mock(side_effect=converse))
     with ExitStack() as stack:
@@ -176,7 +199,7 @@ def native_scope_run(
             patch.dict(
                 os.environ,
                 {
-                    "STOCK_PICKER_SAVE_OUTPUTS": "true",
+                    "STOCK_PICKER_SAVE_OUTPUTS": str(save_outputs).lower(),
                     "STOCK_PICKER_OUTPUT_DIR": str(directory),
                     "STOCK_PICKER_VERBOSE": "false",
                 },
@@ -219,7 +242,7 @@ def native_scope_run(
             result = execute_stock_picker(
                 {"industry": "Technology", "company_count": 2}
             )
-        except Exception as exc:  # noqa: BLE001 - native guardrail exhaustion raises plain Exception; retain diagnostic evidence.
+        except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - native guardrail exhaustion raises plain Exception; retain diagnostic evidence.
             result, error = None, str(exc)
             error_trace = traceback.format_exc()
         crewai_event_bus.flush()
@@ -229,6 +252,8 @@ def native_scope_run(
                 "\nAuthoritative approved Discovery (only company scope"
                 not in t.description
             )
+    if not save_outputs:
+        return result, None, calls, error
     run = max(
         Path(directory).glob("*/execution_summary.json"),
         key=lambda p: p.stat().st_mtime,

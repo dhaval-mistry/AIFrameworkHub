@@ -489,11 +489,12 @@ def record_research_validation(stage, raw, issues):
         )
 
 
-def publish_research_result(name, result):
+def publish_task_result(name, result):
     """Publish inside the native worker, after callbacks but before its Future resolves.
 
     A guard passing is not task completion: native callbacks/export can still fail.
     Publication failures also fail closed rather than exposing partial approvals.
+    The historical research_publication notices now serve downstream tasks too.
     """
     try:
         save_validated_result(name, result)
@@ -504,3 +505,122 @@ def publish_research_result(name, result):
             results.pop(name, None)
         emit_activity("research_publication_failed", stage=name)
         raise
+
+
+# Historical callers can publish research through the same completion boundary.
+publish_research_result = publish_task_result
+
+
+class NarrativeGenerationFailure(RuntimeError):
+    """Only positively classified terminal narrative failures permit fallback."""
+
+
+_narrative_attempt: ContextVar[dict | None] = ContextVar(
+    "narrative_attempt", default=None
+)
+
+
+@contextmanager
+def narrative_failure_scope():
+    token = _narrative_attempt.set({"rejection": None, "errors": []})
+    try:
+        yield
+    finally:
+        _narrative_attempt.reset(token)
+
+
+def narrative_rejection(error, raw=None):
+    state = _narrative_attempt.get()
+    if state is not None:
+        state["rejection"] = error
+    if error is not None:
+        record_research_validation(
+            "narrative",
+            raw,
+            [
+                {
+                    "action": "rejected",
+                    "path": "narrative",
+                    "reason": str(error),
+                    "original_json": raw,
+                }
+            ],
+        )
+
+
+def record_narrative_error(error):
+    """Record only typed provider/schema failures, not arbitrary application bugs."""
+    from botocore.exceptions import (
+        ClientError,
+        ConnectionClosedError,
+        ConnectTimeoutError,
+        EndpointConnectionError,
+        ReadTimeoutError,
+    )
+    from pydantic import ValidationError
+
+    state = _narrative_attempt.get()
+    if state is None:
+        return
+    current, seen = error, set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        provider_error = isinstance(current, ClientError) and current.response.get(
+            "Error", {}
+        ).get("Code") in {
+            "ThrottlingException",
+            "ServiceUnavailableException",
+            "InternalServerException",
+            "ModelTimeoutException",
+            "ModelErrorException",
+            "ModelNotReadyException",
+        }
+        if provider_error or isinstance(
+            current,
+            (
+                ConnectionClosedError,
+                ConnectTimeoutError,
+                EndpointConnectionError,
+                ReadTimeoutError,
+                ValidationError,
+            ),
+        ):
+            state["errors"].append(error)
+            record_research_validation(
+                "narrative",
+                None,
+                [
+                    {
+                        "action": "rejected",
+                        "path": "native_response",
+                        "reason": str(error),
+                        "original_json": None,
+                    }
+                ],
+            )
+            return
+        current = current.__cause__ or current.__context__
+
+
+def classified_narrative_error(error):
+    state = _narrative_attempt.get()
+    if state is None:
+        return False
+    current, seen = error, set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if any(current is known for known in state["errors"]):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def rejected_narrative():
+    state = _narrative_attempt.get()
+    return state is not None and state["rejection"] is not None
+
+
+def clear_narrative_errors():
+    state = _narrative_attempt.get()
+    if state is not None:
+        state["errors"].clear()

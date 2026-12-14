@@ -86,6 +86,18 @@ The existing Bedrock adapter accepts a single unambiguous JSON object with an op
 
 A successfully validated output can contain no usable parameters; that is research quality, not a failed task. A permanent technical agent failure is never replaced by approved all-null research. Ranking stays blocked, successful siblings remain saved, and no Phase 2C report fallback is introduced. Existing budgets/retry limits and scoring formulas are unchanged. Combined queries over 200 characters fail before reservation and advise selecting fewer approved tickers; no automatic splitting or extra search occurs.
 
+## Phase 2C: qualitative recovery and factual fallback
+
+Implemented and offline-tested December 13, 2026 against CrewAI 1.15.50; no new live verification. A before validator prepares the two qualitative categories before native Bedrock parsing. Invalid scores/explanations become explicit UNVERIFIED/null candidates, with originals retained in existing validation diagnostics. Valid categories and existing unknown-numeric normalization remain unchanged. Submitted IDs and original textual references remain visible to authorization; malformed statuses/IDs, extra fields, wrong companies and unauthorized evidence still block approval.
+
+Python preflights all company/evidence references before scoring. Scoring formulas, weights, coverage and groups are unchanged. Ranking and normal report guards return complete candidate TaskOutput objects; the existing task adapter now publishes them only after native core execution/callbacks/export succeed. Approved Ranking stays frozen during reporting.
+
+The final task uses a scoped failure record to identify typed Bedrock provider/schema failures or exhausted narrative-guard rejection. Native CrewAI 1.15.50 raises plain Exception for guard exhaustion; the adapter recognizes its actual synchronous raise boundary, not message text or queued event timing. This version-sensitive boundary is tested through native execution. Unknown application/configuration errors, callbacks, cancellation, assembly and storage errors remain failures; retries are not increased.
+
+After a classified narrative failure, the service re-reads current approved research/Ranking and uses the existing report assembler with `narrative=null`. Report mode/status/disclosure identify Python factual fallback. No new scores, research or AI conclusions are generated. Existing JSON/Markdown persistence saves the factual report without adding a successful native report approval. The narrative task remains failed while the overall outcome is `completed_with_factual_fallback`; normal completion, no-companies status and technical failure remain distinct. Console/CLI, summary and manifest use the same distinction, including when output saving is disabled.
+
+Phase 3 remains planned: broader malformed research status types, native tool-call then JSON extraction, full mocked search-to-report without seeded evidence, financial quarantine boundaries and previous zero/permanent-failure cases. No Phase 3 implementation or live call is implied.
+
 ## Phase 1 source policy
 
 The existing search tool accepts constrained preferred/fallback source groups. Python selects configured domains, never arbitrary model-provided hosts; Discovery starts with directory sources. Company-specific templates use collected/approved identities, without a built-in candidate list. One lookup makes at most one outgoing request against the unchanged stage budget. A fallback is another explicit lookup, not a hidden retry.

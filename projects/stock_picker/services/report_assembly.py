@@ -6,6 +6,8 @@ from ..models.common import ResearchSource
 from ..models.report import AssembledReport
 from .research_contracts import evidence_ids, missing_information
 
+COMMENTARY_UNAVAILABLE = "AI-generated expert commentary is unavailable. This factual report preserves approved research and Python-calculated results."
+
 
 def validate_text_references(text, allowed):
     from pydantic import HttpUrl, TypeAdapter
@@ -40,10 +42,13 @@ def validate_narrative(narrative, inputs):
     visit(narrative.model_dump())
 
 
-def assemble_report(inputs, ranking, narrative, requested_company_count=None):
+def assemble_report(
+    inputs, ranking, narrative, requested_company_count=None, *, narrative_failure=None
+):
     from ..runtime_context import resolve_evidence
 
-    validate_narrative(narrative, inputs)
+    if narrative is not None:
+        validate_narrative(narrative, inputs)
     sources = []
     for key in sorted(evidence_ids(inputs)):
         record = resolve_evidence(key)
@@ -86,6 +91,9 @@ def assemble_report(inputs, ranking, narrative, requested_company_count=None):
         industry=inputs.discovery.industry,
         research=inputs,
         narrative=narrative,
+        report_mode="factual_fallback" if narrative is None else "ai_narrative",
+        narrative_status="unavailable" if narrative is None else "generated",
+        narrative_failure=narrative_failure,
         ranking=ranking,
         sources=sources,
         research_limitations=limitations,
@@ -98,12 +106,44 @@ def report_markdown(report):
         "# Stock Picker investment research",
         f"Research date: {report.research_date}; {report.industry}",
     ]
+    if n is None:
+        parts.extend(
+            [
+                "## Factual report: AI commentary unavailable",
+                COMMENTARY_UNAVAILABLE,
+            ]
+        )
     for title, text in (
-        ("Executive summary", n.executive_summary),
-        ("Industry outlook", n.industry_outlook),
-        ("Company financial analysis", n.financial_analysis),
-        ("Market analysis", n.market_analysis),
-        ("Risk analysis", n.risk_analysis),
+        (
+            "Executive summary",
+            n.executive_summary
+            if n is not None
+            else "AI commentary unavailable; see approved structured research below.",
+        ),
+        (
+            "Industry outlook",
+            n.industry_outlook
+            if n is not None
+            else "AI commentary unavailable; see approved structured research below.",
+        ),
+        (
+            "Company financial analysis",
+            n.financial_analysis
+            if n is not None
+            else "AI commentary unavailable; see approved structured research below.",
+        ),
+        (
+            "Market analysis",
+            n.market_analysis
+            if n is not None
+            else "AI commentary unavailable; see approved structured research below.",
+        ),
+        (
+            "Risk analysis",
+            n.risk_analysis
+            if n is not None
+            else "AI commentary unavailable; see approved structured research below.",
+        ),
     ):
         parts.extend(["## " + title, text])
         if title == "Company financial analysis":
@@ -144,8 +184,10 @@ def report_markdown(report):
             "## Missing information and scoring coverage",
             "Different category sets are separate comparison groups; no overall cross-group rank.",
             *["- " + x for x in report.research_limitations],
-            "## Expert conclusion",
-            n.expert_conclusion,
+            "## Expert conclusion" if n is not None else "## AI commentary status",
+            n.expert_conclusion
+            if n is not None
+            else "AI-generated expert commentary is unavailable; no expert conclusion was generated.",
             "## Supporting sources and detailed research limitations",
         ]
     )

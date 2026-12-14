@@ -62,7 +62,11 @@ def execution_output(crew, settings, search_settings, inputs=None):
     outcome = "failed"
     try:
         yield
-        outcome = "succeeded"
+        outcome = (
+            "completed_with_factual_fallback"
+            if any(getattr(t, "_factual_fallback", False) for t in crew.tasks)
+            else "succeeded"
+        )
         from projects.stock_picker.runtime_context import get_validated_result
 
         try:

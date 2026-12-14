@@ -101,18 +101,17 @@ class TestQualitativeNative(unittest.TestCase):
                     "reason": "OFFLINE fixture",
                 }
                 events = []
-                with (
-                    execution_activity(
-                        lambda kind, events=events, **data: events.append(kind)
-                    ),
-                    self.assertRaises(RuntimeError),
+                with execution_activity(
+                    lambda kind, events=events, **data: events.append(kind)
                 ):
-                    native_response(raw)
-                self.assertEqual(events, [])
+                    result, _ = native_response(raw)
+                judgment = result.companies[0].competitive_advantage
+                self.assertEqual(judgment.status, "UNVERIFIED")
+                self.assertIsNone(judgment.value)
         raw = payload()
         raw["companies"][0]["risk_profile"]["evidence_ids"] = []
-        with self.assertRaisesRegex(RuntimeError, "AVAILABLE needs collected evidence"):
-            native_response(raw)
+        result, _ = native_response(raw)
+        self.assertIsNone(result.companies[0].risk_profile.value)
 
     def test_bad_shape_and_missing_reason_remain_rejected(self):
         for modification in (
@@ -125,8 +124,12 @@ class TestQualitativeNative(unittest.TestCase):
             with self.subTest(modification=modification):
                 raw = payload()
                 raw["companies"][0]["competitive_advantage"].update(modification)
-                with self.assertRaises(RuntimeError):
-                    native_response(raw)
+                if "extra" in modification:
+                    with self.assertRaises(RuntimeError):
+                        native_response(raw)
+                else:
+                    result, _ = native_response(raw)
+                    self.assertIsNone(result.companies[0].competitive_advantage.value)
         raw = payload()
         raw["scores"] = {}
         with self.assertRaises(RuntimeError):

@@ -143,6 +143,8 @@ def replay_saved(directory):
                 )
             )
             assert passed, str(feedback)
+            from projects.stock_picker.runtime_context import publish_task_result
+            publish_task_result("generate_final_report", feedback.pydantic)
             report = get_validated_result("generate_final_report")
             assert not _validate_limitations(
                 report.research_limitations, caveats, "Report research_limitations"

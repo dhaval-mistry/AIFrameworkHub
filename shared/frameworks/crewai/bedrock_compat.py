@@ -16,7 +16,16 @@ class CompatibleBedrockLLM(BedrockCompletion):
         return super().supports_stop_words()
 
     def call(self, *args, **kwargs):
-        response = super().call(*args, **kwargs)
+        try:
+            response = super().call(*args, **kwargs)
+        except Exception as exc:
+            from projects.stock_picker.runtime_context import record_narrative_error
+
+            record_narrative_error(exc)
+            raise
+        from projects.stock_picker.runtime_context import clear_narrative_errors
+
+        clear_narrative_errors()
         model = kwargs.get("response_model") or getattr(self, "response_format", None)
         task = kwargs.get("from_task")
         stages = {

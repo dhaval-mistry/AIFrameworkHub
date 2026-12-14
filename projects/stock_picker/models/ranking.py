@@ -114,6 +114,15 @@ class HybridScoringResult(BaseModel):
 
 
 class QualitativeJudgment(StrictContract):
+    @model_validator(mode="before")
+    @classmethod
+    def prepare_judgments(cls, value):
+        from projects.stock_picker.services.research_validation import (
+            prepare_qualitative_payload,
+        )
+
+        return prepare_qualitative_payload(value)
+
     ticker: str
     competitive_advantage: ResearchParameter[StrictFloat]
     risk_profile: ResearchParameter[StrictFloat]

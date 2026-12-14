@@ -291,6 +291,8 @@ def replay_intel(directory, both_unknown=False):
                     )
                 )
                 assert passed, str(feedback)
+                from projects.stock_picker.runtime_context import publish_task_result
+                publish_task_result("rank_companies", feedback.pydantic)
                 ranking = get_validated_result("rank_companies")
                 narrative = ReportNarrative(
                     executive_summary="OFFLINE Intel replay, using saved research and simulated narrative.",
@@ -315,6 +317,8 @@ def replay_intel(directory, both_unknown=False):
                     )
                 )
                 assert passed, str(feedback)
+                from projects.stock_picker.runtime_context import publish_task_result
+                publish_task_result("generate_final_report", feedback.pydantic)
                 report = get_validated_result("generate_final_report")
                 assert report.ranking.model_dump() == ranking.model_dump()
                 assert (

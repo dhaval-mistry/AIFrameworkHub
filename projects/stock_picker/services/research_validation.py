@@ -243,3 +243,106 @@ def research_json_text(text):
     } <= set(value):
         raise ValueError("Not a research envelope.")
     return candidate[start:end]
+
+
+def prepare_qualitative_payload(raw):
+    """Reject an individual score, never its evidence obligations or other scores."""
+    from math import isfinite
+
+    from pydantic import StrictFloat
+
+    from projects.stock_picker.models.common import ResearchParameter
+    from projects.stock_picker.runtime_context import record_research_validation
+
+    if not isinstance(raw, dict):
+        return raw
+    data = deepcopy(raw)
+    issues = []
+
+    def reject(category, reason):
+        record_research_validation(
+            "qualitative",
+            raw,
+            [
+                {
+                    "action": "rejected",
+                    "path": category,
+                    "reason": reason,
+                    "original_json": json.dumps(raw, default=str),
+                }
+            ],
+        )
+        raise ValueError(f"{category}: {reason}")
+
+    for category in ("competitive_advantage", "risk_profile"):
+        original = data.get(category)
+        if not isinstance(original, dict) or set(original) - {
+            "status",
+            "value",
+            "reason",
+            "evidence_ids",
+        }:
+            reject(category, "Missing/malformed judgment or undefined fields.")
+        status = original.get("status")
+        ids = original.get("evidence_ids")
+        if not isinstance(status, str) or status not in {
+            "AVAILABLE",
+            "UNAVAILABLE",
+            "UNVERIFIED",
+        }:
+            reject(category, "Invalid availability status.")
+        if (
+            not isinstance(ids, list)
+            or any(not isinstance(k, str) or not k.strip() for k in ids)
+            or len(ids) != len(set(ids))
+        ):
+            reject(category, "Malformed evidence IDs.")
+        if original.get("reason") is not None and not isinstance(
+            original["reason"], str
+        ):
+            reject(category, "Malformed explanation type; expected text or null.")
+        candidate = deepcopy(original)
+        # Test the existing numerical cleanup without replacing it: its field
+        # validator still logs and preserves valid unknown judgments unchanged.
+        value = candidate.get("value")
+        if (
+            status != "AVAILABLE"
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+        ):
+            candidate["value"] = None
+        try:
+            parameter = ResearchParameter[StrictFloat].model_validate(candidate)
+            if not parameter.reason or not parameter.reason.strip():
+                raise ValueError("Missing qualitative explanation.")
+            if status == "AVAILABLE" and (
+                not isfinite(parameter.value) or not 0 <= parameter.value <= 100
+            ):
+                raise ValueError("Score must be finite and between 0 and 100.")
+        except ValueError as exc:
+            reason = (
+                "; ".join(e["msg"] for e in exc.errors(include_input=False))
+                if isinstance(exc, ValidationError)
+                else str(exc)
+            )
+            explanation = original.get("reason")
+            # Keep original textual references visible to authorization even
+            # when their associated score is rejected. Never launder citations.
+            if isinstance(explanation, str):
+                reason += " Original explanation: " + explanation
+            data[category] = {
+                "status": "UNVERIFIED",
+                "value": None,
+                "evidence_ids": ids,
+                "reason": "Python validation: " + reason,
+            }
+            issues.append(
+                {
+                    "action": "quarantined",
+                    "path": f"{raw.get('ticker', 'unknown')}.{category}",
+                    "reason": reason,
+                    "original_json": json.dumps(original, default=str),
+                }
+            )
+    record_research_validation("qualitative", raw, issues)
+    return data

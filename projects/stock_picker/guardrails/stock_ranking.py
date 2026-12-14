@@ -2,7 +2,6 @@
 
 from projects.stock_picker.runtime_context import (
     get_validated_result,
-    save_validated_result,
 )
 
 
@@ -20,11 +19,14 @@ def stock_ranking_guardrail(output):
             if output.pydantic is not None
             else RankingAnalysis.model_validate_json(output.raw)
         )
+        from projects.stock_picker.models.stock_picker_input import StockPickerInput
+        from projects.stock_picker.services.contract_scoring import validate_analysis
+
+        validate_analysis(StockPickerInput.from_approved(), result)
         StockScoringTool()._run(result.companies, result.analysis)
         approved = ContractScoringResult.model_validate(
             get_validated_result("hybrid_scoring").model_dump()
         )
-        save_validated_result("rank_companies", approved)
         # CrewAI accepts a complete TaskOutput. Supplying pydantic explicitly
         # prevents native export from asking an LLM to copy assembled fields.
         return True, output.model_copy(

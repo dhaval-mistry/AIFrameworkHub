@@ -15,6 +15,7 @@ from projects.stock_picker.runtime_context import (
 
 
 class ValidatedTask(Task):
+    _factual_fallback: bool = PrivateAttr(default=False)
     _research_description: str | None = PrivateAttr(default=None)
 
     def _execute_core(self, agent, context, tools):
@@ -24,11 +25,39 @@ class ValidatedTask(Task):
             "research_financials",
             "analyze_market",
             "evaluate_risks",
+            "rank_companies",
+            "generate_final_report",
         }:
-            from projects.stock_picker.runtime_context import publish_research_result
+            from projects.stock_picker.runtime_context import publish_task_result
 
-            publish_research_result(self.name, output.pydantic)
+            publish_task_result(self.name, output.pydantic)
         return output
+
+    def _invoke_guardrail_function(self, *args, **kwargs):
+        try:
+            return super()._invoke_guardrail_function(*args, **kwargs)
+        except Exception as exc:
+            from projects.stock_picker.runtime_context import (
+                NarrativeGenerationFailure,
+                rejected_narrative,
+            )
+
+            origin = exc.__traceback__
+            while origin.tb_next:
+                origin = origin.tb_next
+            # CrewAI 1.15.50 raises plain Exception on guard exhaustion. Match
+            # its actual raise boundary, not message text or queued events.
+            if (
+                self.name == "generate_final_report"
+                and type(exc) is Exception
+                and origin.tb_frame.f_code is Task._invoke_guardrail_function.__code__
+                and self.retry_count >= self.guardrail_max_retries
+                and rejected_narrative()
+            ):
+                raise NarrativeGenerationFailure(
+                    "Final narrative validation exhausted native retries."
+                ) from exc
+            raise
 
     def skip_if_no_companies(self):
         if self.name == "find_trending_companies":
@@ -121,6 +150,22 @@ class ValidatedTask(Task):
                 "Use only the authoritative structured input in the task description."
             )
             try:
+                if self.name == "generate_final_report":
+                    from projects.stock_picker.runtime_context import (
+                        NarrativeGenerationFailure,
+                        classified_narrative_error,
+                        narrative_failure_scope,
+                    )
+
+                    with narrative_failure_scope():
+                        try:
+                            return super().execute_sync(*args, **kwargs)
+                        except Exception as exc:
+                            if classified_narrative_error(exc):
+                                raise NarrativeGenerationFailure(
+                                    "Final narrative provider/schema retries exhausted."
+                                ) from exc
+                            raise
                 return super().execute_sync(*args, **kwargs)
             finally:
                 self.description = original

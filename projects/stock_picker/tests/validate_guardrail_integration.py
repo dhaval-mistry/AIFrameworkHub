@@ -18,6 +18,7 @@ from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.ranking import RankingAnalysis
 from projects.stock_picker.runtime_context import (
     get_validated_result,
+    publish_task_result,
     research_execution_scope,
 )
 
@@ -52,9 +53,11 @@ with research_execution_scope():
         )
     )
     assert success, str(result)
+    publish_task_result("rank_companies", result.pydantic)
     success, result = tasks["generate_final_report"].guardrail(output(narrative()))
     assert success, str(result)
     assert result.pydantic is not None
+    publish_task_result("generate_final_report", result.pydantic)
     saved = get_validated_result("generate_final_report").model_dump()
     malicious = narrative().model_dump()
     malicious["weighted_score"] = 0

@@ -27,16 +27,12 @@ QUANT = ("financial_strength", "growth_potential", "valuation")
 def score_research(inputs, analysis, minimum_coverage=60):
     if not 0 <= minimum_coverage <= 100:
         raise ValueError("Invalid minimum coverage.")
-    from .report_assembly import validate_narrative, validate_text_references
-
-    validate_narrative(analysis, inputs)
+    validate_analysis(inputs, analysis)
     identities = {c.ticker.upper(): c for c in inputs.discovery.companies}
     finances = {c.ticker.upper(): c for c in inputs.financial.companies}
     markets = {c.ticker.upper(): c for c in inputs.market.companies}
     risks = {c.ticker.upper(): c for c in inputs.risk.companies}
     judgments = {c.ticker.upper(): c for c in analysis.companies}
-    if len(judgments) != len(analysis.companies) or set(judgments) != set(identities):
-        raise ValueError("Analyst companies must match approved Discovery exactly.")
     candidates = []
     excluded = {}
     for ticker, identity in identities.items():
@@ -63,14 +59,6 @@ def score_research(inputs, analysis, minimum_coverage=60):
             ("risk_profile", risks[ticker]),
         ):
             parameter = getattr(judgment, category)
-            available = evidence_ids(
-                research, available_only=parameter.status == "AVAILABLE"
-            )
-            if not set(parameter.evidence_ids) <= available:
-                raise ValueError(
-                    f"{ticker}: Qualitative {category} must cite its approved research parameters."
-                )
-            validate_text_references(parameter.reason, available)
             scores[category] = (
                 parameter.value if parameter.status == "AVAILABLE" else None
             )
@@ -157,3 +145,32 @@ def score_research(inputs, analysis, minimum_coverage=60):
         analysis=analysis.analysis,
         qualitative_assessments=analysis.companies,
     )
+
+
+def validate_analysis(inputs, analysis):
+    """Preflight every identity/reference before any scoring invocation."""
+    from .report_assembly import validate_narrative, validate_text_references
+
+    validate_narrative(analysis, inputs)
+    expected = {c.ticker.upper() for c in inputs.discovery.companies}
+    received = [c.ticker.upper() for c in analysis.companies]
+    from .research_contracts import validate_company_scope
+
+    validate_company_scope(expected, received, "Ranking")
+    markets = {c.ticker.upper(): c for c in inputs.market.companies}
+    risks = {c.ticker.upper(): c for c in inputs.risk.companies}
+    for judgment in analysis.companies:
+        ticker = judgment.ticker.upper()
+        for category, research in (
+            ("competitive_advantage", markets[ticker]),
+            ("risk_profile", risks[ticker]),
+        ):
+            parameter = getattr(judgment, category)
+            available = evidence_ids(
+                research, available_only=parameter.status == "AVAILABLE"
+            )
+            if not set(parameter.evidence_ids) <= available:
+                raise ValueError(
+                    f"{ticker}: Qualitative {category} must cite its approved research parameters."
+                )
+            validate_text_references(parameter.reason, available)

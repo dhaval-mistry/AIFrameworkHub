@@ -50,6 +50,8 @@ def run_stock_picker(args: list[str]) -> None:
     print(
         "Stock Picker: no companies approved"
         if getattr(report, "status", None) == "no_companies_found"
+        else "Python factual report; AI-generated expert commentary unavailable"
+        if getattr(report, "report_mode", None) == "factual_fallback"
         else "Guardrail-approved Stock Picker report"
     )
     print(report.model_dump_json(indent=2))

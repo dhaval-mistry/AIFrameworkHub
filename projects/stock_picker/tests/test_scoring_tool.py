@@ -38,7 +38,7 @@ class TestStockScoringTool(unittest.TestCase):
             StockScoringTool().run(companies=[payload], analysis="Synthetic analysis")
 
     def test_duplicate_tickers(self):
-        with self.assertRaisesRegex(ValueError, "exactly"):
+        with self.assertRaisesRegex(ValueError, "duplicates="):
             StockScoringTool().run(
                 companies=[self.judgments[0]] * 2, analysis="Synthetic analysis"
             )

@@ -158,6 +158,7 @@ class RunArtifacts:
         self.approved, self.errors, self.events = {}, [], []
         self.outcome, self.failure = "running", None
         self.research_quality = {}
+        self.factual_fallback_generated = False
         self.status_report_available = False
         self.discovery_counts = None
         self.sequence = 0
@@ -193,14 +194,17 @@ class RunArtifacts:
                 self.research_quality.pop(name, None)
                 self.activity.approved.discard(name)
                 self.activity.failed_tasks.add(name)
-                target = self.path / OUTPUT_FILES[name]
-                if target.exists():
-                    history = self.path / "history"
-                    history.mkdir(exist_ok=True)
-                    self.sequence += 1
-                    target.replace(
-                        history / f"{self.sequence:03d}_unapproved_{target.name}"
-                    )
+                targets = [self.path / OUTPUT_FILES[name]]
+                if name == "generate_final_report":
+                    targets.append(self.path / "06_final_report.md")
+                for target in targets:
+                    if target.exists():
+                        history = self.path / "history"
+                        history.mkdir(exist_ok=True)
+                        self.sequence += 1
+                        target.replace(
+                            history / f"{self.sequence:03d}_unapproved_{target.name}"
+                        )
             self.activity.notice(kind, **data)
 
     def write_json(self, filename, value):
@@ -286,6 +290,19 @@ class RunArtifacts:
             raise ArtifactPersistenceError(
                 "Execution artifact persistence failed; inspect the run directory. Do not repeat paid research to recover files."
             )
+
+    def save_factual_report(self, report):
+        """Persist a Python fallback without forging native task approval."""
+        with self.lock:
+            self.write_json("06_final_report.json", report.model_dump(mode="json"))
+            (self.path / "06_final_report.md").write_text(
+                redact(report_markdown(report)), encoding="utf-8"
+            )
+            # Set availability only after both physical files exist successfully.
+            self.factual_fallback_generated = True
+            self.outcome = "completed_with_factual_fallback"
+            self.failure = report.narrative_failure
+            self.summary(None)
 
     def save_status_report(self, report):
         """Persist an expected no-results status, never a research approval."""
@@ -470,6 +487,7 @@ class RunArtifacts:
                 if e["type"] == "task_failed" and e.get("task_name") in OUTPUT_FILES
             )
         )
+        failed = list(dict.fromkeys([*failed, *sorted(self.activity.failed_tasks)]))
         self.write_json(
             "execution_summary.json",
             {
@@ -484,7 +502,9 @@ class RunArtifacts:
                 "configuration": self.configuration,
                 "research_inputs": self.inputs,
                 "completed_guardrail_tasks": completed,
-                "completed_tasks": sorted(self.activity.completed_tasks),
+                "completed_tasks": sorted(
+                    self.activity.completed_tasks - self.activity.failed_tasks
+                ),
                 "skipped_tasks": self.activity.skipped_tasks.copy(),
                 "discovery_counts": self.discovery_counts,
                 "status_report_available": self.status_report_available,
@@ -492,7 +512,10 @@ class RunArtifacts:
                 "tasks": tasks,
                 "approved_outputs": self.approved,
                 "research_quality": self.research_quality,
-                "final_report_available": "generate_final_report" in self.approved,
+                "final_report_available": "generate_final_report" in self.approved
+                or self.factual_fallback_generated,
+                "ai_narrative_available": "generate_final_report" in self.approved,
+                "factual_fallback_generated": self.factual_fallback_generated,
                 "failure_reason": self.failure,
                 "persistence_errors": self.errors,
                 "python_scoring_invocations": self.activity.scoring_calls,
@@ -617,7 +640,12 @@ def execution_artifacts(crew, settings, search_settings, inputs):
                                 reason="upstream_prerequisite_failed",
                             )
                 store.summary(crew)
-                store.activity.finish(store.outcome, store.approved, store.failure)
+                store.activity.finish(
+                    store.outcome,
+                    store.approved,
+                    store.failure,
+                    factual_fallback=store.factual_fallback_generated,
+                )
                 store.activity.write(
                     f"Total local duration {perf_counter() - store.clock:.3f} seconds"
                 )
@@ -654,11 +682,18 @@ def archive_run(directory: Path) -> Path:
         "skipped": skipped,
         "intentionally_not_produced": intentional,
         "status_report_available": summary.get("status_report_available", False),
+        "factual_fallback_generated": summary.get("factual_fallback_generated", False),
+        "ai_narrative_available": summary.get("ai_narrative_available", False),
         "interrupted": summary["outcome"] == "interrupted",
         "unavailable": [
             filename
             for name, filename in OUTPUT_FILES.items()
-            if name not in summary["approved_outputs"] and filename not in intentional
+            if name not in summary["approved_outputs"]
+            and filename not in intentional
+            and not (
+                name == "generate_final_report"
+                and summary.get("factual_fallback_generated")
+            )
         ]
         + (
             []

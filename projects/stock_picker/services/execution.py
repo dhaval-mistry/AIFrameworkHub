@@ -3,8 +3,10 @@
 from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.report import AssembledReport, NoCompaniesFoundReport
 from projects.stock_picker.runtime_context import (
+    NarrativeGenerationFailure,
     ResearchContext,
     drain_research_tasks,
+    emit_activity,
     get_validated_result,
     research_execution_scope,
 )
@@ -60,7 +62,41 @@ def execute_stock_picker(
             print("[stock-picker] AWS authentication preflight", flush=True)
             check_aws_authentication()
             print("[stock-picker] AWS authentication passed", flush=True)
-            crew.kickoff(inputs=prepared_inputs)
+            try:
+                crew.kickoff(inputs=prepared_inputs)
+            except NarrativeGenerationFailure:
+                # Ranking is published only after its entire native task has
+                # succeeded. Re-read current approvals; upstream invalidation
+                # must block fallback just as it blocks ordinary reporting.
+                import traceback
+
+                from projects.stock_picker.models.stock_picker_input import (
+                    StockPickerInput,
+                )
+
+                from .report_assembly import COMMENTARY_UNAVAILABLE, assemble_report
+
+                ranking = get_validated_result("rank_companies")
+                controlled = StockPickerInput.from_approved()
+                traceback.print_exc()
+                if store is not None:
+                    store.checkpoint()
+                fallback = assemble_report(
+                    controlled,
+                    ranking,
+                    None,
+                    requested_company_count=validated.company_count,
+                    narrative_failure=COMMENTARY_UNAVAILABLE,
+                )
+                if store is not None:
+                    store.save_factual_report(fallback)
+                crew.tasks[-1]._factual_fallback = True
+                emit_activity(
+                    "factual_fallback",
+                    stage="generate_final_report",
+                    reason=fallback.narrative_failure,
+                )
+                return fallback
 
             try:
                 discovery = get_validated_result("find_trending_companies")

@@ -17,6 +17,7 @@ from projects.stock_picker.models.ranking import RankingAnalysis
 from projects.stock_picker.models.report import ReportNarrative
 from projects.stock_picker.runtime_context import (
     get_validated_result,
+    publish_task_result,
     research_execution_scope,
 )
 from projects.stock_picker.tools.scoring_tool import (
@@ -58,12 +59,14 @@ class TestRankingAndReportGuardrails(unittest.TestCase):
     def approve(self):
         ok, feedback = ranking_guard(output(self.analysis))
         self.assertTrue(ok, str(feedback))
+        publish_task_result("rank_companies", feedback.pydantic)  # Simulated successful task completion.
         return get_validated_result("rank_companies")
 
     def test_python_assembly_and_report_store_without_model_conversion(self):
         ranking = self.approve()
         ok, feedback = report_guard(output(narrative()))
         self.assertTrue(ok, str(feedback))
+        publish_task_result("generate_final_report", feedback.pydantic)
         report = get_validated_result("generate_final_report")
         self.assertEqual(report.ranking.model_dump(), ranking.model_dump())
         self.assertIsNotNone(feedback.pydantic)
