@@ -45,8 +45,14 @@ class TestResearchContracts(unittest.TestCase):
                 type(model).model_validate(raw)
             raw = model.model_dump(mode="json")
             del raw["companies"][0][prefix + "01"]
-            with self.assertRaises(ValidationError):
-                type(model).model_validate(raw)
+            if stage == "discovery":
+                with self.assertRaises(ValidationError):
+                    type(model).model_validate(raw)
+            else:
+                recovered = type(model).model_validate(raw)
+                self.assertEqual(
+                    getattr(recovered.companies[0], prefix + "01").status, "UNVERIFIED"
+                )
 
     def test_unrelated_collected_source_does_not_prove_identity(self):
         from projects.stock_picker.runtime_context import record_collected_evidence
@@ -104,8 +110,9 @@ class TestResearchContracts(unittest.TestCase):
         for value in (True, "123", float("nan"), float("inf")):
             raw = model.model_dump()
             raw["companies"][0]["F01"]["value"] = value
-            with self.assertRaises(ValidationError):
-                type(model).model_validate(raw)
+            recovered = type(model).model_validate(raw)
+            self.assertIsNone(recovered.companies[0].F01.value)
+            self.assertEqual(recovered.companies[0].F01.status, "UNVERIFIED")
         for field, value in [
             ("period_end", model.companies[0].F01.period_end - timedelta(days=1)),
             ("basis", "non-GAAP"),
@@ -113,12 +120,12 @@ class TestResearchContracts(unittest.TestCase):
         ]:
             raw = model.model_dump()
             raw["companies"][0]["F03"][field] = value
-            with self.assertRaises(ValidationError):
-                type(model).model_validate(raw)
+            recovered = type(model).model_validate(raw)
+            self.assertIsNone(recovered.companies[0].F03.value)
         raw = model.model_dump()
         raw["companies"][0]["F08"]["measure"] = "operating_cash_flow"
-        with self.assertRaisesRegex(ValidationError, "free cash flow"):
-            type(model).model_validate(raw)
+        recovered = type(model).model_validate(raw)
+        self.assertIn("free cash flow", recovered.companies[0].F08.reason)
 
     def test_actuals_cannot_be_reclassified_as_forecasts(self):
         model = self.inputs.financial
@@ -128,8 +135,8 @@ class TestResearchContracts(unittest.TestCase):
                 status="UNAVAILABLE", value=None, reason="No actuals", evidence_ids=[]
             )
         raw["companies"][0]["F01"]["period_type"] = "forecast"
-        with self.assertRaisesRegex(ValidationError, "Reported actuals"):
-            type(model).model_validate(raw)
+        recovered = type(model).model_validate(raw)
+        self.assertIn("Reported actuals", recovered.companies[0].F01.reason)
 
     def test_invented_and_other_stage_ids_cannot_bypass_visibility(self):
         for ids in (["E99999"], self.inputs.risk.companies[0].R01.evidence_ids):

@@ -17,6 +17,19 @@ from projects.stock_picker.runtime_context import (
 class ValidatedTask(Task):
     _research_description: str | None = PrivateAttr(default=None)
 
+    def _execute_core(self, agent, context, tools):
+        output = super()._execute_core(agent, context, tools)
+        if self.name in {
+            "find_trending_companies",
+            "research_financials",
+            "analyze_market",
+            "evaluate_risks",
+        }:
+            from projects.stock_picker.runtime_context import publish_research_result
+
+            publish_research_result(self.name, output.pydantic)
+        return output
+
     def skip_if_no_companies(self):
         if self.name == "find_trending_companies":
             return None

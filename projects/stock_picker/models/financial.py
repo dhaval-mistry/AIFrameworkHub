@@ -141,90 +141,37 @@ class FinancialCompanyContract(StrictContract):
 
     @model_validator(mode="after")
     def compatible(self):
-        for key in ("F01", "F02", "F03", "F04", "F05", "F08", "F09"):
-            p = getattr(self, key)
-            if p.status == "AVAILABLE" and p.period_type not in {
-                "quarter",
-                "annual",
-                "TTM",
-            }:
-                raise ValueError(
-                    f"{key}: Reported actuals require a quarter, annual or TTM period, not a forecast/instant."
+        from projects.stock_picker.services.research_validation import (
+            financial_compatibility_errors,
+        )
+
+        errors = financial_compatibility_errors(
+            {
+                key: getattr(self, key)
+                for key in type(self).model_fields
+                if key != "ticker"
+            }
+        )
+        if errors:
+            raise ValueError(
+                "; ".join(
+                    f"{key}: {'; '.join(reasons)}" for key, reasons in errors.items()
                 )
-        if self.F10.status == "AVAILABLE" and self.F10.period_type not in {
-            "instant",
-            "TTM",
-        }:
-            raise ValueError(
-                "Trailing P/E needs a valuation instant or trailing period."
-            )
-        if self.F11.status == "AVAILABLE" and self.F11.period_type not in {
-            "instant",
-            "forecast",
-        }:
-            raise ValueError(
-                "Forward P/E needs a valuation instant or forecast period."
-            )
-        flows = [
-            getattr(self, k)
-            for k in ("F01", "F02", "F03", "F04", "F05", "F08", "F09")
-            if getattr(self, k).status == "AVAILABLE"
-        ]
-        if (
-            len(
-                {
-                    (x.period_start, x.period_end, x.period_type, x.basis, x.currency)
-                    for x in flows
-                }
-            )
-            > 1
-        ):
-            raise ValueError(
-                "Incompatible financial reporting periods, currency or GAAP basis."
-            )
-        if self.F08.status == "AVAILABLE" and self.F08.measure != "free_cash_flow":
-            raise ValueError(
-                "Operating cash flow cannot be substituted for free cash flow."
-            )
-        for key, unit in {
-            "F01": "millions",
-            "F02": "percent",
-            "F03": "millions",
-            "F04": "percent",
-            "F05": "percent",
-            "F06": "millions",
-            "F07": "millions",
-            "F08": "millions",
-            "F09": "per_share",
-            "F10": "ratio",
-            "F11": "ratio",
-        }.items():
-            item = getattr(self, key)
-            if item.status == "AVAILABLE" and item.unit != unit:
-                raise ValueError(f"{key}: incorrect unit; expected {unit}.")
-        balances = [
-            getattr(self, k)
-            for k in ("F06", "F07")
-            if getattr(self, k).status == "AVAILABLE"
-        ]
-        if len({(x.period_end, x.currency, x.basis) for x in balances}) > 1 or any(
-            x.period_type != "instant" for x in balances
-        ):
-            raise ValueError(
-                "Balance-sheet values must share an instant, currency and basis."
-            )
-        if flows and any(
-            (x.period_end, x.currency, x.basis)
-            != (flows[0].period_end, flows[0].currency, flows[0].basis)
-            for x in balances
-        ):
-            raise ValueError(
-                "Balance-sheet and statement periods must match for ratios."
             )
         return self
 
 
 class FinancialContract(StrictContract):
+    @model_validator(mode="before")
+    @classmethod
+    def prepare_parameters(cls, value):
+        # Bedrock invokes this before strict leaf validation, not only in guards.
+        from projects.stock_picker.services.research_validation import (
+            prepare_research_payload,
+        )
+
+        return prepare_research_payload(value, cls, "financial")
+
     research_date: date
     industry: str
     companies: list[FinancialCompanyContract]

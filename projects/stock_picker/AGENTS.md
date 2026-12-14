@@ -12,7 +12,7 @@ Teach the important concepts using practical examples. Add comments/docstrings e
 
 On `feature/stock-picker-sequential`, use five specialists and native sequential/asynchronous research with explicit dependencies, no manager or delegation. Main retains the old hierarchy. Preserve barrier,worker-draining,evidence-scope and artifact safety; no paid execution without separate approval. This supersedes the historical manager boundary below on this branch only.
 
-Phase 2A is implemented and offline-tested: approved zero-company Discovery produces a separate Python status report and skips downstream execution. Financial/Market/Risk require approved `company_tickers` plus search intents; do not bypass that scope with arbitrary queries. Research descriptions retain authoritative Discovery through native retries. Skipped receipts are not approved research. Phase 2B failure recovery and Phase 2C narrative fallback remain unimplemented.
+Phase 2A is implemented and offline-tested: approved zero-company Discovery produces a separate Python status report and skips downstream execution. Financial/Market/Risk require approved `company_tickers` plus search intents; do not bypass that scope with arbitrary queries. Research descriptions retain authoritative Discovery through native retries. Skipped receipts are not approved research. Phase 2B parameter preparation/quarantine and failure-safe publication are implemented/offline-tested: retain original diagnostics outside approved snapshots, never fabricate missing metadata or approve a failed task as unavailable research. Permanent agent failure blocks Ranking while successful siblings drain and persist. Phase 2C narrative fallback remains unimplemented.
 
 ## Preserve the current boundaries
 

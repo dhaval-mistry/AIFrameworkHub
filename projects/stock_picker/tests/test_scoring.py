@@ -7,7 +7,6 @@ from projects.stock_picker.models.ranking import (
     RankedCompany,
     ScoreBreakdown,
 )
-
 from projects.stock_picker.services.scoring import (
     calculate_weighted_score,
     rank_companies,

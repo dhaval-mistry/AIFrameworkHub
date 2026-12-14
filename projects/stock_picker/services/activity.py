@@ -39,7 +39,18 @@ class ActivityLog:
 
     def notice(self, kind, **data):
         actor = data.get("stage", "execution")
-        if kind == "task_skipped":
+        if kind == "research_validation":
+            for issue in data["diagnostics"]:
+                self.write(
+                    f"{issue['path']}: {issue['action'].upper()}; {issue['reason']}. Original retained in research_validation.jsonl; rejected values are not approved research.",
+                    actor,
+                )
+        elif kind == "research_publication_failed":
+            self.write(
+                "Task FAILED during publication; no approved research snapshot; Ranking remains blocked.",
+                actor,
+            )
+        elif kind == "task_skipped":
             with self.lock:
                 self.skipped_tasks[actor] = data["reason"]
             self.write(

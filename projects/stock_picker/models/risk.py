@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .common import ResearchParameter, ResearchSource, StrictContract
 
@@ -91,6 +91,16 @@ class RiskCompanyContract(StrictContract):
 
 
 class RiskContract(StrictContract):
+    @model_validator(mode="before")
+    @classmethod
+    def prepare_parameters(cls, value):
+        # Bedrock invokes this before strict leaf validation, not only in guards.
+        from projects.stock_picker.services.research_validation import (
+            prepare_research_payload,
+        )
+
+        return prepare_research_payload(value, cls, "risk")
+
     research_date: date
     industry: str
     companies: list[RiskCompanyContract]

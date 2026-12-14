@@ -120,7 +120,7 @@ def research_search(
     web = WebSearchSettings.from_environment()
     count = web.default_results if max_results is None else max_results
     if not isinstance(query, str) or not query.strip() or len(query) > 200:
-        raise ValueError("Search query must contain 1-200 characters.")
+        raise ValueError(f"Search query must contain 1-200 characters; received {len(query) if isinstance(query, str) else 0}. Select fewer approved company_tickers or a shorter targeted query; no request or budget reservation was made.")
     if type(count) is not int or not 1 <= count <= web.max_results:
         raise ValueError("Requested search results exceed the configured range.")
     context = get_research_context()

@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import traceback
 import unittest
 from collections import Counter
 from contextlib import ExitStack
@@ -40,7 +41,16 @@ from shared.environment import REPOSITORY_ROOT
 from shared.frameworks.crewai.bedrock_compat import CompatibleBedrockLLM
 
 
-def native_scope_run(directory, count, *, retry=False, bad_discovery=False):
+def native_scope_run(
+    directory,
+    count,
+    *,
+    retry=False,
+    bad_discovery=False,
+    transform=None,
+    callback_failure=None,
+    text_transform=None,
+):
     """Mock only transport/auth/date and seed synthetic *collected* extracts.
 
     No Agent.execute_task, LLM.call, Pydantic, task execution, guard or scoring
@@ -135,6 +145,8 @@ def native_scope_run(directory, count, *, retry=False, bad_discovery=False):
         ):
             gate.wait(timeout=20)  # Real worker overlap, not a timing guess.
         payload = models[title].model_dump(mode="json")
+        if transform is not None:
+            payload = transform(title, payload)
         if title == "DiscoveryContract" and bad_discovery:
             payload["industry"] = "Wrong industry"
         if title == "FinancialContract" and retry and attempt == 1:
@@ -145,7 +157,13 @@ def native_scope_run(directory, count, *, retry=False, bad_discovery=False):
             "output": {
                 "message": {
                     "role": "assistant",
-                    "content": [{"text": json.dumps(payload)}],
+                    "content": [
+                        {
+                            "text": text_transform(title, json.dumps(payload), attempt)
+                            if text_transform
+                            else json.dumps(payload)
+                        }
+                    ],
                 }
             },
             "stopReason": "end_turn",
@@ -170,6 +188,14 @@ def native_scope_run(directory, count, *, retry=False, bad_discovery=False):
         )
         crew, defaults = load_crew(REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc")
         crew.before_kickoff_callbacks = [initialize]
+        if callback_failure:
+
+            def fail_after_validation(_output):
+                raise RuntimeError("OFFLINE permanent post-validation callback failure")
+
+            next(
+                t for t in crew.tasks if t.name == callback_failure
+            ).callback = fail_after_validation
         stack.enter_context(
             patch("crewai.project.crew_loader.load_crew", return_value=(crew, defaults))
         )
@@ -188,13 +214,14 @@ def native_scope_run(directory, count, *, retry=False, bad_discovery=False):
                 side_effect=AssertionError("Native fixture must not search"),
             )
         )
-        error = None
+        error, error_trace = None, None
         try:
             result = execute_stock_picker(
                 {"industry": "Technology", "company_count": 2}
             )
         except Exception as exc:  # noqa: BLE001 - native guardrail exhaustion raises plain Exception; retain diagnostic evidence.
             result, error = None, str(exc)
+            error_trace = traceback.format_exc()
         crewai_event_bus.flush()
         for t in crew.tasks[1:4]:
             assert t._research_description is None
@@ -213,6 +240,7 @@ def native_scope_run(directory, count, *, retry=False, bad_discovery=False):
                 "actual_paid_calls": 0,
                 "attempts": dict(attempts),
                 "error": error,
+                "traceback": error_trace,
                 "calls": calls,
             },
             indent=2,

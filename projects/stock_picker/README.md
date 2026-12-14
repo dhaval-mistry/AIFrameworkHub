@@ -10,7 +10,7 @@ An educational equity research application using CrewAI1.15.50, AWS Bedrock Deep
 
 **Implemented/offline-tested:** fixed contracts, parallel research, coverage-aware Python scoring/report assembly, and Phase 1 configurable source groups, query reuse, clear search outcomes and Market freshness. Discovery prioritizes Stock Analysis, Yahoo Finance and Finviz; candidates still require collected identity evidence. See [source configuration](../../docs/GETTING_STARTED.md#search-settings).
 
-**Live evidence before Phase 1:** a targeted Intel run completed Ranking/Report and qualitative normalization. The subsequent full run approved zero Discovery companies; Financial/Risk failed and Stock Picker correctly stayed blocked. The new source policy has not been live-tested. Phase 2A now implements zero-company skipping/status reporting and typed company-scope enforcement (offline-tested). Phase 2B failure handling and Phase 2C report fallback remain unimplemented.
+**Live evidence before Phase 1:** a targeted Intel run completed Ranking/Report and qualitative normalization. The subsequent full run approved zero Discovery companies; Financial/Risk failed and Stock Picker correctly stayed blocked. The new source policy has not been live-tested. Phase 2A now implements zero-company skipping/status reporting and typed company-scope enforcement (offline-tested). Phase 2B parameter quarantine and failure-safe publication are implemented/offline-tested. Phase 2C report fallback remains unimplemented.
 
 ## Inputs and output
 
@@ -50,9 +50,9 @@ Each research task receives only Discovery and its own evidence. No sibling task
 
 Search uses configured domain/date filters and stage budgets. Python rejects unexpected provider domains,records original URL/title/content/publication metadata,and assigns unique E001-style IDs under a lock. Duplicate results within a stage reuse an ID. Research may cite its own IDs and approved Discovery citations,not unseen sibling evidence. The final report may cite evidence used in approved research.
 
-Each required parameter contains `status` (AVAILABLE / UNAVAILABLE / UNVERIFIED), typed `value`, `evidence_ids` and `reason`. AVAILABLE requires a meaningful value and collected evidence; unknown values must be null with a reason. Undefined or omitted parameters are rejected. Discovery has D01-D06, Financial F01-F11, Market M01-M07 and Risk R01-R07; see the exact descriptions in [crew.jsonc](crew.jsonc). An evidence-backed empty risk list means completed research found no material risk; it is distinct from unavailable research.
+Each required parameter contains `status` (AVAILABLE / UNAVAILABLE / UNVERIFIED), typed `value`, `evidence_ids` and `reason`. AVAILABLE requires a meaningful value and collected evidence; unknown values must be null with a reason. Undefined fields remain rejected. Omitted Financial/Market/Risk parameters become explicit UNVERIFIED/null entries with a Python validation reason; omitted Discovery fields remain errors. Discovery has D01-D06, Financial F01-F11, Market M01-M07 and Risk R01-R07; see the exact descriptions in [crew.jsonc](crew.jsonc). An evidence-backed empty risk list means completed research found no material risk; it is distinct from unavailable research.
 
-Financial values carry period, publication date, currency, unit and GAAP basis. Incompatible periods/bases and explicitly mislabeled operating cash flow are rejected. Ambiguous metrics must be UNVERIFIED, not estimated. Evidence provenance and declared consistency do not independently prove every financial claim.
+Financial values carry period, publication date, currency, unit and GAAP basis. Incompatible periods/bases and explicitly mislabeled operating cash flow are quarantined from approved financial values. Ambiguous flow groups are excluded together rather than choosing a reporting period. Ambiguous metrics must be UNVERIFIED, not estimated. Evidence provenance and declared consistency do not independently prove every financial claim.
 
 Python constructs [StockPickerInput](models/stock_picker_input.py) from the four approved snapshots. Stock Picker receives this closed structure, not concatenated raw agent outputs. It has no tools, searches or delegation. Its two qualitative judgments must cite AVAILABLE Market/Risk parameters. The report narrative cannot introduce new evidence IDs or URLs.
 
@@ -70,7 +70,7 @@ Only identical available-category sets share a ranking group, with ticker tie-br
 
 Ranking's LLM returns only qualitative judgments/analysis; Final Report's LLM returns only analytical narrative. Python supplies identities, numbers, sources, coverage, exclusions and derived missing-data summaries. A completed native `TaskOutput` prevents a second LLM conversion. Protected saves still refuse scoring after Ranking approval. No verbatim limitation-copying task remains.
 
-Qualitative numeric values marked UNAVAILABLE/UNVERIFIED are discarded to null before native Bedrock Pydantic validation. Only competitive advantage and risk profile receive this cleanup; global research contracts stay strict. Status, reason and evidence IDs are preserved, and activity.log labels the discarded value as cleanup, not approval. Invalid AVAILABLE scores and unauthorized evidence still fail. This correction is offline-tested through the installed Bedrock parser and was observed in the targeted Intel live run; the Phase 1 source changes remain offline-only.
+Qualitative numeric values marked UNAVAILABLE/UNVERIFIED are discarded to null before native Bedrock Pydantic validation. The global parameter contract stays strict; research output envelopes now apply the separately approved Phase 2B preparation described below. Status, reason and evidence IDs are preserved, and activity.log labels the discarded value as cleanup, not approval. Invalid AVAILABLE scores and unauthorized evidence still fail. This correction is offline-tested through the installed Bedrock parser and was observed in the targeted Intel live run; the Phase 1 source changes remain offline-only.
 
 ## Activity and artifacts
 
@@ -82,7 +82,11 @@ Existing persistence synchronously saves approved snapshots,retains partial resu
 
 Study [crew.jsonc](crew.jsonc),[ValidatedTask](workflow.py),[runtime state](runtime_context.py),[search policy](research_search.py),then [activity formatting](services/activity.py). Native CrewAI owns execution/retries/context copies. Python owns approval gates,worker draining,dependency invalidation,evidence provenance,scoring and persistence. File formatting and ZIP packaging are supporting code.
 
-**Next, only with approval:** Phase 2B planning for centralized validation and native failure handling. Phase 2A adds no failed-agent recovery or narrative fallback. Its native transport verification uses synthetic responses and collected fixtures, not paid execution. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
+Study [research preparation](services/research_validation.py) next: before-model hooks run inside native Bedrock validation. Explicit unknown values are cleared while preserving status/reason/IDs. Invalid known parameters become UNVERIFIED/null with diagnostic reasons; valid parameters survive. Guards enforce company scope and collected evidence and quarantine unsupported parameters, never approving their discarded citations. `research_validation.jsonl` preserves original rejected values and diagnostics; `activity.log` explains each action. No dates, currency, units or facts are guessed.
+
+Research guards return complete TaskOutput objects to avoid another conversion call. The native worker publishes only after its callbacks/export succeed, before resolving its Future. Permanent task/transport failures never become approved unavailable research: Ranking stays blocked, siblings finish safely and their successful results remain. Summaries distinguish research quality from technical task failure. One clear JSON object can lose its prose/fence wrapper; malformed or ambiguous answers remain native errors under existing retry limits.
+
+**Next, only with approval:** Phase 2C planning. No deterministic narrative fallback is implemented. Native transport verification uses synthetic responses and collected fixtures, plus saved failure scenarios, not paid execution. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
 
 ## Requirement traceability
 

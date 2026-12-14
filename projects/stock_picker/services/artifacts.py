@@ -157,6 +157,7 @@ class RunArtifacts:
         self.configuration, self.inputs = configuration, inputs
         self.approved, self.errors, self.events = {}, [], []
         self.outcome, self.failure = "running", None
+        self.research_quality = {}
         self.status_report_available = False
         self.discovery_counts = None
         self.sequence = 0
@@ -170,6 +171,37 @@ class RunArtifacts:
             },
         )
         self.summary(None)
+
+    def notice(self, kind, **data):
+        """Share existing artifact lock; diagnostic records never become research."""
+        with self.lock:
+            if kind == "research_validation":
+                try:
+                    with (self.path / "research_validation.jsonl").open(
+                        "a", encoding="utf-8"
+                    ) as stream:
+                        stream.write(redact(json.dumps(data, default=_json)) + "\n")
+                        stream.flush()
+                except (OSError, TypeError, ValueError) as exc:
+                    # Do not provoke an LLM retry from native model validation.
+                    self.errors.append(f"Validation diagnostics: {type(exc).__name__}")
+            elif kind == "research_publication":
+                self.checkpoint()
+            elif kind == "research_publication_failed":
+                name = data["stage"]
+                self.approved.pop(name, None)
+                self.research_quality.pop(name, None)
+                self.activity.approved.discard(name)
+                self.activity.failed_tasks.add(name)
+                target = self.path / OUTPUT_FILES[name]
+                if target.exists():
+                    history = self.path / "history"
+                    history.mkdir(exist_ok=True)
+                    self.sequence += 1
+                    target.replace(
+                        history / f"{self.sequence:03d}_unapproved_{target.name}"
+                    )
+            self.activity.notice(kind, **data)
 
     def write_json(self, filename, value):
         # Atomic replacement inside a unique run; previous runs are never touched.
@@ -196,10 +228,31 @@ class RunArtifacts:
                             history / f"{self.sequence:03d}_{OUTPUT_FILES[old]}"
                         )
                         self.approved.pop(old)
+                        self.research_quality.pop(old, None)
                         if old == "generate_final_report":
                             (self.path / "06_final_report.md").unlink(missing_ok=True)
                 self.write_json(OUTPUT_FILES[name], result.model_dump(mode="json"))
                 self.approved[name] = datetime.now(UTC).isoformat()
+                if name in {"research_financials", "analyze_market", "evaluate_risks"}:
+                    from .research_contracts import parameters
+
+                    items = [
+                        p for c in result.companies for p in parameters(c).values()
+                    ]
+                    available = sum(p.status == "AVAILABLE" for p in items)
+                    quarantined = sum(
+                        (p.reason or "").startswith("Python validation:") for p in items
+                    )
+                    self.research_quality[name] = {
+                        "available": available,
+                        "unknown": len(items) - available,
+                        "quarantined": quarantined,
+                        "data_status": "no_usable_parameters"
+                        if not available
+                        else "validated_with_quarantine"
+                        if quarantined
+                        else "validated",
+                    }
                 if name == "generate_final_report":
                     (self.path / "06_final_report.md").write_text(
                         redact(report_markdown(result)), encoding="utf-8"
@@ -438,6 +491,7 @@ class RunArtifacts:
                 "failed_tasks": failed,
                 "tasks": tasks,
                 "approved_outputs": self.approved,
+                "research_quality": self.research_quality,
                 "final_report_available": "generate_final_report" in self.approved,
                 "failure_reason": self.failure,
                 "persistence_errors": self.errors,
@@ -522,7 +576,7 @@ def execution_artifacts(crew, settings, search_settings, inputs):
         stack.enter_context(redirect_stdout(_Tee(sys.stdout, stream, store.lock)))
         stack.enter_context(redirect_stderr(_Tee(sys.stderr, stream, store.lock)))
         stack.enter_context(validated_result_persistence(store.save))
-        stack.enter_context(execution_activity(store.activity.notice))
+        stack.enter_context(execution_activity(store.notice))
         for kind in EVENT_TYPES:
             crewai_event_bus.on(kind)(store.event)
         try:

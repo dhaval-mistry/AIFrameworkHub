@@ -1,5 +1,6 @@
 """Closed research contracts and evidence checks, independent of CrewAI."""
 
+import json
 import re
 from collections import Counter
 from datetime import timedelta
@@ -70,13 +71,19 @@ def missing_information(research):
     ]
 
 
-def validate_research(result, stage):
+def validate_research(result, stage, *, recover=False):
     context = get_research_context()
     if (
         result.research_date != context.current_date
         or result.industry.casefold() != context.industry.casefold()
     ):
         raise ValueError("Incorrect research date or industry.")
+    if stage == "discovery" and any(
+        not isinstance(c.ticker, str) or not c.ticker.strip() for c in result.companies
+    ):
+        raise ValueError(
+            "D02: Company identity requires collected evidence; return fewer companies."
+        )
     tickers = [c.ticker.upper() for c in result.companies]
     if stage == "discovery" and (
         len(tickers) != len(set(tickers)) or any(not t.strip() for t in tickers)
@@ -128,7 +135,49 @@ def validate_research(result, stage):
         visible = evidence_ids(discovery)
     if stage == "market" and result.news_days != context.news_days:
         raise ValueError("Incorrect news lookback period.")
-    for key in evidence_ids(result):
+    for c in result.companies:
+        for name, parameter in parameters(c).items():
+            try:
+                validate_parameter(parameter, stage, name, visible, context)
+            except ValueError as exc:
+                if not recover or stage == "discovery":
+                    raise ValueError(f"{c.ticker}.{name}: {exc}") from exc
+                from projects.stock_picker.runtime_context import (
+                    record_research_validation,
+                )
+                from projects.stock_picker.services.research_validation import (
+                    unknown_parameter,
+                )
+
+                # Invalid evidence is not promoted into a limitation citation.
+                # Retain its original IDs/value only in non-approved diagnostics.
+                reason = str(exc)
+                raw = parameter.model_dump(mode="json")
+                record_research_validation(
+                    stage,
+                    raw,
+                    [
+                        {
+                            "action": "quarantined",
+                            "path": f"{c.ticker}.{name}",
+                            "reason": reason,
+                            "original_json": json.dumps(raw),
+                        }
+                    ],
+                )
+                setattr(
+                    c,
+                    name,
+                    type(parameter).model_validate(
+                        unknown_parameter(type(parameter), reason)
+                    ),
+                )
+    return result
+
+
+def validate_parameter(parameter, stage, name, visible, context):
+    """One contextual policy for strict validation and parameter quarantine."""
+    for key in evidence_ids(parameter):
         record = resolve_evidence(key)
         if record["stage"] != stage and key not in visible:
             raise ValueError(
@@ -139,55 +188,84 @@ def validate_research(result, stage):
         )
         if date and date > context.current_date:
             raise ValueError(f"Rejected citation {key}: future-dated source.")
-    for c in result.companies:
         if stage == "market":
             from projects.stock_picker.config import StockPickerSettings
 
-            background_age = (
+            background = name in {"M03", "M04", "M05"}
+            age = (
                 StockPickerSettings.from_environment().market_background_max_age_days
+                if background
+                else context.news_days
             )
-            for name, parameter in parameters(c).items():
-                age = (
-                    background_age
-                    if name in {"M03", "M04", "M05"}
-                    else context.news_days
+            if date and date < context.current_date - timedelta(days=age):
+                raise ValueError(
+                    f"Rejected citation {key}: outside {'background' if background else 'news'} window for {name}."
                 )
-                for key in evidence_ids(parameter):
-                    record = resolve_evidence(key)
-                    date = publication_date(
-                        record.get("publishedAt") or record.get("published_date")
-                    )
-                    # Search purpose cannot authorize an older citation for a
-                    # recent parameter, including evidence nested in M02 events.
-                    if date and date < context.current_date - timedelta(days=age):
-                        raise ValueError(
-                            f"Rejected citation {key}: outside {'background' if name in {'M03', 'M04', 'M05'} else 'news'} window for {name}."
-                        )
-                    if date is None and parameter.status == "AVAILABLE":
-                        raise ValueError(
-                            f"{name}: AVAILABLE Market evidence needs a publication date to establish freshness."
-                        )
-        if stage == "financial":
-            for key, p in parameters(c).items():
-                if p.status == "AVAILABLE" and (
-                    (
-                        p.period_type != "forecast"
-                        and p.period_end > context.current_date
-                    )
-                    or p.publication_date > context.current_date
-                ):
-                    raise ValueError(f"{key}: Future financial reporting date.")
-        if stage == "market" and c.M02.status == "AVAILABLE":
-            for event in c.M02.value:
-                if event.event_date is None:
-                    if not event.date_reason:
-                        raise ValueError(
-                            "Missing event date requires a disclosed reason."
-                        )
-                elif (
-                    not context.current_date - timedelta(days=context.news_days)
-                    <= event.event_date
-                    <= context.current_date
-                ):
-                    raise ValueError("Event date outside requested lookback period.")
-    return result
+            if date is None and parameter.status == "AVAILABLE":
+                raise ValueError(
+                    f"{name}: AVAILABLE Market evidence needs a publication date to establish freshness."
+                )
+    if (
+        stage == "financial"
+        and parameter.status == "AVAILABLE"
+        and (
+            (
+                parameter.period_type != "forecast"
+                and parameter.period_end > context.current_date
+            )
+            or parameter.publication_date > context.current_date
+        )
+    ):
+        raise ValueError(f"{name}: Future financial reporting date.")
+    if stage == "market" and name == "M02" and parameter.status == "AVAILABLE":
+        for event in parameter.value:
+            if event.event_date is None:
+                if not event.date_reason:
+                    raise ValueError("Missing event date requires a disclosed reason.")
+            elif (
+                not context.current_date - timedelta(days=context.news_days)
+                <= event.event_date
+                <= context.current_date
+            ):
+                raise ValueError("Event date outside requested lookback period.")
+
+
+def validate_research_output(output, stage, model):
+    """Return a complete TaskOutput: native CrewAI need not re-export with an LLM.
+
+    Validation does not publish approval. The native task worker publishes only
+    after its remaining callbacks and exports have succeeded.
+    """
+    from projects.stock_picker.services.research_validation import research_json_text
+
+    try:
+        if output.pydantic is not None:
+            result = model.model_validate(output.pydantic.model_dump())
+        else:
+            result = model.model_validate_json(research_json_text(output.raw))
+        validate_research(result, stage, recover=True)
+        result = model.model_validate(result.model_dump())
+        validate_research(result, stage)
+        return True, output.model_copy(
+            update={
+                "raw": result.model_dump_json(),
+                "pydantic": result,
+                "json_dict": None,
+            }
+        )
+    except (ValueError, RuntimeError) as exc:
+        from projects.stock_picker.runtime_context import record_research_validation
+
+        record_research_validation(
+            stage,
+            output.raw,
+            [
+                {
+                    "action": "rejected",
+                    "path": "output",
+                    "reason": str(exc),
+                    "original_json": output.raw,
+                }
+            ],
+        )
+        return False, str(exc)

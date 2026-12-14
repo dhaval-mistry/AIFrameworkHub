@@ -1,10 +1,9 @@
 
 """Deterministic scoring logic independent of AI frameworks."""
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
-from ..models.ranking import ScoreBreakdown, RankedCompany
-
+from ..models.ranking import RankedCompany, ScoreBreakdown
 
 # Centralized business rules for weighted stock evaluation.
 SCORE_WEIGHTS = {

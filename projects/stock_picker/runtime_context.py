@@ -62,6 +62,7 @@ def initialize_research_context(inputs: dict) -> dict:
         ({name: 0 for name in ("discovery", "financial", "market", "risk")}, Lock(), {})
     )
     _validated_results.set(({}, {}, RLock()))
+    _validation_records.set((set(), RLock()))
 
     # Preserve the original inputs for CrewAI task interpolation.
     return inputs
@@ -88,6 +89,7 @@ def research_execution_scope() -> Iterator[None]:
     search_token = _search_usage.set(None)
     futures_token = _research_futures.set([])
     activity_token = _activity_writer.set(None)
+    validation_token = _validation_records.set(None)
 
     try:
         yield
@@ -95,6 +97,7 @@ def research_execution_scope() -> Iterator[None]:
         with drain_research_tasks():
             pass
         _activity_writer.reset(activity_token)
+        _validation_records.reset(validation_token)
         _research_futures.reset(futures_token)
         _validated_results.reset(results_token)
         _research_context.reset(context_token)
@@ -451,3 +454,53 @@ def emit_activity(kind, **data):
     writer = _activity_writer.get()
     if writer:
         writer(kind, **data)
+
+
+_validation_records: ContextVar[tuple | None] = ContextVar(
+    "research_validation_records", default=None
+)
+
+
+def record_research_validation(stage, raw, issues):
+    """Retain rejected originals outside approved snapshots; deduplicate revalidation."""
+    import hashlib
+    import json
+
+    if not issues:
+        return
+    original = json.dumps(raw, default=str, sort_keys=True)
+    identity = hashlib.sha256(
+        (stage + original + json.dumps(issues, sort_keys=True)).encode()
+    ).hexdigest()
+    state = _validation_records.get()
+    if state is None:
+        return
+    seen, lock = state
+    with lock:
+        if identity in seen:
+            return
+        seen.add(identity)
+        emit_activity(
+            "research_validation",
+            stage=stage,
+            record_id=identity,
+            original_raw_json=original,
+            diagnostics=issues,
+        )
+
+
+def publish_research_result(name, result):
+    """Publish inside the native worker, after callbacks but before its Future resolves.
+
+    A guard passing is not task completion: native callbacks/export can still fail.
+    Publication failures also fail closed rather than exposing partial approvals.
+    """
+    try:
+        save_validated_result(name, result)
+        emit_activity("research_publication", stage=name)
+    except BaseException:
+        results, _, lock = _validated_results.get()
+        with lock:
+            results.pop(name, None)
+        emit_activity("research_publication_failed", stage=name)
+        raise

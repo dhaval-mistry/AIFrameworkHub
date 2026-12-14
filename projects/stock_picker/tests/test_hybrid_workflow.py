@@ -392,7 +392,7 @@ def mocked_run(
         for task in crew.tasks[1:4]:
 
             def complete(output, name=task.name):
-                get_validated_result(name)
+                assert output.pydantic is not None  # Validation precedes task publication.
                 note(name, "guard_approved")
                 approved[name].set()
 

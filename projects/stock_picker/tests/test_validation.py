@@ -13,7 +13,6 @@ from projects.stock_picker.services.validation import (
     validate_company_discovery,
 )
 
-
 # Use a fixed date so tests produce consistent results.
 RESEARCH_DATE = date(2026, 12, 7)
 
