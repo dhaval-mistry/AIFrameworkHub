@@ -8,7 +8,7 @@ from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdo
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
-from time import perf_counter
+from time import perf_counter, sleep
 from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -215,7 +215,17 @@ class RunArtifacts:
             redact(json.dumps(value, indent=2, default=_json, ensure_ascii=False)),
             encoding="utf-8",
         )
-        temporary.replace(target)
+        # Windows scanners/readers can briefly deny atomic replacement. Retry
+        # this filesystem operation only, never the task or a paid model call.
+        # Persistent/other permission faults still reach the normal checkpoint.
+        for attempt in range(3):
+            try:
+                temporary.replace(target)
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in {5, 32} or attempt == 2:
+                    raise
+                sleep(0.05)
 
     def save(self, name, result, invalidated=()):
         """Called directly by successful snapshot saves, never by event threads."""

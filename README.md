@@ -20,7 +20,7 @@ flowchart LR
     S --> O[Approved Final Report]
 ```
 
-Research runs concurrently through native CrewAI asynchronous tasks. Python validates fixed research contracts and collected evidence, quarantines invalid parameters with retained diagnostics, calculates coverage-aware rankings, assembles the report and retains local JSON, technical logs and a readable `activity.log`. A Python factual report can preserve approved results when final AI commentary fails, with an explicit fallback status. Offline mocked execution verifies the lifecycle; **no new live success or research accuracy is claimed**.
+Research runs concurrently through native CrewAI asynchronous tasks. Python validates fixed research contracts and collected evidence, quarantines invalid parameters with retained diagnostics, calculates coverage-aware rankings, assembles the report and retains local JSON, technical logs and a readable `activity.log`. A Python factual report can preserve approved results when final AI commentary fails, with an explicit fallback status. Native mocked search-to-report execution verifies tools, contracts, guards and scoring from empty evidence/approval state; **no new live success or research accuracy is claimed**.
 
 ## Explore
 

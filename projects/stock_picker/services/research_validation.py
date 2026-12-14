@@ -149,6 +149,10 @@ def prepare_research_payload(raw, model, stage):
             value = deepcopy(original)
             if (
                 isinstance(value, dict)
+                # Only recognized string statuses authorize normalization.
+                # Lists/dicts must reach strict validation and diagnostics,
+                # rather than crashing set membership before quarantine.
+                and isinstance(value.get("status"), str)
                 and value.get("status") in {"UNAVAILABLE", "UNVERIFIED"}
                 and value.get("value") is not None
             ):

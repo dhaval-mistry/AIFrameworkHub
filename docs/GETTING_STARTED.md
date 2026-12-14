@@ -54,6 +54,8 @@ Inspect tests/scripts before execution. Existing root/project suites and both va
 
 Verification here blocks external network and AWS subprocess calls; Windows internal loopback is allowed. Workspace-local `CREWAI_STORAGE_DIR` and pytest temporary directories avoid sandbox restrictions on user storage. Tests use barriers/events to prove native research overlap and safe failure cleanup, not only elapsed sleeps. Native dependency deprecation warnings are reported, not suppressed through package upgrades.
 
+`tests/test_phase3.py` adds native search-to-report verification using mocked AWS Converse, CLI search and STS transport only. It blocks external sockets, uses a key-free fixture profile and starts with empty evidence/approval state through the real initialization callback. Keep the configured DeepSeek model; the harness refuses another provider instead of risking live requests. No root credentials or source settings are changed. Mocked token totals and independent scoring checks are not AWS billing or factual financial validation.
+
 ## Local execution artifacts
 
 Enable `STOCK_PICKER_VERBOSE=true`, `STOCK_PICKER_SAVE_OUTPUTS=true` and `STOCK_PICKER_OUTPUT_DIR=outputs/stock_picker` for future authorized live reviews. Output directories are unique UTC timestamp/UUID children; relative paths resolve at the repository root. Default outputs, actual `.env`, caches and environments are ignored by Git. Custom output directories need their own ignore rule.

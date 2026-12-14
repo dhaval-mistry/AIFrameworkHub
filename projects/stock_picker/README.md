@@ -90,7 +90,11 @@ Ranking and normal Final Report publication now follow successful native task co
 
 If narrative generation exhausts native retries after successful approved Ranking, Python can return `report_mode=factual_fallback`, with `narrative=null` and `narrative_status=unavailable`. All approved facts, scores, comparison groups, sources and limitations remain. The report clearly discloses unavailable AI commentary. Overall status is `completed_with_factual_fallback`; the native narrative task remains failed. Research/Ranking failure, cancellation, callback/storage failure and unclassified code errors do not permit fallback.
 
-**Next, only with approval:** Phase 3 comprehensive offline regression. Preserve its backlog: malformed parameter status types, native search-tool-to-JSON handling, complete mocked search-to-report without seeded approvals/evidence, financial quarantine boundaries, and all zero-company/permanent-failure cases. Native transport verification uses synthetic responses and collected fixtures, plus saved failure scenarios, not paid execution. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
+**Phase 3 implemented/offline-tested:** [native search-to-report fixtures](tests/phase3_native_fixtures.py) use actual agents, tools, normal initialization, Bedrock processing, contracts, guards and Python scoring. Only AWS transport is mocked; no evidence or research approval is seeded. Multiple tool calls, preferred/fallback retrieval, empty/provider failures, scope retries and blocked searches are exercised. Native malformed-status tests corrected an unhashable-status normalization error; global contracts remain strict. Windows atomic file replacement now retries a transient sharing/access error at most three times, without rerunning a task or model call; persistent storage faults still stop execution.
+
+Independent score calculations, financial quarantine boundaries, parallel barriers, partial/zero discovery and permanent failures are covered alongside the existing suites. Mock token accounting is checked per call; CrewAI aggregate counters remain explicitly non-billing metrics. No new live behavior or financial truth is claimed.
+
+**Next, only with approval:** Phase 4 controlled live validation. Existing search budgets are enforced, but there is no atomic per-run LLM-call ceiling. A live plan must resolve that control before treating a numeric call ceiling as guaranteed. No paid calls are authorized by offline validation.
 
 ## Requirement traceability
 
