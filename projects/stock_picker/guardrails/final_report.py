@@ -1,6 +1,7 @@
 """Active closed-contract guardrail. Historical v1 adapters live only in tests."""
 
 from projects.stock_picker.runtime_context import (
+    get_research_context,
     get_validated_result,
     save_validated_result,
 )
@@ -22,6 +23,7 @@ def final_report_guardrail(output):
             StockPickerInput.from_approved(),
             get_validated_result("rank_companies"),
             result,
+            requested_company_count=get_research_context().company_count,
         )
         save_validated_result("generate_final_report", approved)
         # CrewAI accepts a complete TaskOutput. Supplying pydantic explicitly

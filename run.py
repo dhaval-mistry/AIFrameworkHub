@@ -47,7 +47,11 @@ def run_stock_picker(args: list[str]) -> None:
             f"Stock Picker execution failed ({type(exc).__name__}); "
             "no approved report was returned. Check configuration and retry."
         ) from exc
-    print("Guardrail-approved Stock Picker report")
+    print(
+        "Stock Picker: no companies approved"
+        if getattr(report, "status", None) == "no_companies_found"
+        else "Guardrail-approved Stock Picker report"
+    )
     print(report.model_dump_json(indent=2))
 
 

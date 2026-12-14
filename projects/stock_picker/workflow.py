@@ -1,23 +1,80 @@
 """Small native Task adapter for approval gates and safe async cleanup."""
 
+from concurrent.futures import Future
+
 from crewai import Task
+from crewai.tasks.task_output import TaskOutput
+from pydantic import PrivateAttr
 
 from projects.stock_picker.runtime_context import (
+    emit_activity,
+    get_research_context,
     get_validated_result,
     register_research_future,
 )
 
 
 class ValidatedTask(Task):
+    _research_description: str | None = PrivateAttr(default=None)
+
+    def skip_if_no_companies(self):
+        if self.name == "find_trending_companies":
+            return None
+        discovery = get_validated_result("find_trending_companies")
+        if discovery.companies:
+            return None
+        # A raw receipt is not a schema-approved research snapshot. Native Crew
+        # can finalize using the real Discovery output without running agents.
+        emit_activity("task_skipped", stage=self.name, reason="no_approved_companies")
+        return TaskOutput(
+            description=self.description,
+            raw="",
+            agent=self.agent.role if self.agent else "",
+        )
+
+    def bind_research_input(self):
+        if self.name not in {"research_financials", "analyze_market", "evaluate_risks"}:
+            return
+        discovery = get_validated_result("find_trending_companies")
+        self._research_description = self.description
+        self.description += (
+            "\nAuthoritative approved Discovery (only company scope, also on retries):\n"
+            + discovery.model_dump_json()
+            + f"\nRequested companies: {get_research_context().company_count}; approved: {len(discovery.companies)}."
+            + "\nEvery approved company needs an output row; unknown parameters stay null. "
+            "Rejected output and retry feedback never authorize different companies."
+        )
+
+    def restore_research_input(self, _future=None):
+        if self._research_description is not None:
+            self.description = self._research_description
+            self._research_description = None
+
     def execute_async(self, *args, **kwargs):
         # CrewAI 1.15.50 copies the current ContextVars into its native worker.
         # Check the service scope before spawning any background work.
         register_research_future()
-        future = super().execute_async(*args, **kwargs)
+        skipped = self.skip_if_no_companies()
+        if skipped is not None:
+            future = Future()
+            future.set_result(skipped)
+        else:
+            self.bind_research_input()
+            try:
+                future = super().execute_async(*args, **kwargs)
+            except BaseException:
+                self.restore_research_input()
+                raise
+            # execute_async returns before its worker has used the description.
+            # Restore only after native execution AND its guard retries finish.
+            future.add_done_callback(self.restore_research_input)
         register_research_future(future)
         return future
 
     def execute_sync(self, *args, **kwargs):
+        skipped = self.skip_if_no_companies()
+        if skipped is not None:
+            return skipped
         if self.name == "rank_companies":
             for name in (
                 "find_trending_companies",
@@ -54,4 +111,8 @@ class ValidatedTask(Task):
                 return super().execute_sync(*args, **kwargs)
             finally:
                 self.description = original
-        return super().execute_sync(*args, **kwargs)
+        self.bind_research_input()
+        try:
+            return super().execute_sync(*args, **kwargs)
+        finally:
+            self.restore_research_input()

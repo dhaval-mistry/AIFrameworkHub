@@ -40,7 +40,7 @@ def validate_narrative(narrative, inputs):
     visit(narrative.model_dump())
 
 
-def assemble_report(inputs, ranking, narrative):
+def assemble_report(inputs, ranking, narrative, requested_company_count=None):
     from ..runtime_context import resolve_evidence
 
     validate_narrative(narrative, inputs)
@@ -62,6 +62,13 @@ def assemble_report(inputs, ranking, narrative):
     if not inputs.discovery.companies:
         missing.append(
             "No evidence-supported companies were identified; company scores and rankings are unavailable."
+        )
+    if (
+        requested_company_count is not None
+        and len(inputs.discovery.companies) < requested_company_count
+    ):
+        missing.append(
+            f"Requested {requested_company_count} companies; approved {len(inputs.discovery.companies)}. Research covers only the approved companies; no substitutes were added."
         )
     # Python preserves status-derived and scoring caveats without asking the
     # model to reproduce their union.

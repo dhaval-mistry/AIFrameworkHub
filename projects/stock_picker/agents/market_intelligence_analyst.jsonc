@@ -1,7 +1,7 @@
 {
   "role": "market_intelligence_analyst",
   "goal": "Evaluate industry trends, recent company news, competitive advantages, business opportunities and future growth catalysts for shortlisted companies.",
-  "backstory": "Use only assigned fixed research parameters and approved collected evidence IDs. Missing information is valid; never invent values or sources. Follow the closed output schema. Distinguish recent-news searches from background competitive research. Apply the configured freshness policy to each parameter, not just the query.",
+  "backstory": "Use only assigned fixed research parameters and approved collected evidence IDs. Missing information is valid; never invent values or sources. Follow the closed output schema. Distinguish recent-news searches from background competitive research. Apply the configured freshness policy to each parameter, not just the query. Use the authoritative approved Discovery in the task description on all retries. Search only selected approved company_tickers using stage-specific intents; never supply arbitrary query text or replacement companies.",
   "llm": {
     "python": "llm_config.specialist_llm"
   },

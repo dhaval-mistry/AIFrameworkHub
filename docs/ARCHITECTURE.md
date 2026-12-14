@@ -6,7 +6,7 @@ Reviewed 2026-12-13 for `feature/stock-picker-sequential`. Main retains the prev
 
 ## Application boundary
 
-The [root launcher](../run.py) loads the shared `.env`, then calls [execute_stock_picker](../projects/stock_picker/services/execution.py). The service validates inputs/settings, constructs a fresh crew, performs AWS authentication preflight and returns only the saved guardrail-approved report. Separate executions own separate state.
+The [root launcher](../run.py) loads the shared `.env`, then calls [execute_stock_picker](../projects/stock_picker/services/execution.py). The service validates inputs/settings, constructs a fresh crew, performs AWS authentication preflight and returns the saved guardrail-approved report or an explicit Python no-companies status. Separate executions own separate state.
 
 The existing DeepSeek stop-sequence compatibility adapter, native Bedrock integration and AWS CLI search provider remain unchanged. CrewAI 1.15.50's Bedrock extra constrains the installed boto3 integration; CLI search avoids upgrading it. AWS credential profiles locally and future IAM roles are preferred over hardcoded keys. No live API compatibility claim is inferred from offline tests.
 
@@ -44,6 +44,16 @@ The small [ValidatedTask adapter](../projects/stock_picker/workflow.py) uses tho
 
 No Research Manager is constructed. All five specialists retain explicit assignments and delegation is disabled. Memory/planning remain disabled. The unused historical manager definition is not loaded.
 
+## Phase 2A: company scope and expected no-results
+
+After approved Discovery with zero companies, the existing task adapter returns raw skip receipts for five downstream tasks. Research returns already-completed standard Futures, without starting workers; synchronous Stock Picker tasks do not enter their agent or approval/scoring paths. These receipts are not research approvals. The real Discovery output lets native Crew finalize; the service returns a separate `NoCompaniesFoundReport` and saves `execution_status.json`/Markdown. It does not fabricate investment-report or research files. Invalid Discovery remains a failed execution.
+
+For nonempty Discovery, each research description binds the same full approved snapshot through native agent/guard retries. An asynchronous call's description is restored by a done callback only after the worker and guards finish; restoring on execute_async return would remove authority too early. Ordinary native parallel scheduling, dependencies, context copying and future draining remain intact.
+
+Research tool targets are typed approved ticker subsets plus a stage-specific intent. Python constructs queries from approved names/tickers/exchanges and fixed intent templates; free-form research queries are rejected. Discovery keeps its industry-query interface. Output scope errors list expected, received, missing, unexpected and duplicate companies. Market competitor facts remain allowed within an approved company's analysis; they do not authorize another company row or search target.
+
+A partial approved set proceeds normally. Python adds the requested/approved shortfall to report limitations and artifacts. Existing task events and explicit skip notices distinguish completed, skipped and failed outcomes. After failure, never-started tasks are marked skipped only after active siblings drain. Manifests separate intentional skipped outputs from unavailable failed outputs. There is no failed-agent acceptance, native conversion redesign or report fallback in Phase 2A.
+
 ## State and dependency invalidation
 
 The execution-local holder contains snapshots, collected evidence and an RLock. Copied contexts share the holder rather than rebinding independent result dictionaries. Saves and reads retain deep-copy protection.
@@ -74,7 +84,7 @@ Market lookups distinguish recent news from background competitive research. Act
 
 A small completed-query record shares the existing execution-local search-state lock. Keys include stage, normalized query, source group, purpose, domains, dates, count and text limit. Success/empty/filtered responses can be reused with their original IDs; provider errors are not retained. Native tool caching is disabled so it cannot retain an error or bypass policy. No persistent cache, cross-stage sharing or in-flight query coalescing exists.
 
-The research adapter returns explicit retrieval outcomes and the existing activity log reports outcome/reuse. Retrieval success does not prove relevance or numerical truth. All Phase 1 behavior is offline-tested; AWS retrieval of the preferred screeners is not verified. No company-scope gate, retry-framework redesign, failed-agent acceptance or report fallback was added. [Setup](GETTING_STARTED.md#search-settings) lists operational settings.
+The research adapter returns explicit retrieval outcomes and the existing activity log reports outcome/reuse. Retrieval success does not prove relevance or numerical truth. All Phase 1 behavior is offline-tested; AWS retrieval of the preferred screeners is not verified. Phase 1 itself added no company-scope gate or failure handling; the separate Phase 2A scope layer is described above. No retry-framework redesign, failed-agent acceptance or report fallback was added. [Setup](GETTING_STARTED.md#search-settings) lists operational settings.
 
 ## Logs and artifacts
 

@@ -20,7 +20,26 @@ def never_cache_search(_arguments=None, _result=None):
 class WebSearchInput(BaseModel):
     """Define the input arguments available to the AI agent."""
 
-    query: str = Field(..., description="A specific web search query.")
+    query: str | None = Field(
+        default=None,
+        description="Discovery only: a targeted industry search. Company research must omit this field.",
+    )
+    company_tickers: list[str] | None = Field(
+        default=None,
+        description="Required for Financial/Market/Risk: nonempty subset of approved Discovery tickers.",
+    )
+    intent: (
+        Literal[
+            "financial_results",
+            "cash_debt_cash_flow",
+            "valuation",
+            "recent_news",
+            "competitive_background",
+            "filing_risks",
+            "material_risk_news",
+        ]
+        | None
+    ) = None
     source_group: Literal["preferred", "fallback"] = "preferred"
     purpose: Literal["recent", "background"] = Field(
         default="recent",
@@ -53,6 +72,7 @@ class AWSWebSearchTool(BaseTool):
         " Research-stage results contain search_status and results. Empty, filtered, provider_error "
         "and budget_exhausted are distinct; none permits invented facts. Use fallback explicitly "
         "only for evidence gaps; it is not a free extra request. Reuse returned evidence IDs."
+        " Financial/Market/Risk must omit query and supply approved company_tickers plus an intent; Python constructs the query."
     )
 
     args_schema: type[BaseModel] = WebSearchInput
@@ -73,10 +93,12 @@ class AWSWebSearchTool(BaseTool):
 
     def _run(
         self,
-        query: str,
+        query: str | None = None,
         max_results: int | None = None,
         source_group: str = "preferred",
         purpose: str = "recent",
+        company_tickers: list[str] | None = None,
+        intent: str | None = None,
     ) -> str:
         """Execute the search and return structured results to the agent."""
 
@@ -85,7 +107,13 @@ class AWSWebSearchTool(BaseTool):
 
             try:
                 results = research_search(
-                    self.research_stage, query, max_results, source_group, purpose
+                    self.research_stage,
+                    query,
+                    max_results,
+                    source_group,
+                    purpose,
+                    company_tickers,
+                    intent,
                 )
             except RuntimeError as exc:
                 return str(exc)

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, time, timedelta
 from projects.stock_picker.runtime_context import (
     emit_activity,
     get_research_context,
+    get_validated_result,
     record_collected_evidence,
     reserve_search,
     search_cache,
@@ -34,10 +35,12 @@ def domains(value: str) -> list[str]:
 
 def research_search(
     stage: str,
-    query: str,
+    query: str | None = None,
     max_results: int | None = None,
     source_group: str = "preferred",
     purpose: str = "recent",
+    company_tickers: list[str] | None = None,
+    intent: str | None = None,
 ):
     """One policy-bound request, or reuse a completed identical lookup.
 
@@ -52,6 +55,61 @@ def research_search(
 
     if stage not in {"discovery", "financial", "market", "risk"}:
         raise RuntimeError("Web search is not permitted for this research stage.")
+    if stage != "discovery":
+        from projects.stock_picker.services.research_contracts import (
+            validate_company_scope,
+        )
+
+        discovery = get_validated_result("find_trending_companies")
+        approved = {c.ticker.strip().upper(): c for c in discovery.companies}
+        if query:
+            raise ValueError(
+                f"{stage}: free-form queries are not allowed; use company_tickers and intent. Approved companies={sorted(approved)}."
+            )
+        if not isinstance(company_tickers, list) or any(
+            not isinstance(t, str) for t in company_tickers
+        ):
+            raise ValueError(
+                f"{stage}: company_tickers is required; expected={sorted(approved)}; missing={sorted(approved)}; unexpected=[]."
+            )
+        validate_company_scope(
+            approved, company_tickers, stage + " search", subset=True
+        )
+        # Only approved identity fields enter a query. An allowed ticker next
+        # to unrelated free text would not provide genuine scope enforcement.
+        templates = {
+            "financial": {
+                "financial_results": "latest quarterly earnings results revenue net income balance sheet",
+                "cash_debt_cash_flow": "latest quarterly cash total debt free cash flow",
+                "valuation": "valuation trailing P/E forward P/E approved listing currency",
+            },
+            "market": {
+                "recent_news": "recent company news earnings product partnership",
+                "competitive_background": "competitors competitive positioning advantages",
+            },
+            "risk": {
+                "filing_risks": "latest annual quarterly filing risk factors",
+                "material_risk_news": "material financial regulatory technology risks",
+            },
+        }
+        if intent not in templates[stage]:
+            raise ValueError(
+                f"{stage}: intent must be one of {sorted(templates[stage])}."
+            )
+        if stage == "market":
+            if intent == "recent_news" and purpose == "background":
+                raise ValueError("Recent news cannot use background date bounds.")
+            purpose = "background" if intent == "competitive_background" else "recent"
+        selected = [approved[t.strip().upper()] for t in company_tickers]
+        query = (
+            "; ".join(f'"{c.company_name}" {c.ticker} {c.D03.value}' for c in selected)
+            + " "
+            + templates[stage][intent]
+        )
+    elif company_tickers is not None or intent is not None:
+        raise ValueError(
+            "Discovery uses an industry query, not company_tickers or intent."
+        )
     if source_group not in {"preferred", "fallback"}:
         raise ValueError("Unknown source group.")
     if purpose not in {"recent", "background"} or (

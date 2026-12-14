@@ -11,6 +11,7 @@ class ActivityLog:
         self.seen_events, self.seen_calls = set(), set()
         self.started_calls, self.failed_calls = set(), set()
         self.completed_tasks, self.failed_tasks = set(), set()
+        self.skipped_tasks = {}
         self.guard_attempts, self.guard_failures = 0, 0
         self.calls, self.input_tokens, self.output_tokens = 0, 0, 0
         self.scoring_calls = 0
@@ -38,7 +39,17 @@ class ActivityLog:
 
     def notice(self, kind, **data):
         actor = data.get("stage", "execution")
-        if kind == "qualitative_normalization":
+        if kind == "task_skipped":
+            with self.lock:
+                self.skipped_tasks[actor] = data["reason"]
+            self.write(
+                f"Task SKIPPED; no agent execution; reason {data['reason']}", actor
+            )
+        elif kind == "company_shortfall":
+            self.write(
+                f"Requested {data['requested']} companies; approved {data['approved']}; shortfall {data['requested'] - data['approved']}. Use only approved companies."
+            )
+        elif kind == "qualitative_normalization":
             self.write(
                 f"{data['ticker']} {data['category']}: DISCARDED numeric value {data['discarded']} for {data['status']}; normalized to null. Status, reason and evidence IDs preserved. Format cleanup only, not approval or research.",
                 "stock_picker",
@@ -330,6 +341,7 @@ class ActivityLog:
         self.write(
             f"Completed tasks: {', '.join(sorted(self.completed_tasks)) or 'none recorded'}; failed tasks: {', '.join(sorted(self.failed_tasks)) or 'none recorded'}; guard attempts {self.guard_attempts}, guard failures {self.guard_failures}"
         )
+        self.write(f"Skipped tasks: {self.skipped_tasks or 'none'}")
         self.write(
             f"Native LLM calls started {len(self.started_calls)}, completed {self.calls}, failed {len(self.failed_calls)}; uncompleted/failed usage unavailable"
         )

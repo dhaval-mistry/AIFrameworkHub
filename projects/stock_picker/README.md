@@ -10,21 +10,23 @@ An educational equity research application using CrewAI1.15.50, AWS Bedrock Deep
 
 **Implemented/offline-tested:** fixed contracts, parallel research, coverage-aware Python scoring/report assembly, and Phase 1 configurable source groups, query reuse, clear search outcomes and Market freshness. Discovery prioritizes Stock Analysis, Yahoo Finance and Finviz; candidates still require collected identity evidence. See [source configuration](../../docs/GETTING_STARTED.md#search-settings).
 
-**Live evidence before Phase 1:** a targeted Intel run completed Ranking/Report and qualitative normalization. The subsequent full run approved zero Discovery companies; Financial/Risk failed and Stock Picker correctly stayed blocked. The new source policy has not been live-tested. Phase 2 scope/orchestration, failure handling and deterministic fallback remain unimplemented.
+**Live evidence before Phase 1:** a targeted Intel run completed Ranking/Report and qualitative normalization. The subsequent full run approved zero Discovery companies; Financial/Risk failed and Stock Picker correctly stayed blocked. The new source policy has not been live-tested. Phase 2A now implements zero-company skipping/status reporting and typed company-scope enforcement (offline-tested). Phase 2B failure handling and Phase 2C report fallback remain unimplemented.
 
 ## Inputs and output
 
 Inputs: industry,1-10 companies,positive news window,risk tolerance (Low/Moderate/High),investment horizon (Short/Medium/Long). Python supplies the current research date in the configured timezone. Multiple companies share fixed stage budgets; increase limits intentionally rather than multiplying automatically.
 
-Output: a saved, guardrail-approved `AssembledReport` JSON and readable Markdown. Python preserves research, sources, scores, comparison groups and missing-data details. Valid unavailable research continues; permanently invalid research blocks Stock Picker. A report is still assembled when every company is unscorable.
+Output: a saved, guardrail-approved `AssembledReport` JSON and readable Markdown, or a Python-only `NoCompaniesFoundReport` when approved Discovery is empty. Python preserves research, sources, scores, comparison groups and missing-data details. Valid unavailable research continues; permanently invalid research blocks Stock Picker. A report is still assembled when every company is unscorable.
 
 ## Workflow and responsibilities
 
 ```mermaid
 flowchart TD
-    D[Discovery: approved company list] --> F[Financial research]
-    D --> M[Market intelligence]
-    D --> R[Independent risk research]
+    D[Discovery: approved company list] --> C{Any approved companies?}
+    C -->|No| Z[Skip downstream; Python status report]
+    C -->|Yes| F[Financial research]
+    C -->|Yes| M[Market intelligence]
+    C -->|Yes| R[Independent risk research]
     F --> B{All three complete and approved?}
     M --> B
     R --> B
@@ -39,6 +41,8 @@ flowchart TD
 - Market researches recent developments,competition,advantages and opportunities.
 - Risk independently researches material risks,severity,impact and mitigation. Missing data is not proof of company risk.
 - Stock Picker interprets all approved research,handles conflicts,provides evidence-backed qualitative judgments and writes Ranking/Final Report. Python controls quantitative arithmetic and approved authority.
+
+Approved zero-company Discovery skips all five downstream agent/task executions and writes `execution_status.json`/Markdown without further searches or model calls. A smaller approved set continues with a shortfall disclosure. Financial/Market/Risk receive the full authoritative Discovery in their descriptions for the lifetime of native execution/retries; their search tools accept approved ticker subsets and stage intents instead of free-form queries. Python constructs queries and rejects out-of-scope targets before cache/budget/provider access. Completed, skipped and failed tasks are distinct in summaries and readable logs.
 
 Each research task receives only Discovery and its own evidence. No sibling task is its prerequisite. Ranking explicitly depends on all four research outputs; Report depends on Ranking. Native CrewAI joins futures before the next synchronous task. A small adapter checks saved approvals and the service drains all launched futures before cleanup on failure. See [framework boundaries](../../docs/ARCHITECTURE.md#native-parallel-research-and-synchronization).
 
@@ -78,7 +82,7 @@ Existing persistence synchronously saves approved snapshots,retains partial resu
 
 Study [crew.jsonc](crew.jsonc),[ValidatedTask](workflow.py),[runtime state](runtime_context.py),[search policy](research_search.py),then [activity formatting](services/activity.py). Native CrewAI owns execution/retries/context copies. Python owns approval gates,worker draining,dependency invalidation,evidence provenance,scoring and persistence. File formatting and ZIP packaging are supporting code.
 
-**Next, only with approval:** Phase 2A company-scope/orchestration planning, followed by separately scoped implementation. Phase 1 does not change empty-Discovery execution or provide failed-agent/report fallbacks. No paid execution occurred during Phase 1 implementation. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
+**Next, only with approval:** Phase 2B planning for centralized validation and native failure handling. Phase 2A adds no failed-agent recovery or narrative fallback. Its native transport verification uses synthetic responses and collected fixtures, not paid execution. Global hard deadlines,portal concurrency,financial-provider changes and deployment remain outside scope.
 
 ## Requirement traceability
 

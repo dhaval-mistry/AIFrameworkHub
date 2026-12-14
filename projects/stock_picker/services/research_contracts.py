@@ -1,6 +1,7 @@
 """Closed research contracts and evidence checks, independent of CrewAI."""
 
 import re
+from collections import Counter
 from datetime import timedelta
 
 from pydantic import BaseModel
@@ -18,6 +19,25 @@ TASKS = {
     "market": "analyze_market",
     "risk": "evaluate_risks",
 }
+
+
+def validate_company_scope(expected, received, stage, *, subset=False):
+    """Check company identities only; keep other business rules unchanged.
+
+    A search can target a subset, whereas an approved research output must
+    account for every company, including rows with unavailable parameters.
+    """
+    expected = {t.strip().upper() for t in expected}
+    actual = [t.strip().upper() for t in received]
+    missing = expected - set(actual)
+    unexpected = set(actual) - expected
+    duplicates = sorted(t for t, count in Counter(actual).items() if count > 1)
+    if unexpected or duplicates or (not subset and missing) or (subset and not actual):
+        raise ValueError(
+            f"{stage} company scope mismatch: expected={sorted(expected)}; "
+            f"received={sorted(actual)}; missing={sorted(missing) if not subset else []}; "
+            f"unexpected={sorted(unexpected)}; duplicates={duplicates}."
+        )
 
 
 def evidence_ids(value, available_only=False):
@@ -58,7 +78,9 @@ def validate_research(result, stage):
     ):
         raise ValueError("Incorrect research date or industry.")
     tickers = [c.ticker.upper() for c in result.companies]
-    if len(tickers) != len(set(tickers)) or any(not t.strip() for t in tickers):
+    if stage == "discovery" and (
+        len(tickers) != len(set(tickers)) or any(not t.strip() for t in tickers)
+    ):
         raise ValueError("Duplicate or empty companies.")
     visible = set()
     if stage == "discovery":
@@ -102,10 +124,7 @@ def validate_research(result, stage):
     else:
         discovery = get_validated_result("find_trending_companies")
         expected = {c.ticker.upper() for c in discovery.companies}
-        if set(tickers) != expected:
-            raise ValueError(
-                "Missing or unexpected companies compared with approved discovery."
-            )
+        validate_company_scope(expected, tickers, stage)
         visible = evidence_ids(discovery)
     if stage == "market" and result.news_days != context.news_days:
         raise ValueError("Incorrect news lookback period.")

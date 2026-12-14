@@ -26,6 +26,48 @@ INPUTS = {
 }
 
 
+def seed_search_scope():
+    """A collected synthetic listing, not training-knowledge candidates."""
+    from contract_fixtures import parameter
+
+    from projects.stock_picker.models.company import DiscoveryContract
+    from projects.stock_picker.runtime_context import (
+        get_research_context,
+        record_collected_evidence,
+        save_validated_result,
+    )
+
+    c = get_research_context()
+    key = record_collected_evidence(
+        [
+            {
+                "url": "https://fixture.example/listing",
+                "text": "OFFLINE Fab AAA NASDAQ",
+                "publishedAt": str(c.current_date),
+            }
+        ],
+        "discovery",
+    )[0]["evidence_id"]
+    values = (
+        "OFFLINE Fab",
+        "AAA",
+        "NASDAQ",
+        c.industry,
+        "OFFLINE business",
+        c.industry,
+    )
+    model = DiscoveryContract.model_validate(
+        {
+            "research_date": str(c.current_date),
+            "industry": c.industry,
+            "companies": [
+                {f"D{i:02}": parameter(v, [key]) for i, v in enumerate(values, 1)}
+            ],
+        }
+    )
+    save_validated_result("find_trending_companies", model)
+
+
 class TestResearchSearch(unittest.TestCase):
     def setUp(self):
         self.enterContext(
@@ -43,6 +85,7 @@ class TestResearchSearch(unittest.TestCase):
         )
         self.enterContext(research_execution_scope())
         initialize_research_context(INPUTS)
+        seed_search_scope()
         self.run = self.enterContext(
             patch(
                 "shared.providers.aws.web_search.subprocess.run",
@@ -55,7 +98,7 @@ class TestResearchSearch(unittest.TestCase):
         return json.loads(args[args.index("--filters") + 1])
 
     def test_actual_cli_domains_and_timezone_date_bounds(self):
-        research_search("market", "Synthetic news")
+        research_search("market", company_tickers=["AAA"], intent="recent_news")
         self.assertEqual(self.run.call_args.kwargs["env"]["AWS_MAX_ATTEMPTS"], "1")
         f = self.filters()
         self.assertEqual(
@@ -69,46 +112,68 @@ class TestResearchSearch(unittest.TestCase):
                 "publishedBefore": "2026-12-12T07:59:59.999999+00:00",
             },
         )
-        research_search("financial", "Synthetic earnings")
+        research_search(
+            "financial", company_tickers=["AAA"], intent="financial_results"
+        )
         self.assertNotIn("publishedAfter", self.filters()["publishedDateFilter"])
 
     def test_budget_shared_by_fresh_tools_and_copied_delegation_contexts(self):
         for number in range(2):
             copy_context().run(
                 AWSWebSearchTool(research_stage="market").run,
-                query=f"Synthetic evidence {number}",
+                company_tickers=["AAA"],
+                intent="recent_news",
+                max_results=number + 1,
             )
-        result = AWSWebSearchTool(research_stage="market").run(query="Retry question")
+        result = AWSWebSearchTool(research_stage="market").run(
+            company_tickers=["AAA"], intent="recent_news", max_results=4
+        )
         self.assertIn("budget exhausted", result)
         self.assertEqual(self.run.call_count, 2)
-        AWSWebSearchTool(research_stage="market").run(query="Repeated retry")
+        AWSWebSearchTool(research_stage="market").run(
+            company_tickers=["AAA"], intent="recent_news", max_results=4
+        )
         self.assertEqual(self.run.call_count, 2)
 
     def test_failed_requests_count_invalid_requests_do_not(self):
         with self.assertRaises(ValueError):
-            research_search("market", "", 0)
+            research_search(
+                "market", max_results=0, company_tickers=["AAA"], intent="recent_news"
+            )
         self.run.assert_not_called()
         self.run.side_effect = subprocess.CalledProcessError(1, ["aws"])
         for _ in range(2):
             self.assertEqual(
-                research_search("market", "Synthetic failed request")["search_status"],
+                research_search(
+                    "market", company_tickers=["AAA"], intent="recent_news"
+                )["search_status"],
                 "provider_error",
             )
         self.assertEqual(
-            research_search("market", "Retry")["search_status"], "budget_exhausted"
+            research_search("market", company_tickers=["AAA"], intent="recent_news")[
+                "search_status"
+            ],
+            "budget_exhausted",
         )
         self.assertEqual(self.run.call_count, 2)
 
     def test_execution_isolation_and_missing_context_fail_closed(self):
-        research_search("market", "One")
-        research_search("market", "Two")
+        research_search(
+            "market", max_results=1, company_tickers=["AAA"], intent="recent_news"
+        )
+        research_search(
+            "market", max_results=2, company_tickers=["AAA"], intent="recent_news"
+        )
         with research_execution_scope():
             with self.assertRaises(RuntimeError):
                 research_search("market", "No context")
             initialize_research_context(INPUTS)
-            research_search("market", "Independent run")
+            seed_search_scope()
+            research_search("market", company_tickers=["AAA"], intent="recent_news")
         self.assertEqual(
-            research_search("market", "Original run")["search_status"],
+            research_search(
+                "market", max_results=4, company_tickers=["AAA"], intent="recent_news"
+            )["search_status"],
             "budget_exhausted",
         )
         self.assertEqual(self.run.call_count, 3)
@@ -135,13 +200,15 @@ class TestResearchSearch(unittest.TestCase):
         with patch.dict(os.environ, {"STOCK_PICKER_MARKET_MAX_SEARCHES": "0"}):
             self.assertIn(
                 "budget exhausted",
-                AWSWebSearchTool(research_stage="market").run(query="Blocked"),
+                AWSWebSearchTool(research_stage="market").run(
+                    company_tickers=["AAA"], intent="recent_news"
+                ),
             )
         self.run.assert_not_called()
         with patch.dict(
             os.environ, {"STOCK_PICKER_MARKET_DOMAINS": "news.example.org"}
         ):
-            research_search("market", "Approved custom source")
+            research_search("market", company_tickers=["AAA"], intent="recent_news")
             self.assertEqual(
                 self.filters()["domainFilter"]["include"],
                 ["news.example.org", "example.com"],

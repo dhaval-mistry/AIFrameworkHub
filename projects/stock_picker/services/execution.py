@@ -1,7 +1,7 @@
 """Synchronous application boundary shared by the CLI and future Gradio UI."""
 
 from projects.stock_picker.config import StockPickerSettings, configure_crew
-from projects.stock_picker.models.report import AssembledReport
+from projects.stock_picker.models.report import AssembledReport, NoCompaniesFoundReport
 from projects.stock_picker.runtime_context import (
     ResearchContext,
     drain_research_tasks,
@@ -17,8 +17,10 @@ from .artifacts import execution_artifacts
 from .execution_output import execution_output
 
 
-def execute_stock_picker(inputs: dict | None = None) -> AssembledReport:
-    """Run a fresh crew and return only its guardrail-approved report.
+def execute_stock_picker(
+    inputs: dict | None = None,
+) -> AssembledReport | NoCompaniesFoundReport:
+    """Run a fresh crew; return approved research or a Python no-company status.
 
     The scope surrounds loading as well as kickoff so every failure restores
     the caller's context. CrewAI still invokes the configured initialization
@@ -47,7 +49,9 @@ def execute_stock_picker(inputs: dict | None = None) -> AssembledReport:
         validated = ResearchContext.model_validate(merged)
         prepared_inputs = validated.model_dump(mode="json")
         with (
-            execution_artifacts(crew, settings, search_settings, prepared_inputs),
+            execution_artifacts(
+                crew, settings, search_settings, prepared_inputs
+            ) as store,
             execution_output(crew, settings, search_settings, prepared_inputs),
             drain_research_tasks(),
         ):
@@ -57,6 +61,25 @@ def execute_stock_picker(inputs: dict | None = None) -> AssembledReport:
             check_aws_authentication()
             print("[stock-picker] AWS authentication passed", flush=True)
             crew.kickoff(inputs=prepared_inputs)
+
+            try:
+                discovery = get_validated_result("find_trending_companies")
+            except RuntimeError as exc:
+                raise RuntimeError(
+                    "Stock Picker completed without a guardrail-approved final report: approved Discovery is unavailable."
+                ) from exc
+            if not discovery.companies:
+                # Native skip receipts do not create prerequisite approvals.
+                # The deterministic status is separate from AssembledReport.
+                status = NoCompaniesFoundReport(
+                    research_date=validated.current_date,
+                    industry=validated.industry,
+                    requested_company_count=validated.company_count,
+                    discovery=discovery,
+                )
+                if store is not None:
+                    store.save_status_report(status)
+                return status
 
             try:
                 approved = get_validated_result("generate_final_report")

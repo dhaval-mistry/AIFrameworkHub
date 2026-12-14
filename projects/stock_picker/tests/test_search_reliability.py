@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from contract_fixtures import parameter, seed_contracts
 from test_hybrid_scoring import create_research
-from test_research_search import INPUTS
+from test_research_search import INPUTS, seed_search_scope
 
 from projects.stock_picker.config import StockPickerSettings
 from projects.stock_picker.models.company import DiscoveryContract
@@ -66,6 +66,7 @@ class TestSearchReliability(unittest.TestCase):
         )
         self.enterContext(research_execution_scope())
         initialize_research_context(INPUTS)
+        seed_search_scope()
         self.cli = self.enterContext(
             patch("shared.providers.aws.web_search.subprocess.run")
         )
@@ -132,9 +133,12 @@ class TestSearchReliability(unittest.TestCase):
         for raw in ("broken JSON", '{"results":{}}', '{"results":[{"text":null}]}'):
             with self.subTest(raw=raw), research_execution_scope():
                 initialize_research_context(INPUTS)
+                seed_search_scope()
                 self.cli.return_value = SimpleNamespace(stdout=raw)
                 self.assertEqual(
-                    research_search("risk", "Synthetic risk")["search_status"],
+                    research_search(
+                        "risk", company_tickers=["AAA"], intent="filing_risks"
+                    )["search_status"],
                     "provider_error",
                 )
 
@@ -222,12 +226,14 @@ class TestSearchReliability(unittest.TestCase):
                 )
 
     def test_market_background_dispatch_is_configurable_and_policy_keyed(self):
-        research_search("market", "Same question", purpose="recent")
+        research_search("market", company_tickers=["AAA"], intent="recent_news")
         self.assertEqual(
             self.filters()["publishedDateFilter"]["publishedAfter"],
             "2026-11-11T08:00:00+00:00",
         )
-        research_search("market", "Same question", purpose="background")
+        research_search(
+            "market", company_tickers=["AAA"], intent="competitive_background"
+        )
         self.assertEqual(
             self.filters()["publishedDateFilter"]["publishedAfter"],
             "2025-12-11T08:00:00+00:00",
@@ -244,7 +250,10 @@ class TestSearchReliability(unittest.TestCase):
             ),
         ):
             initialize_research_context(INPUTS)
-            research_search("market", "Configurable background", purpose="background")
+            seed_search_scope()
+            research_search(
+                "market", company_tickers=["AAA"], intent="competitive_background"
+            )
             self.assertEqual(
                 self.filters()["publishedDateFilter"]["publishedAfter"],
                 "2026-09-12T07:00:00+00:00",
@@ -308,7 +317,9 @@ class TestSearchReliability(unittest.TestCase):
             {"max_results": 11},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                research_search("risk", "Query", **kwargs)
+                research_search(
+                    "risk", company_tickers=["AAA"], intent="filing_risks", **kwargs
+                )
         self.cli.assert_not_called()
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(WebSearchSettings().default_results, 3)
@@ -322,7 +333,9 @@ class TestSearchReliability(unittest.TestCase):
 
     def test_reuse_cannot_cross_policy_stage_or_execution(self):
         research_search("discovery", "Identical fixture")
-        research_search("financial", "Identical fixture")
+        research_search(
+            "financial", company_tickers=["AAA"], intent="financial_results"
+        )
         with research_execution_scope():
             initialize_research_context(INPUTS)
             research_search("discovery", "Identical fixture")

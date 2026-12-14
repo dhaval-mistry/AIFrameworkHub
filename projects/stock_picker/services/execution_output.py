@@ -63,6 +63,15 @@ def execution_output(crew, settings, search_settings, inputs=None):
     try:
         yield
         outcome = "succeeded"
+        from projects.stock_picker.runtime_context import get_validated_result
+
+        try:
+            discovery = get_validated_result("find_trending_companies")
+        except RuntimeError:
+            pass  # Standalone console observer does not own research approval.
+        else:
+            if not discovery.companies:
+                outcome = "no_companies_found"
     except KeyboardInterrupt:
         outcome = "interrupted"
         raise

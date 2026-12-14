@@ -16,6 +16,7 @@ from legacy_guardrails.financial_research import (
     financial_research_guardrail,
 )
 from pydantic import HttpUrl
+from test_research_search import seed_search_scope
 from test_runtime_context import create_inputs
 from test_validation import create_company, create_result
 
@@ -116,6 +117,7 @@ class TestEvidence(unittest.TestCase):
         self.assertEqual(len(get_collected_urls()), 1)
 
     def test_unauthorized_provider_domains_empty_results_and_exhaustion(self):
+        seed_search_scope()
         env = {
             "STOCK_PICKER_MARKET_DOMAINS": "example.com",
             "STOCK_PICKER_MARKET_PREFERRED_DOMAINS": "",
@@ -136,17 +138,32 @@ class TestEvidence(unittest.TestCase):
                 )
             )
             self.assertEqual(
-                research_search("market", "Synthetic query")["search_status"],
+                research_search(
+                    "market",
+                    max_results=1,
+                    company_tickers=["AAA"],
+                    intent="recent_news",
+                )["search_status"],
                 "filtered",
             )
-            self.assertEqual(get_collected_urls(), set())
+            self.assertEqual(get_collected_urls(), {"https://fixture.example/listing"})
             run.return_value = SimpleNamespace(stdout='{"results":[]}')
             self.assertEqual(
-                research_search("market", "Empty query results")["search_status"],
+                research_search(
+                    "market",
+                    max_results=2,
+                    company_tickers=["AAA"],
+                    intent="recent_news",
+                )["search_status"],
                 "empty",
             )
             self.assertEqual(
-                research_search("market", "Blocked")["search_status"],
+                research_search(
+                    "market",
+                    max_results=4,
+                    company_tickers=["AAA"],
+                    intent="recent_news",
+                )["search_status"],
                 "budget_exhausted",
             )
             self.assertEqual(run.call_count, 2)

@@ -22,6 +22,10 @@ class StockPickerInput(StrictContract):
 
     @model_validator(mode="after")
     def consistent(self):
+        from projects.stock_picker.services.research_contracts import (
+            validate_company_scope,
+        )
+
         expected = {c.ticker.upper() for c in self.discovery.companies}
         for research in (self.discovery, self.financial, self.market, self.risk):
             if (
@@ -30,8 +34,7 @@ class StockPickerInput(StrictContract):
             ):
                 raise ValueError("Research date and industry must match.")
             tickers = [c.ticker.upper() for c in research.companies]
-            if len(tickers) != len(set(tickers)) or set(tickers) != expected:
-                raise ValueError("Research company sets must match approved Discovery.")
+            validate_company_scope(expected, tickers, type(research).__name__)
         return self
 
     @classmethod

@@ -157,6 +157,8 @@ class RunArtifacts:
         self.configuration, self.inputs = configuration, inputs
         self.approved, self.errors, self.events = {}, [], []
         self.outcome, self.failure = "running", None
+        self.status_report_available = False
+        self.discovery_counts = None
         self.sequence = 0
         (self.path / "events.jsonl").touch()
         self.write_json(
@@ -203,6 +205,18 @@ class RunArtifacts:
                         redact(report_markdown(result)), encoding="utf-8"
                     )
                 self.activity.snapshot(name, result, invalidated)
+                if name == "find_trending_companies":
+                    self.discovery_counts = {
+                        "requested": self.inputs["company_count"],
+                        "approved": len(result.companies),
+                    }
+                    if (
+                        self.discovery_counts["approved"]
+                        < self.discovery_counts["requested"]
+                    ):
+                        self.activity.notice(
+                            "company_shortfall", **self.discovery_counts
+                        )
                 self.summary(None)
             except (OSError, TypeError, ValueError) as exc:
                 # Raising inside a guardrail/tool could trigger paid retries.
@@ -218,6 +232,22 @@ class RunArtifacts:
         if self.errors:
             raise ArtifactPersistenceError(
                 "Execution artifact persistence failed; inspect the run directory. Do not repeat paid research to recover files."
+            )
+
+    def save_status_report(self, report):
+        """Persist an expected no-results status, never a research approval."""
+        with self.lock:
+            self.write_json("execution_status.json", report.model_dump(mode="json"))
+            (self.path / "execution_status.md").write_text(
+                redact(
+                    f"# Stock Picker: no companies approved\n\nResearch date: {report.research_date}; industry: {report.industry}.\n\nRequested: {report.requested_company_count}; approved: 0.\n\n{report.message}\n"
+                ),
+                encoding="utf-8",
+            )
+            self.status_report_available = True
+            self.outcome = report.status
+            self.activity.write(
+                f"Deterministic status report: {self.path / 'execution_status.json'}; {self.path / 'execution_status.md'}"
             )
 
     def event(self, source, event):
@@ -360,6 +390,18 @@ class RunArtifacts:
             tasks.append(
                 {
                     "name": task.name,
+                    "status": (
+                        "failed"
+                        if task.name in self.activity.failed_tasks
+                        else "skipped"
+                        if task.name in self.activity.skipped_tasks
+                        else "completed"
+                        if task.name in self.activity.completed_tasks
+                        else "running"
+                        if task.start_time
+                        else "pending"
+                    ),
+                    "skip_reason": self.activity.skipped_tasks.get(task.name),
                     "approved": task.name in self.approved,
                     "duration_seconds": duration,
                     "guardrail_retries": task.retry_count,
@@ -389,6 +431,10 @@ class RunArtifacts:
                 "configuration": self.configuration,
                 "research_inputs": self.inputs,
                 "completed_guardrail_tasks": completed,
+                "completed_tasks": sorted(self.activity.completed_tasks),
+                "skipped_tasks": self.activity.skipped_tasks.copy(),
+                "discovery_counts": self.discovery_counts,
+                "status_report_available": self.status_report_available,
                 "failed_tasks": failed,
                 "tasks": tasks,
                 "approved_outputs": self.approved,
@@ -482,7 +528,8 @@ def execution_artifacts(crew, settings, search_settings, inputs):
         try:
             yield store
             store.checkpoint()
-            store.outcome = "succeeded"
+            if store.outcome == "running":
+                store.outcome = "succeeded"
         except BaseException as exc:
             store.outcome = (
                 "interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
@@ -497,6 +544,24 @@ def execution_artifacts(crew, settings, search_settings, inputs):
                     crewai_event_bus.off(kind, store.event)
                 for task, previous in callbacks:
                     task.callback = previous
+                if store.outcome in {"failed", "interrupted"}:
+                    started = {
+                        e.get("task_name")
+                        for e in store.events
+                        if e["type"] == "task_started"
+                    }
+                    # Only classify never-started tasks after every worker has
+                    # drained. A running sibling is not a skipped task.
+                    for task in crew.tasks:
+                        if (
+                            task.name not in started
+                            and task.name not in store.activity.skipped_tasks
+                        ):
+                            store.activity.notice(
+                                "task_skipped",
+                                stage=task.name,
+                                reason="upstream_prerequisite_failed",
+                            )
                 store.summary(crew)
                 store.activity.finish(store.outcome, store.approved, store.failure)
                 store.activity.write(
@@ -519,18 +584,33 @@ def archive_run(directory: Path) -> Path:
     )
     for path in files:
         path.write_text(redact(path.read_text(encoding="utf-8")), encoding="utf-8")
+    skipped = summary.get("skipped_tasks", {})
+    intentional = {
+        filename: skipped.get(name, skipped.get("rank_companies"))
+        for name, filename in OUTPUT_FILES.items()
+        if name in skipped or (name == "hybrid_scoring" and "rank_companies" in skipped)
+    }
+    if "generate_final_report" in skipped:
+        intentional["06_final_report.md"] = skipped["generate_final_report"]
     manifest = {
         "run_id": summary["run_id"],
         "outcome": summary["outcome"],
         "completed": list(summary["approved_outputs"]),
         "failed": summary["failed_tasks"],
+        "skipped": skipped,
+        "intentionally_not_produced": intentional,
+        "status_report_available": summary.get("status_report_available", False),
         "interrupted": summary["outcome"] == "interrupted",
         "unavailable": [
             filename
             for name, filename in OUTPUT_FILES.items()
-            if name not in summary["approved_outputs"]
+            if name not in summary["approved_outputs"] and filename not in intentional
         ]
-        + ([] if summary["final_report_available"] else ["06_final_report.md"]),
+        + (
+            []
+            if summary["final_report_available"] or "06_final_report.md" in intentional
+            else ["06_final_report.md"]
+        ),
         "files": [
             {"path": p.relative_to(directory).as_posix(), "bytes": p.stat().st_size}
             for p in files

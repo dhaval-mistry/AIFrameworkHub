@@ -158,7 +158,16 @@ def mocked_run(
                 yield from source_records(item)
 
     def provider(command, **kwargs):
-        name = command[command.index("--search-query") + 1]
+        query = command[command.index("--search-query") + 1]
+        name = (
+            "research_financials"
+            if "earnings results" in query
+            else "analyze_market"
+            if "recent company news" in query
+            else "evaluate_risks"
+            if "filing risk factors" in query
+            else query
+        )
         with lock:
             first = name not in searched
             searched.add(name)
@@ -187,6 +196,16 @@ def mocked_run(
     def run_tool(agent, task, tool, **arguments):
         # The mocked agent replaces AgentExecutor; emit labelled mock-tool
         # notifications through the existing bus so full evidence is retained.
+        if task.name in STAGES:
+            arguments.pop("query", None)
+            arguments.update(
+                company_tickers=[c.ticker for c in discovery.companies],
+                intent={
+                    "research_financials": "financial_results",
+                    "analyze_market": "recent_news",
+                    "evaluate_risks": "filing_risks",
+                }[task.name],
+            )
         metadata = {
             "tool_name": tool.name,
             "tool_args": arguments,
@@ -503,17 +522,27 @@ class TestHybridWorkflow(unittest.TestCase):
                     "failed",
                 )
                 self.assertTrue((run / "activity.log").exists())
+                states = {
+                    t["name"]: t["status"]
+                    for t in json.loads((run / "execution_summary.json").read_text())[
+                        "tasks"
+                    ]
+                }
+                self.assertEqual(states["research_financials"], "failed")
+                self.assertEqual(states["analyze_market"], "completed")
+                self.assertEqual(states["evaluate_risks"], "completed")
+                self.assertEqual(states["rank_companies"], "skipped")
+                self.assertEqual(states["generate_final_report"], "skipped")
 
     def test_empty_discovery_all_excluded_can_finish(self):
         with tempfile.TemporaryDirectory() as directory:
-            result, _, _ = mocked_run(directory, empty=True)
-            self.assertEqual(result.ranking.companies, [])
-            self.assertTrue(
-                any(
-                    "No evidence-supported companies" in text
-                    for text in result.research_limitations
-                )
-            )
+            result, _, run = mocked_run(directory, empty=True)
+            self.assertEqual(result.status, "no_companies_found")
+            self.assertEqual(result.approved_company_count, 0)
+            self.assertTrue((run / "execution_status.md").exists())
+            self.assertFalse((run / "06_final_report.json").exists())
+            summary = json.loads((run / "execution_summary.json").read_text())
+            self.assertEqual(len(summary["skipped_tasks"]), 5)
 
     def test_nonempty_all_unscorable_still_completes_native_report(self):
         with tempfile.TemporaryDirectory() as directory:

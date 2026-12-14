@@ -12,6 +12,7 @@ from crewai import Agent, Crew, Task
 from crewai.llms.base_llm import BaseLLM
 from legacy_guardrails.final_report import final_report_guardrail
 from pydantic import ValidationError
+from test_research_search import seed_search_scope
 
 from projects.stock_picker.models.ranking import StockRankingResult
 from projects.stock_picker.models.report import InvestmentResearchReport
@@ -81,6 +82,7 @@ class TestExecution(unittest.TestCase):
     def approve(self, *, inputs):
         # Simulates callbacks and storage; it does NOT test native kickoff.
         initialize_research_context(inputs)
+        seed_search_scope()
         save_validated_result("generate_final_report", report_for(inputs))
         return "Unvalidated raw output must be ignored."
 
@@ -179,6 +181,7 @@ class TestExecution(unittest.TestCase):
     def test_approved_snapshot_content_is_returned_without_llm_recopy(self):
         def approve_other_class(*, inputs):
             initialize_research_context(inputs)
+            seed_search_scope()
 
             # Simulate JSONC's alternate module identity without reimporting it.
             class OtherReport(InvestmentResearchReport):
@@ -247,6 +250,7 @@ class TestExecution(unittest.TestCase):
 
         def respond(_agent, **kwargs):
             context = get_research_context()
+            seed_search_scope()
             attempts.append(context.industry)
             inputs = context.model_dump(mode="json")
             approved = report_for(inputs)

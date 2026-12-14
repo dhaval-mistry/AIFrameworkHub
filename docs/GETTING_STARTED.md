@@ -26,6 +26,12 @@ Research tool responses contain `search_status`, `results`, `reason` and `reused
 
 Failed outgoing requests consume budget; invalid, blocked and reused requests do not. AWS CLI retries remain disabled for search. No source subscriptions, API integration or scraping was added. Source preferences are offline-tested policy, **not proof of AWS portal retrievability**; paid validation requires separate approval. Stock Picker has no search tools.
 
+## Company scope and no-companies status
+
+Discovery uses an industry `query`. Financial/Market/Risk must omit free-form query text and supply `company_tickers` (a nonempty approved subset) plus an intent: Financial `financial_results`, `cash_debt_cash_flow`, `valuation`; Market `recent_news`, `competitive_background`; Risk `filing_risks`, `material_risk_news`. Existing source-group and count controls remain. Background intent selects the Market background policy; recent news cannot use background bounds. Out-of-scope/malformed selections fail before cache lookup or a search reservation. Oversized combined queries are rejected, not automatically split into extra requests.
+
+Approved zero-company Discovery returns `NoCompaniesFoundReport` and writes deterministic `execution_status.json`/Markdown. The five downstream tasks are skipped without agents, searches or model calls. This is not a Final Report or a claim that no companies exist in the market. If fewer companies are approved than requested, research proceeds on that set and discloses the shortfall. Failed Discovery/research still follows the existing failure path; no recovery or fallback was added.
+
 ## Run only with explicit paid-execution approval
 
 From the repository root, this existing PowerShell5 syntax executes billable research:
@@ -52,7 +58,7 @@ Verification here blocks external network and AWS subprocess calls; Windows inte
 
 Enable `STOCK_PICKER_VERBOSE=true`, `STOCK_PICKER_SAVE_OUTPUTS=true` and `STOCK_PICKER_OUTPUT_DIR=outputs/stock_picker` for future authorized live reviews. Output directories are unique UTC timestamp/UUID children; relative paths resolve at the repository root. Default outputs, actual `.env`, caches and environments are ignored by Git. Custom output directories need their own ignore rule.
 
-Each run retains technical `execution.log`, native `events.jsonl`, safe configuration/summary, continuously flushed `activity.log`, approved research/scoring/ranking/report JSON and final deterministic Markdown when available. Rejected outputs remain diagnostics, not approved snapshots. Partial approvals survive later failures; superseded outputs move to history. Forced termination can bypass finalization; already-flushed files remain.
+Each run retains technical `execution.log`, native `events.jsonl`, safe configuration/summary, continuously flushed `activity.log`, approved research/scoring/ranking/report JSON and final deterministic Markdown when available. Rejected outputs remain diagnostics, not approved snapshots. Partial approvals survive later failures; superseded outputs move to history. Summaries distinguish completed, skipped and failed tasks and include skip reasons/requested-versus-approved counts. Manifests list intentionally unproduced skipped outputs separately from missing failed outputs; no placeholder research/scoring/Final Report is generated for skipped work. Forced termination can bypass finalization; already-flushed files remain.
 
 The readable activity stream covers task/agent progress, companies, allowed domains, full collected and cited URLs, evidence IDs, rejection reasons, search budgets/blocks, waiting/approval, scores/ranks/exclusions and usage. Token totals deduplicate native call IDs. Missing/in-flight usage is unavailable. Cost lines state assumptions and are not AWS billing totals. It deliberately omits raw prompts and JSON diagnostic dumps.
 
