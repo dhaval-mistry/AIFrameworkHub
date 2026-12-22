@@ -129,6 +129,48 @@ class TestPhase2B(unittest.TestCase):
             ):
                 native_response(raw, FinancialContract)
 
+    def test_stated_period_without_start_is_kept_but_never_mixed(self):
+        # Live Test #5 shape: NVIDIA's release states only "third quarter ended
+        # October 25, 2026", so the agent reported period_start null.
+        approved = self.approved.financial.companies[0]
+        flows = [
+            k
+            for k in ("F01", "F02", "F03", "F04", "F05", "F08", "F09")
+            if getattr(approved, k).status == "AVAILABLE"
+        ]
+        self.assertGreater(len(flows), 1)
+        raw = self.approved.financial.model_dump(mode="json")
+        for key in flows:
+            raw["companies"][0][key]["period_start"] = None
+        result, _ = native_response(raw, FinancialContract)
+        for key in flows:
+            p = getattr(result.companies[0], key)
+            self.assertEqual(p.status, "AVAILABLE", key)
+            self.assertEqual(p.value, getattr(approved, key).value)
+            self.assertIsNone(p.period_start)  # Never derived by Python.
+            self.assertEqual(p.period_end, getattr(approved, key).period_end)
+        validate_research(result, "financial")  # Evidence checks still apply.
+
+        # One figure without a start next to others with one is a different
+        # signature: no winner is chosen, so every statement figure is set aside.
+        raw = self.approved.financial.model_dump(mode="json")
+        raw["companies"][0][flows[0]]["period_start"] = None
+        result, _ = native_response(raw, FinancialContract)
+        for key in flows:
+            p = getattr(result.companies[0], key)
+            self.assertEqual(p.status, "UNVERIFIED", key)
+            self.assertIn("Incompatible financial reporting periods", p.reason)
+
+        # The period type and end date remain required.
+        for field in ("period_end", "period_type"):
+            with self.subTest(field=field):
+                raw = self.approved.financial.model_dump(mode="json")
+                raw["companies"][0][flows[0]].update(period_start=None, **{field: None})
+                result, _ = native_response(raw, FinancialContract)
+                p = getattr(result.companies[0], flows[0])
+                self.assertEqual(p.status, "UNVERIFIED")
+                self.assertIn("require reporting metadata", p.reason)
+
     def test_context_evidence_quarantine_and_no_guard_publication(self):
         for stage, key in (("financial", "F01"), ("market", "M03"), ("risk", "R01")):
             model = getattr(self.approved, stage).model_copy(deep=True)

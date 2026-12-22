@@ -111,11 +111,12 @@ class FinancialParameter(ResearchParameter[StrictFloat]):
                 raise ValueError("Publication date cannot precede period end.")
             if self.period_start and self.period_start > self.period_end:
                 raise ValueError("Reporting period start cannot follow its end.")
-            if (
-                self.period_type not in ("instant", "forecast")
-                and self.period_start is None
-            ):
-                raise ValueError("Flow metrics need a reporting period start.")
+            # A start date is optional, even for quarter/annual/TTM figures.
+            # Companies usually state only "quarter ended October 25", and
+            # Python must never derive a start date the source does not give.
+            # The required period type and end date identify the period;
+            # financial_compatibility_errors still requires all statement
+            # figures to share one start/end/type/basis/currency signature.
             if not self.currency.strip():
                 raise ValueError("Available financial values require a currency.")
             from math import isfinite
