@@ -6,7 +6,7 @@ A learning project that shows how a team of CrewAI agents can research companies
 
 > **Not investment advice.** Research output is experimental. Scores are simple heuristics, and an approved report can still contain wrong or outdated facts.
 
-**Status (2026-12-21):** the full workflow has completed live once: Live Test #3, one company (NVIDIA), about 4 minutes and an estimated $0.20 of AWS usage. Everything else is verified by offline tests. Branch `feature/stock-picker-sequential` holds this sequential design; `main` keeps the earlier hierarchical (manager-delegation) version and is not merged.
+**Status (2026-12-22):** the full workflow has completed live with one company (NVIDIA): Live Test #3 from the command line (about 4 minutes, an estimated $0.20 of AWS usage) and Live Test #5 from the browser (2 minutes 40 seconds). Live Test #4 stopped when it reached its model-call limit. Everything else is verified by offline tests, including the reporting-period fix made after Live Test #5. Branch `feature/stock-picker-sequential` holds this sequential design and `feature/stock-picker-ui` adds the browser UI; `main` keeps the earlier hierarchical (manager-delegation) version and is not merged.
 
 ## 1. What it demonstrates
 
@@ -95,7 +95,27 @@ Copy-Item .env.example .env   # first time only; then edit .env
 
 ## 7. Running the application (paid AWS usage)
 
-Confirm your AWS session first, for example with `aws sts get-caller-identity` using your configured profile. Then run from the repository root:
+Confirm your AWS session first, for example with `aws sts get-caller-identity` using your configured profile. Both ways below call the same service, `execute_stock_picker()`, and write the same run folder.
+
+### From the browser (Wayhall)
+
+```powershell
+.venv\Scripts\python.exe run.py wayhall
+```
+
+Open the address Gradio prints (by default `http://127.0.0.1:7860`) and choose the Stock Picker door, or go straight to `/stock-picker`. The portal listens on this computer only (`127.0.0.1`, no public share link) and has no login yet, so do not expose it to a network.
+
+1. **Set up:** fill in the five inputs and select **Start research**. The form is narrower than the command line: the industry comes from a list of ten (default Semiconductors), companies are limited to 1 or 2 because Live Test #4 used up the 24-call allowance with two, and the default horizon is Medium.
+2. **Confirm:** a summary of the inputs and a paid-run warning appear. Nothing is sent until you select **Run it**.
+3. **Running:** the six steps show Waiting, Working, Done, Skipped, Failed or Stopped, with elapsed time, model calls and web searches against their limits. The workflow and the commentary are separate sections you can collapse.
+4. **Result:** one of four endings: the AI report, a factual report (AI commentary unavailable), "no companies found" or "this run didn't finish". Reports and the no-companies status can be downloaded as Markdown.
+
+- **One run at a time:** a second **Run it** while a run is working shows a warning and starts nothing.
+- **Leaving the page:** the run keeps going on the server. Returning to the room or reloading the page shows the same run.
+- **No automatic retry:** a failed run is never started again by itself. **Change the inputs** returns to the form.
+- **No Stop button:** requests already sent can't be cancelled, so stopping the process is the only way to end a run early.
+
+### From the command line
 
 ```powershell
 .venv\Scripts\python.exe --% -u run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":1,\"news_days\":90,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Medium\"}"
@@ -129,7 +149,7 @@ Confirm your AWS session first, for example with `aws sts get-caller-identity` u
 
 ## 9. Output files and how to read them
 
-Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/`. Read the files in this order:
+Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/` (or a folder under your `STOCK_PICKER_OUTPUT_DIR`). The browser shows the same results in plain English; the files hold the full detail. Read them in this order:
 
 | File | What it tells you |
 |---|---|
@@ -154,7 +174,13 @@ Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/`. Read the files in
 
 ## 10. Known limitations and learning opportunities
 
-**Limitations observed in Live Test #3:**
+**Observed in Live Test #5 (2026-12-22, NVIDIA, from the browser):**
+
+- **Reporting periods:** the company stated only "third quarter ended October 25, 2026". A Python rule then required a period start date, so revenue, growth, net income, gross margin and EPS were set aside, coverage fell to 45% and NVIDIA was not scored. Commit `054f97e` drops that requirement: a figure needs its period type and end date, Python never fills in a start date, and all statement figures must still share one period. An offline replay of this run now keeps those five figures, reaches 100% coverage and scores NVIDIA. This is not yet live-verified.
+- **Narrative numbers:** the AI narrative swapped total debt and cash and quoted an older debt figure. Every figure in the tables comes from an approved parameter that cites collected evidence, but nothing checks numbers written inside the narrative. Treat the tables as the authority.
+- **Cash definition:** "cash and equivalents" was taken from Yahoo's "Total Cash", which likely also includes short-term investments.
+
+**Observed in Live Test #3:**
 
 - One company only, so ranking across companies is untested live.
 - **Valuation:** P/E was quarantined for missing metadata, so valuation was unavailable and the score was PROVISIONAL.
@@ -171,5 +197,7 @@ Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/`. Read the files in
 4. [services/research_contracts.py](services/research_contracts.py) and [models/](models): structured contracts and evidence checks.
 5. [services/contract_scoring.py](services/contract_scoring.py): deterministic, coverage-aware scoring.
 6. [shared/execution_budget.py](../../shared/execution_budget.py): the shared model-call ceiling.
+7. [ui/runs.py](ui/runs.py): how a blocking service call runs in a background thread, one run at a time.
+8. [ui/progress.py](ui/progress.py): how the progress screen is built only from the run's saved events and logs, with no extra model calls.
 
-Supporting plumbing you can skim: `services/artifacts.py`, `services/activity.py` and `services/execution_output.py`. They handle files and logs.
+Supporting plumbing you can skim: `services/artifacts.py`, `services/activity.py` and `services/execution_output.py` handle files and logs; `ui/page.py`, `ui/views.py` and `ui/theme.py` handle Gradio layout, escaped HTML and styling.

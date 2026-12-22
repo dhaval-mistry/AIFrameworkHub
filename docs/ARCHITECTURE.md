@@ -2,7 +2,7 @@
 
 [Home](../README.md) | [Stock Picker](../projects/stock_picker/README.md) | [Configuration reference](GETTING_STARTED.md)
 
-Design notes for `feature/stock-picker-sequential`, reviewed 2026-12-21 against CrewAI 1.15.50. `main` keeps the earlier hierarchical (manager-delegation) design. Behavior here is offline-tested; the full workflow was live-verified once (Live Test #3, one company).
+Design notes for `feature/stock-picker-sequential` and the browser UI on `feature/stock-picker-ui`, reviewed 2026-12-22 against CrewAI 1.15.50 and Gradio 6.33.0. `main` keeps the earlier hierarchical (manager-delegation) design. Behavior here is offline-tested; the full workflow was live-verified with one company from the command line (Live Test #3) and from the browser (Live Test #5).
 
 ## Who owns what
 
@@ -12,7 +12,7 @@ Design notes for `feature/stock-picker-sequential`, reviewed 2026-12-21 against 
 | Runs research tasks asynchronously and joins them before the next synchronous task | Checks that all three research approvals exist, and drains workers on failure |
 | Calls Bedrock and parses structured output | Builds search queries, enforces budgets, scores, ranks and assembles the report |
 
-Entry point: [run.py](../run.py) loads `.env` and calls [execute_stock_picker](../projects/stock_picker/services/execution.py). That function validates inputs, builds a fresh crew, runs the STS preflight and returns the saved, approved report. Each run has its own state.
+Entry point: [run.py](../run.py) loads `.env`. The command line calls [execute_stock_picker](../projects/stock_picker/services/execution.py) directly, and the [browser UI](#wayhall-and-the-browser-ui) calls the same function from a background thread. That function validates inputs, builds a fresh crew, runs the STS preflight and returns the saved, approved report. Each run has its own state.
 
 ## Parallel research and the barrier
 
@@ -47,7 +47,8 @@ When a result changes, everything that depends on it is invalidated:
 ## Contracts, quarantine and failure
 
 - **Contracts:** each research parameter has `status` (AVAILABLE, UNAVAILABLE or UNVERIFIED), a typed `value`, `evidence_ids` and a `reason`. AVAILABLE needs a value and collected evidence; unknown values must be null with a reason. Extra fields are rejected.
-- **Quarantine:** [research_validation.py](../projects/stock_picker/services/research_validation.py) checks each parameter on its own before Bedrock's native parsing. An invalid or unsupported parameter becomes UNVERIFIED/null with a Python reason. The original value goes to `research_validation.jsonl`, and valid parameters survive. Typical causes are a missing period or currency, a mismatched reporting basis, a citation outside the date window, or an invented date.
+- **Quarantine:** [research_validation.py](../projects/stock_picker/services/research_validation.py) checks each parameter on its own before Bedrock's native parsing. An invalid or unsupported parameter becomes UNVERIFIED/null with a Python reason. The original value goes to `research_validation.jsonl`, and valid parameters survive. Typical causes are a missing period end, period type or currency, a mismatched reporting basis, a citation outside the date window, or an invented date.
+- **Reporting periods:** quarter, annual and TTM figures need a period type and end date. A start date is optional, because companies usually state only "quarter ended October 25". Python never derives a missing start. All statement figures (F01–F05, F08, F09) must still share one start, end, type, basis and currency, so a figure with a start date and one without are treated as different periods and set aside. This rule changed on 2026-12-22 (commit `054f97e`) after Live Test #5 lost five NVIDIA figures to it; it is verified by an offline replay of that run, not yet live.
 - **Blocking errors:** company-scope violations, undefined fields and malformed output still fail the guardrail.
 - **Research quality versus task failure:** a validated output with no usable parameters is a research-quality result, not a failed task. A permanent agent or transport failure is never turned into "unavailable" research. Ranking stays blocked, and successful siblings remain saved.
 - **Zero companies:** if Discovery approves none, downstream tasks return skip receipts, and Python writes `execution_status.json` and Markdown instead of a report.
@@ -59,7 +60,7 @@ When a result changes, everything that depends on it is invalidated:
 - **Missing data:** unknown counts neither as zero nor as high risk. Available weights are normalized.
 - **Coverage:** a company needs at least 60% weight coverage (configurable) and two quantitative categories. Companies are ranked only within the same set of available categories ([contract_scoring.py](../projects/stock_picker/services/contract_scoring.py)).
 - **Ranking:** the LLM supplies only the competitive-advantage and risk-profile judgments, and each must cite AVAILABLE Market or Risk evidence.
-- **Report:** the LLM supplies only the narrative. [report_assembly.py](../projects/stock_picker/services/report_assembly.py) inserts identities, numbers, sources and missing-data notes. Guardrails return a complete `TaskOutput`, so CrewAI never asks the LLM to copy authoritative fields.
+- **Report:** the LLM supplies only the narrative. [report_assembly.py](../projects/stock_picker/services/report_assembly.py) inserts identities, numbers, sources and missing-data notes. Numbers written inside the narrative text are not checked against approved values; Live Test #5's narrative swapped debt and cash. Guardrails return a complete `TaskOutput`, so CrewAI never asks the LLM to copy authoritative fields.
 - **Fallback:** if the narrative fails after Ranking was approved, Python returns `report_mode=factual_fallback` with all approved facts. A failure in research or Ranking never produces a fallback.
 
 ## Model-call ceiling
@@ -77,15 +78,39 @@ When a result changes, everything that depends on it is invalidated:
 
 `archive_run()` redacts known secrets in place and writes `MANIFEST.json` and a ZIP; it refuses to overwrite an existing ZIP. There is no external logging, tracing or database.
 
+## Wayhall and the browser UI
+
+[run.py](../run.py) `wayhall` starts [portal/app.py](../portal/app.py): one Gradio app that serves the hall at `/` and each open room at its own route, bound to `127.0.0.1` with no share link and no login. [portal/registry.py](../portal/registry.py) lists the rooms; the portal imports a room's `build_page(hall_url)` and CSS and holds no project logic.
+
+```mermaid
+flowchart LR
+    B[Browser] -->|Run it| P[ui/page.py]
+    P -->|start| R[ui/runs.py<br/>RunManager]
+    R -->|worker thread| E[execute_stock_picker]
+    E -->|on_started| R
+    E --> F[(Run folder)]
+    P -->|timer, every second| G[ui/progress.py]
+    G -->|reads| F
+    R -->|result or error| V[ui/views.py]
+```
+
+- **Background run:** `execute_stock_picker()` blocks until the run ends, so [RunManager](../projects/stock_picker/ui/runs.py) calls it in a daemon thread. The run lives in server memory, not in the page, so leaving or reloading the page does not lose it.
+- **One run at a time:** the service redirects process output and registers handlers on the global CrewAI event bus, so two runs would mix their logs. A lock refuses a second start; it never queues or retries.
+- **`on_started(run_folder)`:** an optional argument of `execute_stock_picker()`, called once the run folder exists and before AWS sign-in. The command line doesn't pass it and behaves as before.
+- **Progress without extra calls:** [progress.py](../projects/stock_picker/ui/progress.py) reads the run folder: task and model-call events from `events.jsonl`, sent and blocked searches from `activity.log`, limits from `execution_config.json`, and skipped tasks from `execution_summary.json`. It tolerates half-written lines. It shows nothing it can't read from these files.
+- **Results:** [views.py](../projects/stock_picker/ui/views.py) turns the returned report into escaped HTML. Unknown values stay "Unknown", never 0; each ranking group gets its own table; only `http(s)` sources become links. Python validation reasons are reworded into plain English.
+- **Failures:** budget exhaustion, AWS sign-in failure, invalid inputs and other errors each get a short message with no traceback or settings. The full traceback goes to the server console.
+- **Known limit:** the run state is in memory, so restarting the server forgets the screen state (the run folder remains). There is no safe cancel, so there is no Stop button.
+
 ## Requirement traceability
 
-Historical IDs are preserved. Status is as of 2026-12-21.
+Historical IDs are preserved. Status is as of 2026-12-22.
 
 - **SP-F01, SP-F10:** input validation is implemented; suitability beyond the fixed scoring method is pending.
 - **SP-F02–SP-F05:** four research guardrails, contracts and search adapters are implemented and live-run once. Source accuracy is not verified.
 - **SP-F06, SP-F07, SP-F11:** crew configuration, task dependencies and environment-selected LLMs resolve offline. This branch replaces hierarchy with sequential plus asynchronous research, as approved.
 - **SP-F08:** hybrid scoring and ranking are tested offline and ran live for one company.
-- **SP-F09:** the report contract is implemented; an approved AI report was produced in Live Test #3.
+- **SP-F09:** the report contract is implemented; approved AI reports were produced in Live Tests #3 and #5. The browser UI displays and downloads the report.
 - **SP-N01, SP-N05, SP-N10:** shared environment and credential-handling structure exist; no full security audit has been done.
 - **SP-N02, SP-N03:** built-in output and usage metrics are used; there is no custom execution ledger.
 - **SP-N04, SP-N06–SP-N08:** model-call and search ceilings are implemented. Robust protection against untrusted content and complete failure handling remain work.

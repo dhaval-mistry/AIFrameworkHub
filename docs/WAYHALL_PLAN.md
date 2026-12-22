@@ -1,6 +1,6 @@
 # Wayhall plan
 
-Decisions from the owner's planning discussion on 2026-12-22. Nothing here is implemented yet. `AGENTS.md` still applies: explain each batch and wait for approval before writing code.
+Decisions from the owner's planning discussion on 2026-12-22. Steps 1 to 3 of the order below are implemented on `feature/stock-picker-ui` and offline-tested; the rest is planned. `AGENTS.md` still applies: explain each batch and wait for approval before writing code.
 
 ## The idea
 
@@ -40,15 +40,15 @@ shared/                 code used by more than one project
 - Each project's CSS applies only to its own page.
 - All projects share the root UV environment, so package versions must be compatible.
 
-## Proposed order
+## Order
 
-1. Stock Picker page, Batch 1 of its [UI brief](../projects/stock_picker/docs/ui/UI_BRIEF.md)
-2. Hallway with Stock Picker as the only door
-3. Remaining Stock Picker batches
-4. Digital Twin, then QueryQuest
-5. AWS hosting
+1. **Done:** Stock Picker page, Batch 1 of its [UI brief](../projects/stock_picker/docs/ui/UI_BRIEF.md) (commit `66eb468`).
+2. **Done:** hallway with Stock Picker as the only open door (commit `66eb468`).
+3. **Done:** remaining Stock Picker batches: confirmation, progress, results and the real service (commit `fd455ed`). One live run from the browser succeeded on 2026-12-22 (Live Test #5).
+4. **Planned:** Digital Twin, then QueryQuest.
+5. **Planned:** AWS hosting.
 
-The hallway should follow `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. Show only projects that exist.
+The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, Digital Twin and QueryQuest also appear as doors marked "Coming soon" that cannot be opened; only Stock Picker opens. Start it with `python run.py wayhall`.
 
 ## Proposed hosting, for later
 
@@ -63,10 +63,13 @@ Until then, bind to `127.0.0.1` with `share=False`.
 
 ## Known limit
 
-Stock Picker can run one research job at a time, because its output capture and event handlers are shared across the process. A second person has to wait. This does not affect the hallway or other projects.
+Stock Picker can run one research job at a time, because its output capture and event handlers are shared across the process. A second start is refused with a message; it is not queued, so the second person has to try again later. This does not affect the hallway or other projects.
+
+## Answered questions
+
+- **Branch:** the UI work is on `feature/stock-picker-ui`, from `feature/stock-picker-sequential`.
+- **`on_started`:** approved and implemented as an optional argument on `execute_stock_picker()`; the command line does not use it.
 
 ## Open questions
 
-- Which branch holds the UI work? Suggested: `feature/stock-picker-ui`, from `feature/stock-picker-sequential`.
-- Is an optional `on_started` argument on `execute_stock_picker()` acceptable? The UI needs it to show live progress.
 - Where is the Digital Twin code today, and what must change to move it here?

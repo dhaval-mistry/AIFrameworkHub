@@ -6,6 +6,20 @@ Build a Gradio UI for Stock Picker inside `projects/stock_picker/ui/`. It runs o
 
 Written against `feature/stock-picker-sequential` at commit `8e900d6`. If the branch has moved on, check the facts below against the code first.
 
+## Implementation status (2026-12-22)
+
+All four batches are done on `feature/stock-picker-ui` (commits `66eb468` and `fd455ed`) and offline-tested; one live run from the browser succeeded (Live Test #5). The rest of this brief is the original handoff. Where the build differs:
+
+- **Launch:** through the portal only, `python run.py wayhall`, at `/stock-picker`. There is no standalone `stock-picker-ui` target or `ui/app.py`; the page always has a hall, so the exit button is always shown.
+- **Setup form:** the industry is a list of ten (default Semiconductors), companies are 1 or 2 (the 24-call allowance ran out with two in Live Test #4), and the default horizon is Medium, not Long.
+- **Files:** the run manager is `ui/runs.py` and event reading is `ui/progress.py`. `ui/inputs.py` holds the form checks and `ui/workflow.py` the step labels.
+- **Running screen:** adds elapsed time, model calls and real web searches against their limits. The workflow and the commentary are separate collapsible sections. A step that was still working when a run ended shows **Stopped**, and the report step shows **Factual report** for a fallback.
+- **Result:** the no-companies status can also be downloaded. A failed run offers **Change the inputs**, never an automatic retry.
+- **Gradio:** the installed version is 6.33.0; the notes below were tested with 6.34.0 in a throwaway app.
+- **Questions for the owner:** both answered. The branch is `feature/stock-picker-ui`, and `on_started` was approved and added.
+
+Current behavior is described in the [Stock Picker README](../../README.md#7-running-the-application-paid-aws-usage) and [Architecture](../../../../docs/ARCHITECTURE.md#wayhall-and-the-browser-ui).
+
 ## Reference files
 
 - `screens/*.png`: what each screen should look like.

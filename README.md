@@ -6,9 +6,13 @@ Learn agentic AI by building small, practical applications and studying how they
 
 A CrewAI crew that researches companies with AWS Bedrock (DeepSeek V3.2) and AgentCore Web Search. Python validates the evidence, scores the companies and assembles the report.
 
-- **Branch:** `feature/stock-picker-sequential` holds the sequential design with parallel research; `main` keeps the earlier hierarchical version.
-- **Status (2026-12-21):** completed end to end live once (one company); everything else is offline-tested.
+- **Branch:** `feature/stock-picker-sequential` holds the sequential design with parallel research; `feature/stock-picker-ui` adds the browser UI on top. `main` keeps the earlier hierarchical version.
+- **Status (2026-12-22):** completed end to end live from the command line (Live Test #3) and once from the browser (Live Test #5), one company each. Everything else, including the latest fix, is offline-tested.
 - **Not investment advice:** research output is experimental.
+
+## Wayhall
+
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Picker is the only open door; Digital Twin and QueryQuest are marked "Coming soon". Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
 
 ## Read in this order (about 15–20 minutes)
 
@@ -17,4 +21,4 @@ A CrewAI crew that researches companies with AWS Bedrock (DeepSeek V3.2) and Age
 3. [Configuration reference](docs/GETTING_STARTED.md): every setting, search rule and artifact detail.
 4. [AGENTS.md](AGENTS.md): working agreement and safety rules for contributors and AI assistants.
 
-One shared UV environment and root `.env` serve the repository. A shared Gradio portal is planned but not implemented.
+One shared UV environment and root `.env` serve the repository and the portal.

@@ -37,6 +37,16 @@ Installation, running and offline testing are covered once, in the [Stock Picker
 
 Settings are validated at startup; for example, URLs, wildcards or overlarge domain lists are rejected. Don't change the model or provider to experiment without approval.
 
+## Wayhall portal
+
+`run.py wayhall` takes no arguments and reads the same root `.env` as the command line.
+
+- **Address:** `127.0.0.1` only, with no public share link. Gradio picks port 7860, or the next free one; set `GRADIO_SERVER_PORT` to choose another.
+- **No login yet:** anyone who can open the page can start a paid run. Keep it local until a login is added (see the [Wayhall plan](WAYHALL_PLAN.md)).
+- **Analytics:** the portal sets `GRADIO_ANALYTICS_ENABLED=False` before importing Gradio.
+- **Downloads:** the Markdown report is copied to `<system temp>/wayhall_stock_picker/<run>/` and served from there; the run folder itself is never exposed.
+- **Runs:** one at a time per server process; screen state is kept in memory and is lost when the server restarts.
+
 ## Search rules
 
 - **Budgets:** budgets are per run and shared across retries; they do not multiply with `company_count`. Failed outgoing requests consume budget. Invalid, blocked and reused requests do not. AWS CLI retries are disabled.
