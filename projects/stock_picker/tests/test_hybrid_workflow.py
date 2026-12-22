@@ -389,6 +389,17 @@ def mocked_run(
         )
         crew, defaults = load_crew(REPOSITORY_ROOT / "projects/stock_picker/crew.jsonc")
         crew.tracing = False
+        # CrewAI's JSON loader evicts non-project modules (including the fake
+        # llm_config above) and imports the real one, so the agents would hold
+        # a live Bedrock model. Install the stub after loading: guardrail-driven
+        # output conversion calls agent.llm even though execute_task is mocked.
+        for agent in crew.agents:
+            agent.llm = module.specialist_llm
+        assert all(
+            isinstance(t.agent.llm, NeverCalledLLM)
+            and vars(t.agent).get("function_calling_llm") is None
+            for t in crew.tasks
+        )
         for task in crew.tasks[1:4]:
 
             def complete(output, name=task.name):
