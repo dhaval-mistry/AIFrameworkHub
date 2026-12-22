@@ -180,7 +180,7 @@ def replay_intel(directory, both_unknown=False):
                 },
             )
             (store.path / "original_live_failure_traceback.log").write_text(
-                (SAVED / "failure_traceback.log").read_text(encoding="utf-8"),
+                (SAVED / "failure_traceback.txt").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
             store.write_json("collected_evidence.json", records)

@@ -1,0 +1,214 @@
+Traceback (most recent call last):
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\providers\bedrock\completion.py", line 857, in _handle_converse
+    result = response_model.model_validate(structured_data)
+  File "<REPO>\.venv\Lib\site-packages\pydantic\main.py", line 716, in model_validate
+    return cls.__pydantic_validator__.validate_python(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        obj,
+        ^^^^
+    ...<5 lines>...
+        by_name=by_name,
+        ^^^^^^^^^^^^^^^^
+    )
+    ^
+pydantic_core._pydantic_core.ValidationError: 1 validation error for RankingAnalysis
+companies.0.competitive_advantage
+  Value error, UNAVAILABLE/UNVERIFIED needs null value and a reason. [type=value_error, input_value={'status': 'UNVERIFIED', ...essment is unverified."}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.12/v/value_error
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\providers\bedrock\completion.py", line 875, in _handle_converse
+    raise ValueError(error_msg) from e
+ValueError: Failed to validate structured_output tool response with model RankingAnalysis: 1 validation error for RankingAnalysis
+companies.0.competitive_advantage
+  Value error, UNAVAILABLE/UNVERIFIED needs null value and a reason. [type=value_error, input_value={'status': 'UNVERIFIED', ...essment is unverified."}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.12/v/value_error
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<REPO>\outputs\stock_picker\contract_live_validation\_launch_ece2a3b4630b\launch.py", line 96, in <module>
+    report=execute_stock_picker(inputs)
+  File "<REPO>\projects\stock_picker\services\execution.py", line 59, in execute_stock_picker
+    crew.kickoff(inputs=prepared_inputs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\crew.py", line 1071, in kickoff
+    result = self._run_sequential_process()
+  File "<REPO>\.venv\Lib\site-packages\crewai\crew.py", line 1539, in _run_sequential_process
+    return self._execute_tasks(self.tasks)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\crew.py", line 1647, in _execute_tasks
+    task_output = task.execute_sync(
+        agent=exec_data.agent,
+        context=context,
+        tools=exec_data.tools,
+    )
+  File "<REPO>\projects\stock_picker\workflow.py", line 54, in execute_sync
+    return super().execute_sync(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\task.py", line 678, in execute_sync
+    return self._execute_core(agent, context, tools)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\task.py", line 1036, in _execute_core
+    raise e
+  File "<REPO>\.venv\Lib\site-packages\crewai\task.py", line 933, in _execute_core
+    result = agent.execute_task(
+        task=self,
+        context=context,
+        tools=tools,
+    )
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1145, in execute_task
+    return self._execute_task(task, context, tools, spreadsheets)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1204, in _execute_task
+    return self._handle_execution_error(e, task, context, tools)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1073, in _handle_execution_error
+    return self.execute_task(task, context, tools)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1145, in execute_task
+    return self._execute_task(task, context, tools, spreadsheets)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1204, in _execute_task
+    return self._handle_execution_error(e, task, context, tools)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1073, in _handle_execution_error
+    return self.execute_task(task, context, tools)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1145, in execute_task
+    return self._execute_task(task, context, tools, spreadsheets)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1204, in _execute_task
+    return self._handle_execution_error(e, task, context, tools)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1072, in _handle_execution_error
+    self._check_execution_error(e, task)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1052, in _check_execution_error
+    raise e
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1190, in _execute_task
+    result = self._execute_without_timeout(task_prompt, task)
+  File "<REPO>\.venv\Lib\site-packages\crewai\agent\core.py", line 1267, in _execute_without_timeout
+    invoke_result = self.agent_executor.invoke(
+        {
+    ...<4 lines>...
+        }
+    )
+  File "<REPO>\.venv\Lib\site-packages\crewai\agents\agent_executor.py", line 3203, in invoke
+    self.kickoff()
+    ~~~~~~~~~~~~^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 2206, in kickoff
+    return asyncio.run(_run_flow())
+           ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "<USER_HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\asyncio\runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "<USER_HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\asyncio\runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "<USER_HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\asyncio\base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 2192, in _run_flow
+    return await self.kickoff_async(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 2478, in kickoff_async
+    await asyncio.gather(*tasks)
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 2915, in _execute_start_method
+    await self._execute_listeners(start_method_name, result, finished_event_id)
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 3253, in _execute_listeners
+    ) = await self._execute_single_listener(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        router_name, router_input, current_triggering_event_id
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 3470, in _execute_single_listener
+    await self._execute_listeners(
+        listener_name, listener_result, finished_event_id
+    )
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 3253, in _execute_listeners
+    ) = await self._execute_single_listener(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        router_name, router_input, current_triggering_event_id
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 3466, in _execute_single_listener
+    listener_result, finished_event_id = await self._execute_method(
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        listener_name, method
+        ^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 3137, in _execute_method
+    raise e
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\runtime\__init__.py", line 3034, in _execute_method
+    result = await asyncio.to_thread(ctx.run, method, *args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<USER_HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\asyncio\threads.py", line 26, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<USER_HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\concurrent\futures\thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "<REPO>\.venv\Lib\site-packages\crewai\flow\flow_wrappers.py", line 101, in __call__
+    return self._meth(self._instance, *args, **kwargs)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\agents\agent_executor.py", line 1663, in call_llm_and_parse
+    answer = get_llm_response(
+        llm=self.llm,
+    ...<7 lines>...
+        verbose=self.agent.verbose,
+    )
+  File "<REPO>\.venv\Lib\site-packages\crewai\utilities\agent_utils.py", line 765, in get_llm_response
+    answer = _call_llm_retrying_empty(
+        llm,
+    ...<15 lines>...
+        ),
+    )
+  File "<REPO>\.venv\Lib\site-packages\crewai\utilities\agent_utils.py", line 548, in _call_llm_retrying_empty
+    if answer := call():
+                 ~~~~^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\utilities\agent_utils.py", line 767, in <lambda>
+    lambda: llm.call(
+            ~~~~~~~~^
+        prepared_messages,
+        ^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        response_model=response_model,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ),
+    ^
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\base_llm.py", line 263, in wrapped_call
+    return run_with_rate_limit_retry(
+        lambda: method(instance, *args, **kwargs)
+    )
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\retry.py", line 153, in run_with_rate_limit_retry
+    raise error
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\retry.py", line 134, in attempt
+    return True, operation(), None
+                 ~~~~~~~~~^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\base_llm.py", line 264, in <lambda>
+    lambda: method(instance, *args, **kwargs)
+            ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\providers\bedrock\completion.py", line 569, in call
+    return self._handle_converse(
+           ~~~~~~~~~~~~~~~~~~~~~^
+        formatted_messages,
+        ^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        effective_response_model,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<REPO>\.venv\Lib\site-packages\crewai\llms\providers\bedrock\completion.py", line 1022, in _handle_converse
+    raise RuntimeError(error_msg) from e
+RuntimeError: Unexpected error in Bedrock converse call: Failed to validate structured_output tool response with model RankingAnalysis: 1 validation error for RankingAnalysis
+companies.0.competitive_advantage
+  Value error, UNAVAILABLE/UNVERIFIED needs null value and a reason. [type=value_error, input_value={'status': 'UNVERIFIED', ...essment is unverified."}, input_type=dict]
+    For further information visit https://errors.pydantic.dev/2.12/v/value_error
