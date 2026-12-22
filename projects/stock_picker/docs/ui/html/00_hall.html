@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>00_hall</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #818CF8;outline-offset:4px;border-radius:12px}
+.leaf{transform-origin:left center;transition:transform .35s ease}
+.door:hover .leaf,.door:focus-visible .leaf{transform:perspective(700px) rotateY(42deg)}
+.ajar .leaf{transform:perspective(700px) rotateY(32deg)}
+.exit:hover .leaf,.exit:focus-visible .leaf{transform:perspective(200px) rotateY(48deg)}
+.room{animation:enter .45s ease-out}.hall{animation:back .3s ease-out}
+@keyframes enter{from{clip-path:inset(15% 36% 15% 36% round 300px 300px 10px 10px)}to{clip-path:inset(0% 0% 0% 0% round 0px 0px 0px 0px)}}
+@keyframes back{from{opacity:.3}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.leaf{transition:none}.room,.hall{animation:none}}
+</style></head>
+<body>
+<div style="min-height: 100vh; box-sizing: border-box; background: #F5F6FC; color: #0F172A; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+
+
+<div class="hall" style="max-width: 1320px; margin: 0 auto; box-sizing: border-box; padding: 28px clamp(16px, 4vw, 56px) 64px; display: flex; flex-direction: column; gap: 40px">
+<header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: Manrope, sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -0.02em"><svg width="34" height="36" viewBox="0 0 34 36" fill="none" aria-hidden="true"><path d="M2 36V17a15 15 0 0 1 30 0v19" stroke="#4F46E5" stroke-width="4"></path><path d="M9 36V18a8 8 0 0 1 16 0v18" stroke="#3B82F6" stroke-width="4"></path><path d="M17 36V19" stroke="#14B8A6" stroke-width="4"></path></svg>Wayhall</a>
+<span style="color: #515C76">by Mahantai</span>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: flex-end; justify-content: space-between">
+<h1 style="margin: 0; font-family: Manrope, sans-serif; font-weight: 800; font-size: clamp(40px, 5.4vw, 72px); line-height: 1.02; letter-spacing: -0.04em">Pick a door.</h1>
+<p style="margin: 0; flex: 0 1 380px; font-size: 18px; color: #3F4A64">Behind each one is a small AI project you can try right away.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between">
+<div role="group" aria-label="Show projects for" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" aria-pressed="true" style="min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid #0F172A; background: #0F172A; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">All</button><button type="button" aria-pressed="false" style="min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid #C9CFE2; background: #FFFFFF; color: #2563EB; font: inherit; font-weight: 600; cursor: pointer">Research</button><button type="button" aria-pressed="false" style="min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid #C9CFE2; background: #FFFFFF; color: #7C3AED; font: inherit; font-weight: 600; cursor: pointer">Writing</button><button type="button" aria-pressed="false" style="min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid #C9CFE2; background: #FFFFFF; color: #0F766E; font: inherit; font-weight: 600; cursor: pointer">Learning</button><button type="button" aria-pressed="false" style="min-height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid #C9CFE2; background: #FFFFFF; color: #3730A3; font: inherit; font-weight: 600; cursor: pointer">Everyday</button>
+</div>
+<input type="search" aria-label="Find a project" placeholder="Find a project" value="" style="flex: 0 1 280px; min-width: 200px; height: 46px; box-sizing: border-box; padding: 0 18px; border: 1px solid #7B86A3; border-radius: 23px; background: #FFFFFF; color: #0F172A; font: inherit; font-size: 16px">
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 40px 28px">
+
+<button id="door-Stock-Picker" class="door ajar" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #CFE0FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #2563EB"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M10 20V9M16 20v-6M22 20H2M4 8l6-4 5 3 6-5"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #CFE0FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Stock Picker</strong><span style="color: #515C76">Compare companies</span><span style="margin-top: 4px; font-weight: 600; color: #2563EB">You were just here</span></span>
+</button>
+
+<button id="door-Digital-Twin" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #D5D8FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #3730A3"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7M18 14.500a7 7 0 0 1 4 6.500"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #D5D8FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Digital Twin</strong><span style="color: #515C76">Chat with my AI self</span></span>
+</button>
+
+<button id="door-QueryQuest" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #CFE0FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #2563EB"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.500 18a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15M16 16l5 5"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #CFE0FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">QueryQuest</strong><span style="color: #515C76">Search with sources</span></span>
+</button>
+
+<button id="door-Email-Drafter" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #E6D9FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #7C3AED"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #E6D9FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Email Drafter</strong><span style="color: #515C76">Notes into a reply</span></span>
+</button>
+
+<button id="door-PDF-Chat" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #CFE0FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #2563EB"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h5"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #CFE0FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">PDF Chat</strong><span style="color: #515C76">Question a document</span></span>
+</button>
+
+<button id="door-Language-Tutor" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #BFF0E7; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #0F766E"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H10l-5 5v-5H3zM8 10h8"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #BFF0E7"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Language Tutor</strong><span style="color: #515C76">Practice a conversation</span></span>
+</button>
+
+<button id="door-Meeting-Notes" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #D5D8FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #3730A3"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5 11a7 7 0 0 0 14 0M12 18v4"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #D5D8FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Meeting Notes</strong><span style="color: #515C76">Recording to actions</span></span>
+</button>
+
+<button id="door-Quiz-Maker" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #BFF0E7; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #0F766E"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l2 2 3-4M3 16l2 2 3-4M12 6h9M12 16h9"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #BFF0E7"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Quiz Maker</strong><span style="color: #515C76">Test yourself on notes</span></span>
+</button>
+
+<button id="door-Story-Starter" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #E6D9FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #7C3AED"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #E6D9FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Story Starter</strong><span style="color: #515C76">Beat the blank page</span></span>
+</button>
+
+<button id="door-Recipe-Finder" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #D5D8FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #3730A3"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v5a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6zM9 3v3M15 3v3"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #D5D8FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Recipe Finder</strong><span style="color: #515C76">Cook what you have</span></span>
+</button>
+
+<button id="door-Code-Explainer" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #BFF0E7; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #0F766E"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #BFF0E7"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Code Explainer</strong><span style="color: #515C76">Plain words for code</span></span>
+</button>
+
+<button id="door-Headline-Helper" class="door" type="button" style="display: flex; flex-direction: column; gap: 14px; padding: 0; border: 0; background: transparent; color: #0F172A; font: inherit; text-align: left; cursor: pointer">
+<span style="display: block; position: relative; width: 100%; aspect-ratio: 5 / 6; border-radius: 999px 999px 10px 10px; background: #E6D9FF; overflow: hidden">
+<span class="leaf" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 999px 999px 10px 10px; background: #7C3AED"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14M12 5v15M9 20h6"></path></svg><span style="position: absolute; right: 14px; top: 62%; width: 8px; height: 8px; border-radius: 50%; background: #E6D9FF"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><strong style="font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700">Headline Helper</strong><span style="color: #515C76">Ten titles to choose from</span></span>
+</button>
+
+</div>
+
+</div>
+
+</div>
+</body></html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>02_confirm</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #818CF8;outline-offset:3px}
+.exit:hover .leaf,.exit:focus-visible .leaf{transform:perspective(200px) rotateY(48deg)}
+.leaf{transform-origin:left center;transition:transform .35s ease}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){background:#2563EB;color:#FFFFFF;border-color:#2563EB}
+.seg label:focus-within{outline:3px solid #818CF8;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0}
+.t th,.t td{padding:14px 12px;border-bottom:1px solid #DDE1EF}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+@media (prefers-reduced-motion: reduce){.leaf{transition:none}}
+</style></head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background: #EAF1FF; color: #0F172A; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.5">
+<header style="position: sticky; top: 0; z-index: 2; background: #2563EB; color: #FFFFFF">
+<div style="max-width: 1320px; margin: 0 auto; box-sizing: border-box; padding: 12px clamp(16px, 4vw, 56px); display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between">
+<a class="exit" href="#" style="min-height: 52px; box-sizing: border-box; padding: 0 22px 0 14px; display: flex; align-items: center; gap: 12px; border-radius: 14px; background: #FFFFFF; color: #0F172A; font-weight: 600; text-decoration: none"><span style="display: block; position: relative; width: 26px; height: 34px; border-radius: 13px 13px 2px 2px; background: #CFE0FF; overflow: hidden" aria-hidden="true"><span class="leaf" style="position: absolute; inset: 0; border-radius: 13px 13px 2px 2px; background: #2563EB"></span></span>Exit to main hall</a>
+<span style="font-family: Manrope, sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -0.02em">Wayhall</span>
+</div>
+</header>
+<main style="flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; box-sizing: border-box; padding: 40px clamp(16px, 4vw, 56px) 56px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: center; gap: 22px">
+<span style="flex: none; width: 72px; height: 88px; display: flex; align-items: center; justify-content: center; border-radius: 36px 36px 6px 6px; background: #2563EB"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V13M10 20V9M16 20v-6M22 20H2M4 8l6-4 5 3 6-5"></path></svg></span>
+<div><h1 style="margin: 0; font-family: Manrope, sans-serif; font-weight: 800; font-size: clamp(34px, 4vw, 50px); line-height: 1.05; letter-spacing: -0.035em">Stock Picker</h1><p style="margin: 6px 0 0; font-size: 18px; color: #3F4A64">Researches companies in one industry and scores them on evidence</p></div>
+</div>
+
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section style="flex: 1.5 1 420px; box-sizing: border-box; padding: 30px; display: flex; flex-direction: column; gap: 26px; background: #FFFFFF; border-radius: 20px">
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="industry" style="font-weight: 600">Industry</label><input id="industry" type="text" placeholder="Semiconductors" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7B86A3; border-radius: 12px; font: inherit; color: #0F172A; background: #FFFFFF"></div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 8px"><label for="count" style="font-weight: 600">Companies, 1 to 10</label><input id="count" type="number" min="1" max="10" value="1" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7B86A3; border-radius: 12px; font: inherit; color: #0F172A; background: #FFFFFF"></div>
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 8px"><label for="days" style="font-weight: 600">News from the last (days)</label><input id="days" type="number" min="1" value="30" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 14px; border: 1px solid #7B86A3; border-radius: 12px; font: inherit; color: #0F172A; background: #FFFFFF"></div>
+</div>
+<fieldset class="seg" style="margin: 0; padding: 0; border: 0"><legend style="padding: 0 0 8px; font-weight: 600">Risk tolerance</legend><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<label style="position: relative; min-height: 46px; box-sizing: border-box; padding: 10px 20px; border: 1px solid #7B86A3; border-radius: 12px; font-weight: 500; cursor: pointer"><input type="radio" name="risk">Low</label>
+<label style="position: relative; min-height: 46px; box-sizing: border-box; padding: 10px 20px; border: 1px solid #7B86A3; border-radius: 12px; font-weight: 500; cursor: pointer"><input type="radio" name="risk" checked="">Moderate</label>
+<label style="position: relative; min-height: 46px; box-sizing: border-box; padding: 10px 20px; border: 1px solid #7B86A3; border-radius: 12px; font-weight: 500; cursor: pointer"><input type="radio" name="risk">High</label></div></fieldset>
+<fieldset class="seg" style="margin: 0; padding: 0; border: 0"><legend style="padding: 0 0 8px; font-weight: 600">Investment horizon</legend><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<label style="position: relative; min-height: 46px; box-sizing: border-box; padding: 10px 20px; border: 1px solid #7B86A3; border-radius: 12px; font-weight: 500; cursor: pointer"><input type="radio" name="horizon">Short</label>
+<label style="position: relative; min-height: 46px; box-sizing: border-box; padding: 10px 20px; border: 1px solid #7B86A3; border-radius: 12px; font-weight: 500; cursor: pointer"><input type="radio" name="horizon">Medium</label>
+<label style="position: relative; min-height: 46px; box-sizing: border-box; padding: 10px 20px; border: 1px solid #7B86A3; border-radius: 12px; font-weight: 500; cursor: pointer"><input type="radio" name="horizon" checked="">Long</label></div></fieldset>
+
+<div style="padding: 18px; border-radius: 14px; background: #FFF4D6; display: flex; flex-direction: column; gap: 14px"><p style="margin: 0"><strong>This run uses paid AWS calls.</strong> Once it starts, requests already sent can’t be cancelled.</p><div style="display: flex; flex-wrap: wrap; gap: 10px"><button type="button" style="min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: #2563EB; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Run it</button><button type="button" style="min-height: 48px; padding: 0 20px; border: 1px solid #7B86A3; border-radius: 12px; background: #FFFFFF; color: #0F172A; font: inherit; font-weight: 600; cursor: pointer">Not now</button></div></div>
+</section>
+<section style="flex: 1 1 300px; box-sizing: border-box; padding: 30px 6px; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-family: Manrope, sans-serif; font-weight: 700; font-size: 21px">What happens next</h2>
+<p style="margin: 0; color: #3F4A64">One agent finds companies in your industry. Three more study their finances, market and risks at the same time.</p>
+<p style="margin: 0; color: #3F4A64">Python then scores each company on the evidence collected, and the last agent writes the report.</p>
+<p style="margin: 0; color: #3F4A64">You can leave the room while it works. It keeps going.</p>
+</section>
+</div>
+
+
+
+
+
+
+
+
+<p style="margin: auto 0 0; color: #3F4A64; font-size: 15px">For learning only. Scores are rules of thumb, not investment advice.</p>
+</main>
+</div>
+</body></html>
