@@ -24,7 +24,7 @@ class StockPickerSettings(BaseModel):
         default=60, ge=0, le=100, allow_inf_nan=False
     )
     company_count: int = Field(default=1, ge=1, le=10)
-    news_days: int = Field(default=30, gt=0)
+    news_days: int = Field(default=90, gt=0)
     discovery_max_searches: int = Field(default=2, ge=0)
     financial_max_searches: int = Field(default=3, ge=0)
     market_max_searches: int = Field(default=2, ge=0)

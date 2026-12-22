@@ -45,7 +45,7 @@ class TestConfiguration(unittest.TestCase):
             defaults = StockPickerSettings.from_environment()
             self.assertEqual(
                 (defaults.company_count, defaults.news_days),
-                (1, 30),
+                (1, 90),
             )
             self.assertEqual(WebSearchSettings.from_environment().default_results, 3)
             self.assertEqual(

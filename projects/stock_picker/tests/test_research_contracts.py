@@ -105,6 +105,26 @@ class TestResearchContracts(unittest.TestCase):
                 result.companies[0].F01.publication_date.isoformat(), "2026-10-21"
             )
 
+    def test_older_latest_financial_report_remains_available(self):
+        # No age limit applies to Financial evidence: a ~300-day-old latest
+        # report stays AVAILABLE; only future-dated periods are rejected.
+        model = self.inputs.financial.model_copy(deep=True)
+        shift = timedelta(days=300)
+        for company in model.companies:
+            for i in range(1, 12):
+                p = getattr(company, f"F{i:02}")
+                if p.status == "AVAILABLE":
+                    p.publication_date -= shift
+                    p.period_end -= shift
+                    if p.period_start:
+                        p.period_start -= shift
+        validate_research(model, "financial")
+        self.assertEqual(
+            model.companies[0].F01.publication_date,
+            self.inputs.financial.companies[0].F01.publication_date - shift,
+        )
+        self.assertEqual(model.companies[0].F01.status, "AVAILABLE")
+
     def test_numeric_types_and_periods_are_strict(self):
         model = self.inputs.financial
         for value in (True, "123", float("nan"), float("inf")):

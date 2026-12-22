@@ -55,6 +55,13 @@ class TestTaskInstructions(unittest.TestCase):
             "published on or before {current_date}", financials["description"]
         )
         self.assertIn("cannot be verified", financials["description"])
+        # Recency is a preference: an older latest report is still used, and
+        # quote-page valuations need an as-of date (Live Test #3 F10/F11 gap).
+        for phrase in ("180 days", "age alone never makes data unavailable", "as-of date"):
+            self.assertIn(phrase, financials["description"])
+        risks = next(t for t in crew["tasks"] if t["name"] == "evaluate_risks")
+        for phrase in ("365 days", "R01 must contain it", "Current or Historical"):
+            self.assertIn(phrase, risks["description"])
 
 
 if __name__ == "__main__":

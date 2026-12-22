@@ -132,6 +132,12 @@ class TestExecution(unittest.TestCase):
         self.assertEqual(self.loader.call_args.args[0].name, "crew.jsonc")
         self.assert_clean()
 
+    def test_omitted_news_days_uses_ninety_day_default(self):
+        env = {k: v for k, v in os.environ.items() if k != "STOCK_PICKER_NEWS_DAYS"}
+        with patch.dict(os.environ, env, clear=True):
+            execute_stock_picker({"industry": "Technology"})
+        self.assertEqual(self.crew.kickoff.call_args.kwargs["inputs"]["news_days"], 90)
+
     def test_invalid_inputs_never_kickoff(self):
         for changes in (
             {"industry": " "},

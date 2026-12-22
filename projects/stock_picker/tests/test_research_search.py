@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from projects.stock_picker.config import StockPickerSettings
 from projects.stock_picker.research_search import research_search
 from projects.stock_picker.runtime_context import (
+    get_research_context,
     initialize_research_context,
     research_execution_scope,
 )
@@ -152,6 +153,18 @@ class TestResearchSearch(unittest.TestCase):
             "financial", company_tickers=["AAA"], intent="financial_results"
         )
         self.assertNotIn("publishedAfter", self.filters()["publishedDateFilter"])
+        research_search("risk", company_tickers=["AAA"], intent="filing_risks")
+        self.assertNotIn("publishedAfter", self.filters()["publishedDateFilter"])
+
+    def test_recent_market_window_follows_configured_news_days(self):
+        # The 90-day default (or a user's news_days) sets the recent window;
+        # Financial and Risk searches keep no lower date bound.
+        get_research_context().news_days = 90
+        research_search("market", company_tickers=["AAA"], intent="recent_news")
+        self.assertEqual(
+            self.filters()["publishedDateFilter"]["publishedAfter"],
+            "2026-09-12T07:00:00+00:00",
+        )
 
     def test_budget_shared_by_fresh_tools_and_copied_delegation_contexts(self):
         for number in range(2):

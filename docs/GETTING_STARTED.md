@@ -21,7 +21,7 @@ Installation, running and offline testing are covered once, in the [Stock Picker
 | `RESEARCH_TIMEZONE` | `America/Los_Angeles` | Calendar for the research date and source dates |
 | `STOCK_PICKER_MODEL` | required | `bedrock/deepseek.v3.2` (the only model with the call-ceiling adapter) |
 | `STOCK_PICKER_MAX_LLM_CALLS` | `24` | Model-call admissions per run (not a billing cap) |
-| `STOCK_PICKER_COMPANY_COUNT` / `STOCK_PICKER_NEWS_DAYS` | `1` / `30` | Defaults when `--inputs` omits them |
+| `STOCK_PICKER_COMPANY_COUNT` / `STOCK_PICKER_NEWS_DAYS` | `1` / `90` | Defaults when `--inputs` omits them |
 | `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK,ANALYST}_MAX_ITER` | `5/7/6/3/3` | Agent iteration limits (not time or cost limits) |
 | `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` | `2` | Guardrail retries for Discovery, Financial, Market and the Report |
 | `STOCK_PICKER_RISK_GUARDRAIL_MAX_RETRIES` / `..._RANKING_...` | `1` / `1` | Guardrail retries for Risk and Ranking |

@@ -98,13 +98,13 @@ Copy-Item .env.example .env   # first time only; then edit .env
 Confirm your AWS session first, for example with `aws sts get-caller-identity` using your configured profile. Then run from the repository root:
 
 ```powershell
-.venv\Scripts\python.exe --% -u run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":1,\"news_days\":30,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Medium\"}"
+.venv\Scripts\python.exe --% -u run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":1,\"news_days\":90,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Medium\"}"
 ```
 
 - **Inputs:**
   - `industry` (required)
   - `company_count` (1–10)
-  - `news_days` (default 30)
+  - `news_days` (default 90)
   - `risk_tolerance` (`Low`, `Moderate` or `High`)
   - `investment_horizon` (`Short`, `Medium` or `Long`)
 - **Research date:** Python sets it from `RESEARCH_TIMEZONE` (default America/Los_Angeles).
