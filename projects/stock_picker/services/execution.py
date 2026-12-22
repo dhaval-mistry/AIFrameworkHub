@@ -1,5 +1,7 @@
 """Synchronous application boundary shared by the CLI and future Gradio UI."""
 
+from contextlib import ExitStack
+
 from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.report import AssembledReport, NoCompaniesFoundReport
 from projects.stock_picker.runtime_context import (
@@ -12,6 +14,7 @@ from projects.stock_picker.runtime_context import (
 )
 from shared.dates import research_today
 from shared.environment import REPOSITORY_ROOT, load_environment
+from shared.execution_budget import execution_budget_scope
 from shared.providers.aws.auth import check_aws_authentication
 from shared.settings import WebSearchSettings
 
@@ -28,9 +31,12 @@ def execute_stock_picker(
     the caller's context. CrewAI still invokes the configured initialization
     callback; preflight validation does not replace that lifecycle hook.
     """
-    with research_execution_scope():
+    with research_execution_scope(), ExitStack() as budget_scope:
         load_environment()
         settings = StockPickerSettings.from_environment()
+        budget = budget_scope.enter_context(
+            execution_budget_scope(settings.max_llm_calls, emit_activity)
+        )
         search_settings = WebSearchSettings.from_environment()
         # Resolve provider references only after root settings are available.
         from crewai.project.crew_loader import load_crew
@@ -64,7 +70,11 @@ def execute_stock_picker(
             print("[stock-picker] AWS authentication passed", flush=True)
             try:
                 crew.kickoff(inputs=prepared_inputs)
+                budget.raise_if_stopped()
             except NarrativeGenerationFailure:
+                # An exhausted allowance is a technical stop, never an excuse
+                # to publish an investment report as a narrative fallback.
+                budget.raise_if_stopped()
                 # Ranking is published only after its entire native task has
                 # succeeded. Re-read current approvals; upstream invalidation
                 # must block fallback just as it blocks ordinary reporting.
@@ -97,6 +107,11 @@ def execute_stock_picker(
                     reason=fallback.narrative_failure,
                 )
                 return fallback
+            except Exception:
+                # CrewAI can wrap the original provider error after native
+                # retries. Retain an unambiguous run-level exhaustion status.
+                budget.raise_if_stopped()
+                raise
 
             try:
                 discovery = get_validated_result("find_trending_companies")

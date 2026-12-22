@@ -129,6 +129,10 @@ def report_markdown(report: BaseModel) -> str:
 
 class RunArtifacts:
     def __init__(self, root: Path, configuration: dict, inputs: dict):
+        from shared.execution_budget import get_execution_budget
+
+        # Event callbacks may run outside the caller's ContextVar context.
+        self.llm_budget = get_execution_budget()
         self.run_id = (
             datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + "_" + uuid4().hex[:12]
         )
@@ -176,7 +180,23 @@ class RunArtifacts:
     def notice(self, kind, **data):
         """Share existing artifact lock; diagnostic records never become research."""
         with self.lock:
-            if kind == "research_validation":
+            if kind == "llm_budget":
+                with (self.path / "events.jsonl").open("a", encoding="utf-8") as stream:
+                    stream.write(
+                        redact(
+                            json.dumps(
+                                {
+                                    "type": kind,
+                                    "timestamp": datetime.now(UTC).isoformat(),
+                                    **data,
+                                },
+                                default=_json,
+                            )
+                        )
+                        + "\n"
+                    )
+                    stream.flush()
+            elif kind == "research_validation":
                 try:
                     with (self.path / "research_validation.jsonl").open(
                         "a", encoding="utf-8"
@@ -509,6 +529,9 @@ class RunArtifacts:
                 else None,
                 "duration_seconds": round(perf_counter() - self.clock, 3),
                 "outcome": self.outcome,
+                "llm_call_budget": self.llm_budget.snapshot()
+                if self.llm_budget
+                else None,
                 "configuration": self.configuration,
                 "research_inputs": self.inputs,
                 "completed_guardrail_tasks": completed,
@@ -618,8 +641,14 @@ def execution_artifacts(crew, settings, search_settings, inputs):
             if store.outcome == "running":
                 store.outcome = "succeeded"
         except BaseException as exc:
+            from shared.execution_budget import LLMBudgetExceeded
+
             store.outcome = (
-                "interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
+                "interrupted"
+                if isinstance(exc, KeyboardInterrupt)
+                else "budget_exhausted"
+                if isinstance(exc, LLMBudgetExceeded)
+                else "failed"
             )
             store.failure = redact(f"{type(exc).__name__}: {exc}")
             raise
@@ -631,7 +660,7 @@ def execution_artifacts(crew, settings, search_settings, inputs):
                     crewai_event_bus.off(kind, store.event)
                 for task, previous in callbacks:
                     task.callback = previous
-                if store.outcome in {"failed", "interrupted"}:
+                if store.outcome in {"failed", "interrupted", "budget_exhausted"}:
                     started = {
                         e.get("task_name")
                         for e in store.events

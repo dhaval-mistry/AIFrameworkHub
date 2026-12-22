@@ -13,6 +13,7 @@ from crewai.events.types.task_events import (
 from pydantic import BaseModel
 
 from shared.dates import research_timezone
+from shared.execution_budget import LLMBudgetExceeded, get_execution_budget
 
 
 @contextmanager
@@ -79,6 +80,9 @@ def execution_output(crew, settings, search_settings, inputs=None):
     except KeyboardInterrupt:
         outcome = "interrupted"
         raise
+    except LLMBudgetExceeded:
+        outcome = "budget_exhausted"
+        raise
     finally:
         # Native task events can be queued. Drain console handlers before
         # unregistering; this is not a deadline or cancellation mechanism.
@@ -93,6 +97,9 @@ def execution_output(crew, settings, search_settings, inputs=None):
             + json.dumps(
                 {
                     "outcome": outcome,
+                    "llm_call_budget": get_execution_budget().snapshot()
+                    if get_execution_budget()
+                    else None,
                     "duration_seconds": round(perf_counter() - started, 2),
                     "native_token_usage": usage.model_dump()
                     if isinstance(usage, BaseModel)

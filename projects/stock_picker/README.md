@@ -94,7 +94,9 @@ If narrative generation exhausts native retries after successful approved Rankin
 
 Independent score calculations, financial quarantine boundaries, parallel barriers, partial/zero discovery and permanent failures are covered alongside the existing suites. Mock token accounting is checked per call; CrewAI aggregate counters remain explicitly non-billing metrics. No new live behavior or financial truth is claimed.
 
-**Next, only with approval:** Phase 4 controlled live validation. Existing search budgets are enforced, but there is no atomic per-run LLM-call ceiling. A live plan must resolve that control before treating a numeric call ceiling as guaranteed. No paid calls are authorized by offline validation.
+**Phase 4 readiness, offline-tested:** `STOCK_PICKER_MAX_LLM_CALLS` defaults to 24. A shared atomic allowance covers native Bedrock inference-handler admissions, including retries, conversion and parallel calls through the supported execution service. Exhaustion stops execution as `budget_exhausted`, drains research workers and preserves partial artifacts; it cannot trigger a factual fallback. Counters distinguish reserved, attempted, completed and failed handlers. SDK-internal HTTP retries, tokens and dollar charges are outside this ceiling. Unsupported configured LLM adapters fail preflight. See [setup and limits](../../docs/GETTING_STARTED.md#llm-call-allowance).
+
+**Next, only with approval:** one-company Phase 4 live validation. AWS authentication, preferred-source retrieval and financial accuracy still require live/manual verification. No paid calls are authorized by offline tests.
 
 ## Requirement traceability
 

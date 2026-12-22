@@ -25,6 +25,8 @@ Phase 2A is implemented and offline-tested: approved zero-company Discovery prod
 
 ## Safe verification
 
+The application service binds a shared atomic LLM-call allowance (default 24). Preserve the four native Bedrock handler boundaries, including recursion/conversion and async/streaming paths, when changing the adapter. Never reset the holder during task initialization/retries, refund failed reservations, or turn budget exhaustion into narrative fallback. Drain workers before closing artifacts. Counters describe native handler admissions; do not describe them as a guaranteed AWS billing/HTTP-request cap. New provider paths require equivalent coverage before preflight may admit them.
+
 - Inspect scripts first. Unit tests and the two `validate_*.py` modules are offline checks; `smoke_web_search.py` and `smoke_structured_output.py` execute live crews.
 - Do not run live AWS/LLM calls, smoke tests, complete research or `crewai eval` without explicit approval.
 - Do not install/upgrade dependencies, mutate application code during documentation review, or discard uncommitted work.

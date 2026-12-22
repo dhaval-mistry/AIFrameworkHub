@@ -1,10 +1,48 @@
 """Model-specific compatibility extensions for CrewAI on AWS Bedrock."""
 
+from contextlib import nullcontext
+
 from crewai.llms.providers.bedrock.completion import BedrockCompletion
+
+from shared.execution_budget import get_execution_budget
 
 
 class CompatibleBedrockLLM(BedrockCompletion):
     """Extend native CrewAI Bedrock support for model-specific limitations."""
+
+    requires_execution_budget: bool = False
+
+    def _inference_allowance(self, args, kwargs, route):
+        task = kwargs.get("from_task", args[3] if len(args) > 3 else None)
+        stage = getattr(task, "name", None) or "unattributed_conversion"
+        budget = get_execution_budget()
+        if budget is None:
+            if self.requires_execution_budget:
+                raise RuntimeError(
+                    "Stock Picker requires its budgeted application entry point."
+                )
+            # Other applications do not inherit Stock Picker policy.
+            return nullcontext()
+        return budget.attempt(stage, route)
+
+    # Each native handler owns one SDK inference invocation. Internal tool
+    # recursion re-enters these overrides; wrapping call() alone would miss it.
+    # Sync/async, streaming, retries and converter calls share the same holder.
+    def _handle_converse(self, *args, **kwargs):
+        with self._inference_allowance(args, kwargs, "sync"):
+            return super()._handle_converse(*args, **kwargs)
+
+    def _handle_streaming_converse(self, *args, **kwargs):
+        with self._inference_allowance(args, kwargs, "stream"):
+            return super()._handle_streaming_converse(*args, **kwargs)
+
+    async def _ahandle_converse(self, *args, **kwargs):
+        with self._inference_allowance(args, kwargs, "async"):
+            return await super()._ahandle_converse(*args, **kwargs)
+
+    async def _ahandle_streaming_converse(self, *args, **kwargs):
+        with self._inference_allowance(args, kwargs, "async_stream"):
+            return await super()._ahandle_streaming_converse(*args, **kwargs)
 
     def supports_stop_words(self) -> bool:
         """Disable stop sequences for models that reject them."""
@@ -19,6 +57,9 @@ class CompatibleBedrockLLM(BedrockCompletion):
         try:
             response = super().call(*args, **kwargs)
         except Exception as exc:
+            budget = get_execution_budget()
+            if budget is not None:
+                budget.raise_if_stopped()
             from projects.stock_picker.runtime_context import record_narrative_error
 
             record_narrative_error(exc)
@@ -85,3 +126,12 @@ class CompatibleBedrockLLM(BedrockCompletion):
                 )
             return prepared
         return response
+
+    async def acall(self, *args, **kwargs):
+        try:
+            return await super().acall(*args, **kwargs)
+        except Exception:
+            budget = get_execution_budget()
+            if budget is not None:
+                budget.raise_if_stopped()
+            raise

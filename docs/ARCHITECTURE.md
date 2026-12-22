@@ -2,13 +2,13 @@
 
 [Home](../README.md) | [Setup](GETTING_STARTED.md) | [Stock Picker](../projects/stock_picker/README.md)
 
-Reviewed 2026-12-13 for `feature/stock-picker-sequential`. Main retains the previous hierarchy. Implemented and offline-tested behavior below is not a claim of live success.
+Reviewed 2026-12-21 for `feature/stock-picker-sequential`. Main retains the previous hierarchy. Implemented and offline-tested behavior below is not a claim of live success.
 
 ## Application boundary
 
 The [root launcher](../run.py) loads the shared `.env`, then calls [execute_stock_picker](../projects/stock_picker/services/execution.py). The service validates inputs/settings, constructs a fresh crew, performs AWS authentication preflight and returns the saved guardrail-approved report or an explicit Python no-companies status. Separate executions own separate state.
 
-The existing DeepSeek stop-sequence compatibility adapter, native Bedrock integration and AWS CLI search provider remain unchanged. CrewAI 1.15.50's Bedrock extra constrains the installed boto3 integration; CLI search avoids upgrading it. AWS credential profiles locally and future IAM roles are preferred over hardcoded keys. No live API compatibility claim is inferred from offline tests.
+The existing DeepSeek stop-sequence behavior, native Bedrock integration and AWS CLI search provider are preserved. The compatibility adapter now adds the inference allowance described below. CrewAI 1.15.50's Bedrock extra constrains the installed boto3 integration; CLI search avoids upgrading it. AWS credential profiles locally and future IAM roles are preferred over hardcoded keys. No live API compatibility claim is inferred from offline tests.
 
 ## Native parallel research and synchronization
 
@@ -111,6 +111,8 @@ A small completed-query record shares the existing execution-local search-state 
 The research adapter returns explicit retrieval outcomes and the existing activity log reports outcome/reuse. Retrieval success does not prove relevance or numerical truth. All Phase 1 behavior is offline-tested; AWS retrieval of the preferred screeners is not verified. Phase 1 itself added no company-scope gate or failure handling; the separate Phase 2A scope layer is described above. No retry-framework redesign, failed-agent acceptance or report fallback was added. [Setup](GETTING_STARTED.md#search-settings) lists operational settings.
 
 ## Logs and artifacts
+
+The execution service also binds one [atomic inference allowance](../shared/execution_budget.py). Native parallel workers inherit the same holder; native retries and converters re-enter the existing [Bedrock adapter](../shared/frameworks/crewai/bedrock_compat.py). Four handler overrides cover synchronous, asynchronous and streaming inference without replacing CrewAI orchestration. Configuration rejects uncovered active LLM adapters. Exhaustion is a technical stop, with worker draining and partial artifacts. The allowance bounds native handler admissions, not SDK-internal HTTP retries, tokens or billing; see [setup](GETTING_STARTED.md#llm-call-allowance). This control is offline-tested, not live-verified.
 
 The existing [artifact observer](../projects/stock_picker/services/artifacts.py) synchronously saves approved snapshots. Native events supply diagnostics without reading ContextVars on event-handler threads. Parallel attribution uses task IDs rather than the most recently started task.
 

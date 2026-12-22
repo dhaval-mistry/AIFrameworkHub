@@ -1,5 +1,6 @@
 """Offline transport fixtures: real installed Bedrock parser, no AWS client."""
 
+from contextlib import nullcontext
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -10,6 +11,7 @@ from pydantic import Field, StrictFloat
 
 from projects.stock_picker.models.common import ResearchParameter, StrictContract
 from projects.stock_picker.models.ranking import RankingAnalysis
+from shared.execution_budget import execution_budget_scope, get_execution_budget
 from shared.frameworks.crewai.bedrock_compat import CompatibleBedrockLLM
 
 
@@ -52,7 +54,12 @@ def native_response(payload, model=RankingAnalysis, context="OFFLINE fixture onl
     """Only replace AWS transport. call/_handle_converse/model_validate are real."""
     response = aws_response(payload)
     client = SimpleNamespace(converse=Mock(return_value=response))
-    with patch.object(BedrockCompletion, "_build_sync_client", return_value=client):
+    with (
+        execution_budget_scope(1000)
+        if get_execution_budget() is None
+        else nullcontext(),
+        patch.object(BedrockCompletion, "_build_sync_client", return_value=client),
+    ):
         llm = CompatibleBedrockLLM(model="deepseek.v3.2", region_name="us-east-2")
         try:
             result = llm.call(

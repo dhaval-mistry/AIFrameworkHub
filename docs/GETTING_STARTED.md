@@ -42,6 +42,16 @@ From the repository root, this existing PowerShell5 syntax executes billable res
 
 No Gradio application exists. The scoped service is the supported CLI/future-portal boundary; native research futures require that execution scope. Do not use `crewai eval` as an offline check. Per-agent iteration limits are not total-runtime or cost deadlines, and local termination does not cancel AWS-accepted requests.
 
+## LLM-call allowance
+
+`STOCK_PICKER_MAX_LLM_CALLS=24` is the default per-execution allowance. Set a positive integer in the root environment for a future authorized run. This change does not edit your existing `.env` or change search budgets, iterations, retries or model settings.
+
+The supported `run.py stock-picker` entry point binds one locked allowance before loading the crew. All active LLM slots must use the existing compatible Bedrock adapter. Its four native sync/async/streaming handlers reserve before entering inference; recursive tool follow-ups and output conversion consume the same allowance. Copied native worker contexts share the holder. Stock Picker rejects inference without the application scope, including taskless conversion.
+
+Reservations are never refunded. `attempted` means native handler entry, `completed` means handler return, and `failed` means handler exception; these are neither task approvals nor confirmed billable requests. Budget diagnostics are best effort. Write failures are counted in the final budget summary and do not change inference results. Reaching the exact limit is allowed; attempting another call latches a stop. Existing bounded native retry loops may continue locally, but further handlers are denied. New search reservations are also refused after that stop. Already admitted requests finish and research workers drain before artifacts close.
+
+The console, `activity.log`, `events.jsonl` and execution summary report counts. Exhaustion is `budget_exhausted`, with no fallback investment report. Successful sibling outputs remain available. SDK HTTP retries inside one invocation are unchanged and not separately counted; tokens, AWS charges and elapsed time are not capped. External calls outside this service/adapter are outside the guarantee. Recheck native dispatch when upgrading CrewAI; verification currently targets installed 1.15.50.
+
 ## Offline verification
 
 Inspect tests/scripts before execution. Existing root/project suites and both validators use the shared environment:

@@ -16,6 +16,7 @@ class StockPickerSettings(BaseModel):
     market_max_iter: int = Field(default=6, ge=1, le=100)
     risk_max_iter: int = Field(default=3, ge=1, le=100)
     analyst_max_iter: int = Field(default=3, ge=1, le=100)
+    max_llm_calls: int = Field(default=24, ge=1)
     guardrail_max_retries: int = Field(default=2, ge=0, le=10)
     risk_guardrail_max_retries: int = Field(default=1, ge=0, le=10)
     ranking_guardrail_max_retries: int = Field(default=1, ge=0, le=10)
@@ -89,6 +90,15 @@ class StockPickerSettings(BaseModel):
             return value.lower() == "true"
         raise ValueError("Boolean settings must be true or false.")
 
+    @field_validator("max_llm_calls", mode="before")
+    @classmethod
+    def parse_call_limit(cls, value):
+        if type(value) is int or (
+            isinstance(value, str) and value.isascii() and value.isdecimal()
+        ):
+            return value
+        raise ValueError("LLM-call allowance must be a positive whole number.")
+
     @field_validator("output_dir", mode="before")
     @classmethod
     def check_output_dir(cls, value):
@@ -113,6 +123,25 @@ def configure_crew(crew: Crew, settings: StockPickerSettings) -> None:
     Task IDs identify specialists without depending on editable role wording
     or on the order of agents in the JSONC file.
     """
+    from shared.frameworks.crewai.bedrock_compat import CompatibleBedrockLLM
+
+    # Fail before authentication rather than advertise a ceiling on a provider
+    # whose inference handlers do not participate in this execution allowance.
+    # CrewAI 1.15.50 stores these deprecated fields on the instance. Read
+    # their configured values without invoking the warning-emitting descriptors.
+    models = [vars(crew).get("function_calling_llm")]
+    for agent in crew.agents:
+        models.extend([agent.llm, vars(agent).get("function_calling_llm")])
+    if any(
+        model is not None and not isinstance(model, CompatibleBedrockLLM)
+        for model in models
+    ):
+        raise ValueError(
+            "Stock Picker LLM-call budget requires CompatibleBedrockLLM for every active model."
+        )
+    for model in models:
+        if model is not None:
+            model.requires_execution_budget = True
     limits = {
         "find_trending_companies": settings.discovery_max_iter,
         "research_financials": settings.financial_max_iter,

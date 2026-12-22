@@ -39,7 +39,17 @@ class ActivityLog:
 
     def notice(self, kind, **data):
         actor = data.get("stage", "execution")
-        if kind == "factual_fallback":
+        if kind == "llm_budget":
+            budget = data["budget"]
+            self.write(
+                f"LLM allowance {data['action'].upper()}; "
+                f"reserved {budget['reserved']}/{budget['limit']}; "
+                f"attempted {budget['attempted']}; completed {budget['completed']}; "
+                f"failed {budget['failed']}; remaining {budget['remaining']}; "
+                f"denied {budget['denied']}. Native inference admissions, not billed HTTP requests.",
+                actor,
+            )
+        elif kind == "factual_fallback":
             self.write(
                 "FACTUAL FALLBACK generated; AI-generated expert commentary unavailable. Native narrative task FAILED; approved research and Python Ranking preserved; no new scoring or model call.",
                 actor,

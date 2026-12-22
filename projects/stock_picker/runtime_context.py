@@ -402,6 +402,11 @@ _search_usage: ContextVar[tuple | None] = ContextVar(
 
 def reserve_search(stage: str, limit: int) -> None:
     """Reserve immediately before AWS; failures count and retries never reset it."""
+    from shared.execution_budget import get_execution_budget
+
+    budget = get_execution_budget()
+    if budget is not None:
+        budget.raise_if_stopped()
     state = _search_usage.get()
     if state is None:
         raise RuntimeError("Research search context has not been initialized.")
@@ -550,6 +555,11 @@ def narrative_rejection(error, raw=None):
 
 def record_narrative_error(error):
     """Record only typed provider/schema failures, not arbitrary application bugs."""
+    from shared.execution_budget import get_execution_budget
+
+    budget = get_execution_budget()
+    if budget is not None and budget.snapshot()["stopped"]:
+        return  # Do not inherit a previous schema error via exception chaining.
     from botocore.exceptions import (
         ClientError,
         ConnectionClosedError,

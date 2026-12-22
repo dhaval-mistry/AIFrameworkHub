@@ -9,7 +9,6 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from crewai import Agent, Crew, Task
-from crewai.llms.base_llm import BaseLLM
 from legacy_guardrails.final_report import final_report_guardrail
 from pydantic import ValidationError
 from test_research_search import seed_search_scope
@@ -25,6 +24,7 @@ from projects.stock_picker.runtime_context import (
 )
 from projects.stock_picker.services.execution import execute_stock_picker
 from shared.dates import research_today
+from shared.frameworks.crewai.bedrock_compat import CompatibleBedrockLLM
 
 DEFAULTS = {
     "company_count": 1,
@@ -48,7 +48,13 @@ def report_for(inputs):
     )
 
 
-class NeverCalledLLM(BaseLLM):
+class NeverCalledLLM(CompatibleBedrockLLM):
+    def _build_sync_client(self):
+        return None
+
+    def supports_function_calling(self):
+        return False
+
     def call(self, *args, **kwargs):
         raise AssertionError("Offline test must not call a model")
 
