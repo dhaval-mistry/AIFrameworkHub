@@ -651,6 +651,14 @@ def execution_artifacts(crew, settings, search_settings, inputs):
                 else "failed"
             )
             store.failure = redact(f"{type(exc).__name__}: {exc}")
+            # Record a handled exit before event draining and summary writes.
+            # A hard kill can still leave only the last running checkpoint.
+            try:
+                store.activity.write(
+                    f"Handled execution exit: {store.outcome}. {store.failure}"
+                )
+            except OSError:
+                pass  # Diagnostic I/O must not replace the original exception.
             raise
         finally:
             try:

@@ -5,7 +5,7 @@ from typing import Literal, Self
 
 from crewai.tools import BaseTool
 from crewai.types.callback import SerializableCallable
-from pydantic import BaseModel, Field, create_model, model_validator
+from pydantic import BaseModel, Field, create_model, field_validator, model_validator
 
 from shared.providers.aws.web_search import search_web
 from shared.settings import WebSearchSettings
@@ -26,7 +26,8 @@ class WebSearchInput(BaseModel):
     )
     company_tickers: list[str] | None = Field(
         default=None,
-        description="Required for Financial/Market/Risk: nonempty subset of approved Discovery tickers.",
+        min_length=1,
+        description='Financial/Market/Risk: a JSON array of approved Discovery tickers, e.g. ["TICKER"].',
     )
     intent: (
         Literal[
@@ -52,6 +53,24 @@ class WebSearchInput(BaseModel):
         le=25,
         description="Maximum number of search results to retrieve.",
     )
+
+    @field_validator("company_tickers", mode="before")
+    @classmethod
+    def decode_company_tickers(cls, value):
+        # Bedrock occasionally returns an array encoded as a JSON string.
+        # Keep the tool schema an array and still validate scope before searching.
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except (ValueError, RecursionError) as exc:
+                raise ValueError("company_tickers must be a valid JSON array.") from exc
+            if not isinstance(value, list):
+                raise ValueError("company_tickers must be a JSON array.")  # noqa: TRY004 - Pydantic reports ValueError as a validation error
+        if value is not None and (
+            not isinstance(value, list) or any(not isinstance(t, str) for t in value)
+        ):
+            raise ValueError("company_tickers must be an array of ticker strings.")
+        return value
 
 
 class AWSWebSearchTool(BaseTool):

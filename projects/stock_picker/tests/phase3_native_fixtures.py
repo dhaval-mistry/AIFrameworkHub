@@ -183,7 +183,9 @@ def native_search_run(directory, *, count=2, scenario="normal", requested=2):
                 }[stage]
                 arguments = [
                     {
-                        "company_tickers": tickers,
+                        "company_tickers": json.dumps(tickers, separators=(",", ":"))
+                        if scenario == "encoded_tickers"
+                        else tickers,
                         "intent": intent,
                         "source_group": "preferred" if i == 0 else "fallback",
                     }

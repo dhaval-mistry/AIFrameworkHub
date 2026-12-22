@@ -60,6 +60,7 @@ class TestPhase3(unittest.TestCase):
         for scenario, count in (
             ("normal", 0),
             ("normal", 1),
+            ("encoded_tickers", 1),
             ("retrieval_gaps", 2),
             ("scope_retry", 2),
             ("budget", 2),
@@ -232,6 +233,10 @@ class TestPhase3(unittest.TestCase):
                     self.assertEqual(
                         summary["outcome"],
                         "interrupted" if scenario == "cancellation" else "failed",
+                    )
+                    activity = (run / "activity.log").read_text(encoding="utf-8")
+                    self.assertIn(
+                        f"Handled execution exit: {summary['outcome']}.", activity
                     )
                     if scenario == "research_failure":
                         self.assertFalse(any(c["stage"] == "ranking" for c in calls))

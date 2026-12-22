@@ -8,6 +8,8 @@ from contextvars import copy_context
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from pydantic import ValidationError
+
 from projects.stock_picker.config import StockPickerSettings
 from projects.stock_picker.research_search import research_search
 from projects.stock_picker.runtime_context import (
@@ -26,7 +28,7 @@ INPUTS = {
 }
 
 
-def seed_search_scope():
+def seed_search_scope(ticker="AAA"):
     """A collected synthetic listing, not training-knowledge candidates."""
     from contract_fixtures import parameter
 
@@ -42,7 +44,7 @@ def seed_search_scope():
         [
             {
                 "url": "https://fixture.example/listing",
-                "text": "OFFLINE Fab AAA NASDAQ",
+                "text": f"OFFLINE Fab {ticker} NASDAQ",
                 "publishedAt": str(c.current_date),
             }
         ],
@@ -50,7 +52,7 @@ def seed_search_scope():
     )[0]["evidence_id"]
     values = (
         "OFFLINE Fab",
-        "AAA",
+        ticker,
         "NASDAQ",
         c.industry,
         "OFFLINE business",
@@ -96,6 +98,40 @@ class TestResearchSearch(unittest.TestCase):
     def filters(self):
         args = self.run.call_args.args[0]
         return json.loads(args[args.index("--filters") + 1])
+
+    def test_live_encoded_ticker_array_and_rejected_inputs(self):
+        seed_search_scope("NVDA")
+        payload = {
+            "query": "",
+            "company_tickers": '["NVDA"]',
+            "intent": "financial_results",
+            "source_group": "preferred",
+            "purpose": "recent",
+            "max_results": 3,
+        }
+        tool = AWSWebSearchTool(research_stage="financial").to_structured_tool()
+        tool.invoke(payload)
+        self.run.assert_called_once()
+        args = self.run.call_args.args[0]
+        self.assertIn("NVDA", args[args.index("--search-query") + 1])
+
+        schema = AWSWebSearchTool(research_stage="financial").args_schema
+        for value in (
+            '["NVDA"',
+            '"NVDA"',
+            "123",
+            "null",
+            "[]",
+            [123],
+            {"ticker": "NVDA"},
+            ("NVDA",),
+        ):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                schema.model_validate({**payload, "company_tickers": value})
+        # A parsed but unauthorized ticker is still rejected before transport.
+        with self.assertRaisesRegex(ValueError, "unexpected=.*ZZZ"):
+            tool.invoke({**payload, "company_tickers": '["ZZZ"]'})
+        self.run.assert_called_once()
 
     def test_actual_cli_domains_and_timezone_date_bounds(self):
         research_search("market", company_tickers=["AAA"], intent="recent_news")
