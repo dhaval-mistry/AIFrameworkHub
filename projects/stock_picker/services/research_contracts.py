@@ -78,11 +78,15 @@ def validate_research(result, stage, *, recover=False):
         or result.industry.casefold() != context.industry.casefold()
     ):
         raise ValueError("Incorrect research date or industry.")
+    omit_incomplete = (
+        "Omit this candidate if required evidence remains unavailable. "
+        'If no candidate qualifies, return the required JSON envelope with "companies": [].'
+    )
     if stage == "discovery" and any(
         not isinstance(c.ticker, str) or not c.ticker.strip() for c in result.companies
     ):
         raise ValueError(
-            "D02: Company identity requires collected evidence; return fewer companies."
+            "D02: Company identity requires collected evidence. " + omit_incomplete
         )
     tickers = [c.ticker.upper() for c in result.companies]
     if stage == "discovery" and (
@@ -94,12 +98,17 @@ def validate_research(result, stage, *, recover=False):
         if len(tickers) > context.company_count:
             raise ValueError("Too many companies.")
         for c in result.companies:
-            if any(
-                getattr(c, k).status != "AVAILABLE"
+            missing = [
+                k
                 for k in ("D01", "D02", "D03", "D04", "D06")
-            ):
+                if getattr(c, k).status != "AVAILABLE"
+            ]
+            if missing:
                 raise ValueError(
-                    "Company identity and industry relevance require evidence; return fewer companies."
+                    f"{c.ticker}: Required Discovery evidence missing for {', '.join(missing)} "
+                    "(D03 is the exchange). "
+                    "If a search remains and D03 is missing, target the exchange using fallback sources. "
+                    + omit_incomplete
                 )
             for key in ("D01", "D02", "D03"):
                 p = getattr(c, key)
@@ -124,7 +133,8 @@ def validate_research(result, stage, *, recover=False):
                 )
                 if not supported:
                     raise ValueError(
-                        f"{key}: Company identity is not supported by collected evidence; return fewer companies."
+                        f"{c.ticker} {key}: Company identity is not supported by collected evidence. "
+                        + omit_incomplete
                     )
             if c.D04.value.casefold() != context.industry.casefold():
                 raise ValueError("Incorrect company industry.")
