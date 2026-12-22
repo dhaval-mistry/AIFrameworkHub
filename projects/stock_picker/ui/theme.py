@@ -1,0 +1,157 @@
+"""Stock Picker look: CSS scoped to the room.
+
+The shared Gradio theme (fonts, controls) belongs to the Wayhall portal, in
+``portal/theme.py``. Everything specific to this room lives here under
+``.sp-room``, so it cannot leak into the hall or other rooms.
+"""
+
+BLUE = "#2563EB"
+INDIGO = "#4F46E5"
+ROOM_BACKGROUND = "#EAF1FF"
+TEXT = "#0F172A"
+SECONDARY_TEXT = "#3F4A64"
+FIELD_BORDER = "#7B86A3"
+TABLE_LINE = "#DDE1EF"
+NOTICE_BACKGROUND = "#FFF4D6"
+ERROR_BACKGROUND = "#FDE7E4"
+
+# Every rule starts with .sp-room, or with body:has(.sp-room) for the page
+# background and Gradio's own chrome, so it only applies where this room is shown.
+CSS = f"""
+/* The shared theme paints the hall colour; this room overrides that variable. */
+body:has(.sp-room) {{ --body-background-fill: {ROOM_BACKGROUND}; }}
+body:has(.sp-room), body:has(.sp-room) gradio-app {{ background: {ROOM_BACKGROUND} !important; }}
+body:has(.sp-room) .gradio-container,
+body:has(.sp-room) .gradio-container > .main {{ padding: 0 !important; max-width: none !important; }}
+body:has(.sp-room) footer, body:has(.sp-room) .nav-holder {{ display: none !important; }}
+
+.sp-room {{ gap: 0 !important; color: {TEXT}; }}
+/* Gradio wraps gr.HTML in a padded container; the room draws its own spacing. */
+.sp-room .html-container {{ padding: 0 !important; }}
+.sp-room h1, .sp-room h2, .sp-room .sp-wordmark {{ font-family: Manrope, system-ui, sans-serif; }}
+
+/* Header: a subtle blue-to-indigo gradient with the Wayhall brand. */
+.sp-room .sp-bar {{ background: linear-gradient(90deg, {BLUE} 0%, {INDIGO} 100%); color: #FFFFFF; }}
+.sp-room .sp-bar-inner {{
+  max-width: 1320px; margin: 0 auto; box-sizing: border-box;
+  padding: 12px clamp(16px, 4vw, 56px); min-height: 76px;
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+}}
+.sp-room .sp-brand {{ margin-left: auto; display: flex; align-items: center; gap: 10px; }}
+.sp-room .sp-brand svg {{ width: 26px; height: 28px; }}
+.sp-room .sp-wordmark {{ color: #FFFFFF; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }}
+.sp-room .sp-by {{ color: #DBE4FF; font-size: 14px; padding-top: 3px; }}
+.sp-room .sp-exit {{
+  min-height: 52px; box-sizing: border-box; padding: 0 22px 0 14px;
+  display: flex; align-items: center; gap: 12px; border-radius: 14px;
+  background: #FFFFFF; color: {TEXT} !important; font-weight: 600; text-decoration: none !important;
+}}
+.sp-room .sp-exit-door {{
+  position: relative; width: 26px; height: 34px; border-radius: 13px 13px 2px 2px;
+  background: #CFE0FF; overflow: hidden;
+}}
+.sp-room .sp-exit-leaf {{
+  position: absolute; inset: 0; border-radius: 13px 13px 2px 2px; background: {BLUE};
+  transform-origin: left center; transition: transform .35s ease;
+}}
+.sp-room .sp-exit:hover .sp-exit-leaf, .sp-room .sp-exit:focus-visible .sp-exit-leaf {{
+  transform: perspective(200px) rotateY(48deg);
+}}
+.sp-room .sp-exit:focus-visible {{ outline: 3px solid #818CF8; outline-offset: 3px; }}
+
+/* Content column, centred like the reference screens. */
+.sp-room .sp-main {{
+  width: 100%; max-width: 1320px; margin: 0 auto; box-sizing: border-box;
+  padding: 40px clamp(16px, 4vw, 56px) 56px; gap: 28px !important;
+}}
+.sp-room .sp-title {{ display: flex; align-items: center; gap: 22px; }}
+.sp-room .sp-title-door {{
+  flex: none; width: 72px; height: 88px; display: flex; align-items: center; justify-content: center;
+  border-radius: 36px 36px 6px 6px; background: {BLUE};
+}}
+.sp-room .sp-title h1 {{
+  margin: 0; font-weight: 800; font-size: clamp(34px, 4vw, 50px); line-height: 1.05; letter-spacing: -0.035em;
+}}
+.sp-room .sp-title p {{ margin: 6px 0 0; font-size: 18px; color: {SECONDARY_TEXT}; }}
+
+/* Form card and side panel; the row wraps on narrow screens. */
+.sp-room .sp-cards {{ gap: 24px !important; align-items: flex-start; flex-wrap: wrap; }}
+.sp-room .sp-card {{
+  background: #FFFFFF; border-radius: 20px; padding: 30px !important; gap: 26px !important;
+}}
+.sp-room .sp-card .block, .sp-room .sp-card .form {{
+  background: transparent; border: 0; box-shadow: none; padding: 0; overflow: visible !important;
+}}
+.sp-room .sp-card .form {{ gap: 26px; }}
+/* Field labels: Gradio renders them as block-info spans. */
+.sp-room .sp-card [data-testid=block-info] {{ font-size: 16px; font-weight: 600; color: {TEXT}; margin-bottom: 8px; }}
+.sp-room .sp-card input[type=number] {{ height: 50px; padding: 0 14px; }}
+.sp-room .sp-card .wrap:has(.wrap-inner) {{ border: 1px solid {FIELD_BORDER}; border-radius: 12px; }}
+.sp-room .sp-card .wrap-inner {{ min-height: 50px; padding: 0 6px; }}
+.sp-room .sp-card .wrap-inner input {{ font-size: 16px; }}
+
+/* Radio groups drawn as segmented pills, as in the reference screens. */
+.sp-room .sp-seg .wrap {{ gap: 8px; }}
+.sp-room .sp-seg label {{
+  min-height: 46px; min-width: 56px; box-sizing: border-box; padding: 10px 20px; border-radius: 12px;
+  font-weight: 500; justify-content: center;
+}}
+.sp-room .sp-seg input[type=radio] {{ position: absolute; opacity: 0; pointer-events: none; }}
+.sp-room .sp-seg label span {{ margin: 0; }}
+.sp-room .sp-seg label:focus-within {{ outline: 3px solid #818CF8; outline-offset: 2px; }}
+
+.sp-room .sp-start, .sp-room .sp-start button {{ min-height: 52px; font-weight: 600; }}
+.sp-room .sp-error {{ padding: 14px 18px !important; border-radius: 14px; background: {ERROR_BACKGROUND}; }}
+.sp-room .sp-error p {{ margin: 0; font-size: 16px; }}
+
+/* Inline paid-run confirmation inside the form card. */
+.sp-room .sp-confirm {{
+  padding: 18px !important; border-radius: 14px !important; background: {NOTICE_BACKGROUND} !important;
+  gap: 14px !important; border: 0 !important;
+}}
+.sp-room .sp-confirm .block {{ background: transparent !important; }}
+.sp-room .sp-confirm p {{ margin: 0; font-size: 16px; }}
+.sp-room .sp-confirm .sp-pending p {{ font-size: 15px; }}
+.sp-room .sp-confirm-actions {{ gap: 10px !important; flex-wrap: wrap; }}
+.sp-room .sp-confirm-actions button {{ min-height: 48px; padding: 0 20px; font-weight: 600; flex: none !important; min-width: 0 !important; }}
+.sp-room .sp-confirm-actions button:disabled {{ opacity: 0.55; cursor: not-allowed; }}
+.sp-room .sp-pending {{ font-size: 15px; color: {SECONDARY_TEXT}; }}
+
+/* "How it works": the four stages, joined by a thin line. */
+.sp-room .sp-aside {{ padding: 30px 6px !important; }}
+.sp-room .sp-aside h2 {{ margin: 0 0 18px; font-weight: 700; font-size: 21px; }}
+.sp-room .sp-flow {{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }}
+.sp-room .sp-stage {{ position: relative; margin: 0; padding: 0; }}
+.sp-room .sp-stage + .sp-stage::before {{
+  content: ""; position: absolute; left: 21px; top: -14px; height: 14px; width: 2px; background: #C7D2FE;
+}}
+.sp-room .sp-step {{ display: flex; align-items: center; gap: 12px; min-width: 0; }}
+.sp-room .sp-step-icon {{
+  flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+  border-radius: 14px; background: var(--accent); color: #FFFFFF;
+}}
+.sp-room .sp-step-text {{ display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }}
+.sp-room .sp-step-text strong {{ font-size: 16px; }}
+.sp-room .sp-step-text span {{ font-size: 14px; color: {SECONDARY_TEXT}; }}
+.sp-room .sp-parallel {{
+  padding: 12px !important; border-radius: 16px; background: #FFFFFF; border: 1px dashed #C7D2FE;
+}}
+.sp-room .sp-together {{
+  display: block; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: {INDIGO};
+  text-transform: uppercase; letter-spacing: 0.04em;
+}}
+.sp-room .sp-parallel-steps {{ display: flex; flex-direction: column; gap: 10px; }}
+.sp-room .sp-parallel .sp-step-icon {{ width: 38px; height: 38px; border-radius: 12px; }}
+.sp-room .sp-leave {{ margin: 20px 0 0; font-size: 16px; line-height: 1.5; color: {SECONDARY_TEXT}; }}
+
+.sp-room .sp-disclaimer, .sp-room .sp-error {{ overflow: visible !important; }}
+.sp-room .sp-disclaimer p {{ margin: 0; font-size: 15px; color: {SECONDARY_TEXT}; }}
+
+@media (max-width: 640px) {{
+  .sp-room .sp-title-door {{ width: 56px; height: 68px; }}
+  .sp-room .sp-card {{ padding: 22px !important; }}
+  .sp-room .sp-by {{ display: none; }}
+  .sp-room .sp-exit {{ min-height: 48px; padding: 0 16px 0 12px; }}
+}}
+@media (prefers-reduced-motion: reduce) {{ .sp-room .sp-exit-leaf {{ transition: none; }} }}
+"""

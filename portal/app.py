@@ -1,0 +1,45 @@
+"""Build and launch Wayhall: the hall at "/" and each open room at its route.
+
+One Gradio app, one server and one address. Started by
+``python run.py wayhall``, which loads the root ``.env`` first.
+"""
+
+import os
+
+# Gradio reads this when it is imported; set it first so no usage data is sent.
+os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
+
+import importlib
+
+import gradio as gr
+
+from portal.hall import build_hall
+from portal.registry import open_rooms
+from portal.theme import HALL_CSS, build_theme
+
+HALL_URL = "/"
+
+
+def build_portal() -> tuple[gr.Blocks, str]:
+    """Return the app and the combined CSS (hall plus each room's own CSS)."""
+    rooms = [(room, importlib.import_module(room.package)) for room in open_rooms()]
+    with gr.Blocks(title="Wayhall", fill_width=True, analytics_enabled=False) as app:
+        gr.Navbar(visible=False)  # Rooms are reached through doors, not tabs.
+        build_hall()
+    for room, package in rooms:
+        with app.route(room.name, room.route, show_in_navbar=False):
+            package.build_page(hall_url=HALL_URL)
+    css = "\n".join([HALL_CSS, *(package.CSS for _, package in rooms)])
+    return app, css
+
+
+def main() -> None:
+    app, css = build_portal()
+    # Local only: anyone who can open the portal could later spend AWS money.
+    app.launch(
+        server_name="127.0.0.1",
+        share=False,
+        theme=build_theme(),
+        css=css,
+        footer_links=[],
+    )

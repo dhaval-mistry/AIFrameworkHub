@@ -66,7 +66,8 @@ def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         raise SystemExit(
-            "Usage: python run.py stock-picker [--inputs JSON] | <script.py> [args] | --check-env"
+            "Usage: python run.py stock-picker [--inputs JSON] | wayhall"
+            " | <script.py> [args] | --check-env"
         )
 
     load_environment()
@@ -78,11 +79,19 @@ def main(argv: list[str] | None = None) -> None:
         print("Root environment loader ready; no application or crew was started.")
     elif target == "stock-picker":
         run_stock_picker(remaining)
+    elif target == "wayhall":
+        if remaining:
+            raise SystemExit("wayhall does not accept arguments")
+        # Imported here so the CLI never loads Gradio.
+        from portal.app import main as launch_portal
 
+        launch_portal()
     else:
         script = Path(target).resolve()
         if script.suffix != ".py" or not script.is_file():
-            raise SystemExit("Expected stock-picker or an existing Python script.")
+            raise SystemExit(
+                "Expected stock-picker, wayhall or an existing Python script."
+            )
         sys.argv = [str(script), *remaining]
         runpy.run_path(str(script), run_name="__main__")
 
