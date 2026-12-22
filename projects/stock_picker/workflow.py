@@ -1,4 +1,23 @@
-"""Small native Task adapter for approval gates and safe async cleanup."""
+"""Small native Task adapter for approval gates and safe async cleanup.
+
+``crew.jsonc`` declares six tasks for five agents in a native sequential crew:
+
+1. ``find_trending_companies`` (trending_company_finder) runs first and alone.
+   Its approved company list is the only company scope the researchers may
+   use, so three agents never research different or invented companies.
+2. ``research_financials``, ``analyze_market`` and ``evaluate_risks`` run as
+   native asynchronous tasks in parallel. They depend only on Discovery.
+3. ``rank_companies`` (stock_picker) is synchronous. Before any synchronous
+   task, native CrewAI waits for every pending async future; this adapter
+   additionally refuses to start unless all four research results were
+   approved and published.
+4. ``generate_final_report`` (stock_picker) writes commentary over the approved
+   Python ranking; Python assembles the final report.
+
+CrewAI owns scheduling, guardrail retries and futures. This module adds only
+the application rules that CrewAI does not know: approval publication, the
+research barrier, zero-company skipping and authoritative prompt inputs.
+"""
 
 from concurrent.futures import Future
 
@@ -15,6 +34,13 @@ from projects.stock_picker.runtime_context import (
 
 
 class ValidatedTask(Task):
+    """Native ``Task`` that publishes approvals only after the task succeeds.
+
+    A guardrail pass is not completion: callbacks and exports can still fail.
+    Publishing inside ``_execute_core`` means downstream tasks see a result
+    only when the whole native task, including its retries, has finished.
+    """
+
     _factual_fallback: bool = PrivateAttr(default=False)
     _research_description: str | None = PrivateAttr(default=None)
 
@@ -60,6 +86,7 @@ class ValidatedTask(Task):
             raise
 
     def skip_if_no_companies(self):
+        """Return a skip receipt when Discovery approved zero companies."""
         if self.name == "find_trending_companies":
             return None
         discovery = get_validated_result("find_trending_companies")
@@ -75,6 +102,7 @@ class ValidatedTask(Task):
         )
 
     def bind_research_input(self):
+        """Append approved Discovery to the prompt for every attempt, retries included."""
         if self.name not in {"research_financials", "analyze_market", "evaluate_risks"}:
             return
         discovery = get_validated_result("find_trending_companies")
@@ -117,6 +145,9 @@ class ValidatedTask(Task):
         skipped = self.skip_if_no_companies()
         if skipped is not None:
             return skipped
+        # Research barrier: get_validated_result raises unless each prerequisite
+        # was published, so a failed sibling blocks Ranking instead of letting
+        # it score partial research. Ranking itself gates the final report.
         if self.name == "rank_companies":
             for name in (
                 "find_trending_companies",

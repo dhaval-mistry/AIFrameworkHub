@@ -128,6 +128,17 @@ def report_markdown(report: BaseModel) -> str:
 
 
 class RunArtifacts:
+    """One run directory of numbered approved outputs plus diagnostics.
+
+    Each run gets a new timestamped directory, so earlier runs are never
+    overwritten. Approved snapshots are written as they are published, which
+    keeps finished work if a later task fails; files that become stale or
+    unapproved are moved to ``history/`` rather than deleted. A write error is recorded instead
+    of raised inside a worker (which could trigger a paid retry) and stops the
+    run at the next task boundary via ``checkpoint``. Text is redacted before
+    it is written; ``archive_run`` packages the directory as a ZIP.
+    """
+
     def __init__(self, root: Path, configuration: dict, inputs: dict):
         from shared.execution_budget import get_execution_budget
 

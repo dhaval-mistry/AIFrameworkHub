@@ -47,6 +47,9 @@ def research_search(
     Preferred/fallback are separate domain groups, not AWS ranking hints. The
     caller must explicitly spend another existing reservation to try fallback.
     A tool result is retrieval evidence, never an approved research conclusion.
+    Python builds the query from approved tickers and the stage intent, and
+    each request first spends one of the stage's fixed searches
+    (``reserve_search``), so an agent cannot search beyond its budget.
     """
     from urllib.parse import urlparse
 

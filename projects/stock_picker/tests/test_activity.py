@@ -89,7 +89,7 @@ class TestActivity(unittest.TestCase):
         self.assertIn("total 120", text)
 
     def test_waiting_approvals_scores_rankings_and_success_summary(self):
-        from test_validation import create_company, create_result
+        from fixture_builders import create_company, create_result
 
         self.log.snapshot(
             "find_trending_companies", create_result([create_company()]), ()

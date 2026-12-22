@@ -21,10 +21,10 @@ from crewai.events.event_bus import crewai_event_bus
 from crewai.llms.providers.bedrock.completion import BedrockCompletion
 from crewai.project.crew_loader import load_crew
 from crewai.tasks.task_output import TaskOutput
+from fixture_builders import RESEARCH_DATE, create_company, create_result
 from qualitative_native_fixtures import aws_response
 from test_hybrid_scoring import create_research
 from test_research_search import INPUTS, seed_search_scope
-from test_validation import RESEARCH_DATE, create_company, create_result
 
 from projects.stock_picker.models.ranking import RankingAnalysis
 from projects.stock_picker.models.report import ReportNarrative

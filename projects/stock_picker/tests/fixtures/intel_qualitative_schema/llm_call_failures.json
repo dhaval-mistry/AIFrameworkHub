@@ -1,0 +1,26 @@
+[
+  {
+    "timestamp": "2026-12-13T03:34:47.295066+00:00",
+    "type": "llm_call_failed",
+    "task_name": "rank_companies",
+    "agent_role": "stock_picker",
+    "model": "deepseek.v3.2",
+    "error": "AWS Bedrock API call failed: Unexpected error in Bedrock converse call: Failed to validate structured_output tool response with model RankingAnalysis: 1 validation error for RankingAnalysis\ncompanies.0.competitive_advantage\n  Value error, UNAVAILABLE/UNVERIFIED needs null value and a reason. [type=value_error, input_value={'status': 'UNAVAILABLE',...M05 status UNAVAILABLE'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.12/v/value_error"
+  },
+  {
+    "timestamp": "2026-12-13T03:35:02.524343+00:00",
+    "type": "llm_call_failed",
+    "task_name": "rank_companies",
+    "agent_role": "stock_picker",
+    "model": "deepseek.v3.2",
+    "error": "AWS Bedrock API call failed: Unexpected error in Bedrock converse call: Failed to validate structured_output tool response with model RankingAnalysis: 1 validation error for RankingAnalysis\ncompanies.0.competitive_advantage\n  Value error, UNAVAILABLE/UNVERIFIED needs null value and a reason. [type=value_error, input_value={'status': 'UNVERIFIED', ...tages was unavailable.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.12/v/value_error"
+  },
+  {
+    "timestamp": "2026-12-13T03:35:11.947548+00:00",
+    "type": "llm_call_failed",
+    "task_name": "rank_companies",
+    "agent_role": "stock_picker",
+    "model": "deepseek.v3.2",
+    "error": "AWS Bedrock API call failed: Unexpected error in Bedrock converse call: Failed to validate structured_output tool response with model RankingAnalysis: 1 validation error for RankingAnalysis\ncompanies.0.competitive_advantage\n  Value error, UNAVAILABLE/UNVERIFIED needs null value and a reason. [type=value_error, input_value={'status': 'UNVERIFIED', ...essment is unverified.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.12/v/value_error"
+  }
+]

@@ -1,0 +1,95 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "companies": [
+    {
+      "ticker": "INTC",
+      "R01": {
+        "status": "AVAILABLE",
+        "value": [
+          {
+            "description": "Significant margin volatility with operating losses in recent quarters despite revenue growth",
+            "severity": "moderate",
+            "potential_impact": "Negative impact on profitability and shareholder returns due to cyclical semiconductor demand and high fixed costs",
+            "evidence_ids": [
+              "E009",
+              "E010",
+              "E011"
+            ]
+          },
+          {
+            "description": "High level of R&D and manufacturing investments with uncertain returns, requiring substantial capital expenditures",
+            "severity": "high",
+            "potential_impact": "Risk of investment losses and delayed returns on capital amid rapid technological changes",
+            "evidence_ids": [
+              "E007"
+            ]
+          },
+          {
+            "description": "Revenue fluctuations and customer concentration risks in a highly competitive market",
+            "severity": "moderate",
+            "potential_impact": "Potential revenue declines and market share erosion affecting financial stability",
+            "evidence_ids": [
+              "E008"
+            ]
+          }
+        ],
+        "evidence_ids": [
+          "E007",
+          "E008",
+          "E009",
+          "E010",
+          "E011"
+        ],
+        "reason": null
+      },
+      "R02": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Current research did not identify specific competitive risks for Intel in the semiconductor industry"
+      },
+      "R03": {
+        "status": "UNVERIFIED",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Search budget exhausted before regulatory risks could be fully researched"
+      },
+      "R04": {
+        "status": "UNVERIFIED",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Search budget exhausted before geopolitical risks could be researched"
+      },
+      "R05": {
+        "status": "UNVERIFIED",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Search budget exhausted before operational risks could be researched"
+      },
+      "R06": {
+        "status": "UNVERIFIED",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Search budget exhausted before valuation risks could be researched"
+      },
+      "R07": {
+        "status": "AVAILABLE",
+        "value": [
+          {
+            "description": "Complexities and uncertainties in developing and implementing new semiconductor products and manufacturing process technologies",
+            "severity": "high",
+            "potential_impact": "Risk of technology failure or delays in product development affecting competitive position",
+            "evidence_ids": [
+              "E007"
+            ]
+          }
+        ],
+        "evidence_ids": [
+          "E007"
+        ],
+        "reason": null
+      }
+    }
+  ]
+}

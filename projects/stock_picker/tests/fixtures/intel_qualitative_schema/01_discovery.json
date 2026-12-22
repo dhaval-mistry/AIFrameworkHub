@@ -1,0 +1,67 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "companies": [
+    {
+      "D01": {
+        "status": "AVAILABLE",
+        "value": "Intel Corporation",
+        "evidence_ids": [
+          "E002",
+          "E003",
+          "E004",
+          "E005",
+          "E006"
+        ],
+        "reason": null
+      },
+      "D02": {
+        "status": "AVAILABLE",
+        "value": "INTC",
+        "evidence_ids": [
+          "E004",
+          "E006"
+        ],
+        "reason": null
+      },
+      "D03": {
+        "status": "AVAILABLE",
+        "value": "NASDAQ",
+        "evidence_ids": [
+          "E004",
+          "E006"
+        ],
+        "reason": null
+      },
+      "D04": {
+        "status": "AVAILABLE",
+        "value": "Semiconductors",
+        "evidence_ids": [
+          "E002",
+          "E003",
+          "E004"
+        ],
+        "reason": null
+      },
+      "D05": {
+        "status": "AVAILABLE",
+        "value": "Intel designs and manufactures advanced semiconductors that connect and power the modern world. The company applies reach, scale, and resources to enable customers to capitalize on digital technology. Inspired by Moore's Law, Intel continuously works to advance the design and manufacturing of semiconductors to help address customers' greatest challenges.",
+        "evidence_ids": [
+          "E002",
+          "E004"
+        ],
+        "reason": null
+      },
+      "D06": {
+        "status": "AVAILABLE",
+        "value": "Intel is a global leader in semiconductor manufacturing with more than 50 years in the industry, driving business and society forward through radical innovation. The company designs and manufactures semiconductors using its own manufacturing facilities and is transforming from a traditional IDM to a modern IDM by investing to lead advances in silicon technology.",
+        "evidence_ids": [
+          "E002",
+          "E003",
+          "E005"
+        ],
+        "reason": null
+      }
+    }
+  ]
+}

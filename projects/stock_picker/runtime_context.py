@@ -254,121 +254,6 @@ def resolve_evidence(evidence_id: str) -> dict:
         return deepcopy(evidence[evidence_id])
 
 
-def validate_output_evidence(result: BaseModel, stage: str) -> list[str]:
-    """Check every nested source against stage-visible collected records."""
-    from projects.stock_picker.models.common import ResearchSource
-
-    errors = []
-    _, records, lock = _validated_results.get()
-    with lock:
-        snapshots = _validated_results.get()[0]
-
-        def approved_values(value, field):
-            if isinstance(value, BaseModel):
-                if value.__class__.__name__ == "ResearchSource":
-                    item = getattr(value, field)
-                    return {str(item)} if item is not None else set()
-                return set().union(
-                    *(
-                        approved_values(getattr(value, name), field)
-                        for name in type(value).model_fields
-                    )
-                )
-            if isinstance(value, (list, tuple)):
-                return set().union(*(approved_values(item, field) for item in value))
-            return set()
-
-        prior_keys = (
-            (
-                "find_trending_companies",
-                "research_financials",
-                "analyze_market",
-                "evaluate_risks",
-            )
-            if stage == "report"
-            else ("find_trending_companies",)
-        )
-        visible_urls = set().union(
-            *(approved_values(snapshots.get(key), "url") for key in prior_keys)
-        )
-        visible_ids = set().union(
-            *(approved_values(snapshots.get(key), "evidence_id") for key in prior_keys)
-        )
-        allowed_stages = (
-            {stage} if stage in {"discovery", "financial", "market", "risk"} else set()
-        )
-
-        def check(value):
-            if isinstance(value, ResearchSource) or (
-                isinstance(value, BaseModel)
-                and value.__class__.__name__ == "ResearchSource"
-            ):
-                choices = [
-                    (key, record)
-                    for key, record in records.items()
-                    if (
-                        record["stage"] in allowed_stages
-                        or key in visible_ids
-                        or (value.evidence_id is None and record["url"] in visible_urls)
-                    )
-                    and (
-                        key == value.evidence_id
-                        if value.evidence_id
-                        else record["url"] == str(value.url)
-                    )
-                ]
-                if not choices:
-                    errors.append(
-                        f"Rejected citation {value.url or value.evidence_id}: URL was not collected for {stage}."
-                    )
-                    return
-                key, record = choices[0]
-                if value.url is not None and str(value.url) != record["url"]:
-                    errors.append(
-                        f"Rejected citation {value.url}: URL does not match {key}."
-                    )
-                    return
-                by_id = value.evidence_id is not None
-                if by_id:
-                    from pydantic import HttpUrl
-
-                    value.url = HttpUrl(record["url"])
-                    value.title = record.get("title") or value.title
-                    # Preserve actual publication metadata rather than generated dates.
-                    from shared.dates import publication_date
-
-                    value.published_date = publication_date(
-                        record.get("publishedAt") or record.get("published_date")
-                    )
-                    from datetime import datetime
-
-                    value.published_timestamp = (
-                        datetime.fromisoformat(record["publishedAt"])
-                        if record.get("publishedAt") and len(record["publishedAt"]) > 10
-                        else None
-                    )
-                return
-            if isinstance(value, BaseModel):
-                for name in type(value).model_fields:
-                    check(getattr(value, name))
-            elif isinstance(value, (list, tuple)):
-                for item in value:
-                    check(item)
-            elif isinstance(value, dict):
-                for item in value.values():
-                    check(item)
-
-        check(result)
-    return errors
-
-
-def get_collected_urls() -> set[str]:
-    get_research_context()
-    _, records, lock = _validated_results.get()
-    with lock:
-        return {record["url"] for record in records.values()}
-
-
 _research_futures: ContextVar[list | None] = ContextVar(
     "research_futures", default=None
 )
@@ -510,10 +395,6 @@ def publish_task_result(name, result):
             results.pop(name, None)
         emit_activity("research_publication_failed", stage=name)
         raise
-
-
-# Historical callers can publish research through the same completion boundary.
-publish_research_result = publish_task_result
 
 
 class NarrativeGenerationFailure(RuntimeError):

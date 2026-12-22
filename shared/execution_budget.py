@@ -115,11 +115,17 @@ _budget = ContextVar("execution_llm_budget", default=None)
 
 
 def get_execution_budget():
+    """Return the active run's budget, or None outside a budgeted run."""
     return _budget.get()
 
 
 @contextmanager
 def execution_budget_scope(limit, observer=None):
+    """Bind one shared model-call allowance for a whole run.
+
+    Async research workers copy this ContextVar, so all agents, retries and
+    conversions draw from the same atomic counter (default 24 per run).
+    """
     budget = ExecutionBudget(limit, observer)
     token = _budget.set(budget)
     try:

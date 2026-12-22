@@ -1,0 +1,33 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "industry_summary": "Semiconductor industry includes companies involved in the design, manufacturing, and distribution of semiconductor devices and integrated circuits. The industry continues to be a critical sector for technology advancement, including AI, computing, automotive, and consumer electronics.",
+  "companies": [
+    {
+      "company_name": "NVIDIA",
+      "ticker": "NVDA",
+      "exchange": "NASDAQ",
+      "industry": "Semiconductors",
+      "business_summary": "Semiconductor company designating as one of the world's leading AI and computing technology companies (E002)",
+      "discovery_reason": "NVIDIA is listed among the top market cap companies on NASDAQ and represents the semiconductor industry. The evidence shows NVIDIA as a major semiconductor company with significant market capitalization.",
+      "recent_developments": [
+        "Listed as #4 top market cap company on NASDAQ with market cap of $3.09T as of December 2026 (E002)"
+      ],
+      "sources": [
+        {
+          "title": "Top Nasdaq Stocks - 2026-12-11",
+          "url": "https://nasdaq.com/",
+          "evidence_id": "E002",
+          "published_date": "2026-12-12",
+          "published_timestamp": "2026-12-12T18:00:00Z",
+          "evidence": "4. NVIDIA (NVDA): $127.73, market cap $3.09T"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Limited evidence confirming specific business description for NVIDIA as a semiconductor company",
+    "Search budget exhausted before obtaining detailed company business description and comprehensive industry classification evidence",
+    "No direct evidence confirming exact primary industry classification, though indirect evidence suggests semiconductor positioning"
+  ]
+}

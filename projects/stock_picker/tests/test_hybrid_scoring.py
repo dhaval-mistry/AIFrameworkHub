@@ -2,36 +2,43 @@
 
 import unittest
 from copy import deepcopy
-from datetime import timedelta
 
-import test_financial_guardrail as financial_fixtures
-import test_market_guardrail as market_fixtures
-import test_risk_guardrail as risk_fixtures
+from contract_fixtures import seed_contracts
+from fixture_builders import (
+    RESEARCH_DATE,
+    create_financial_result,
+    create_market_result,
+    create_risk_result,
+)
 from pydantic import HttpUrl, ValidationError
-from test_validation import RESEARCH_DATE, create_company, create_result
 
-from projects.stock_picker.models.ranking import CompanyQualitativeAssessment
+from projects.stock_picker.models.ranking import (
+    CompanyQualitativeAssessment,
+    RankingAnalysis,
+)
+from projects.stock_picker.models.stock_picker_input import StockPickerInput
 from projects.stock_picker.runtime_context import (
     get_validated_result,
-    initialize_research_context,
     research_execution_scope,
-    save_validated_result,
 )
+from projects.stock_picker.services.contract_scoring import score_research
 from projects.stock_picker.services.hybrid_scoring import (
     QuantitativeRules,
     calculate_quantitative_scores,
-    rank_hybrid_companies,
 )
 from projects.stock_picker.tools.scoring_tool import ScoringToolInput, StockScoringTool
 
 
 def create_research():
-    """Reuse research fixtures; identify evidence independently per company."""
-    financials = (
-        financial_fixtures.TestFinancialResearchGuardrail().create_financial_result()
-    )
-    market = market_fixtures.TestMarketAnalysisGuardrail().create_market_result()
-    risks = risk_fixtures.TestRiskAnalysisGuardrail().create_risk_result()
+    """Synthetic research for two companies with company-specific evidence.
+
+    The qualitative assessments use the older URL-based shape; use
+    ``contract_fixtures.seed_contracts`` to obtain approved contract snapshots
+    and evidence-ID judgments from this tuple.
+    """
+    financials = create_financial_result()
+    market = create_market_result()
+    risks = create_risk_result()
     assessments = []
     for finance, market_company, risk_company in zip(
         financials.companies, market.companies, risks.companies
@@ -68,44 +75,26 @@ def create_research():
     return financials, market, risks, assessments
 
 
-def seed_runtime(research):
-    """Simulate snapshots already accepted by the four research guardrails."""
-    financials, market, risks, _ = research
-    initialize_research_context(
-        {
-            "industry": "Technology",
-            "current_date": RESEARCH_DATE,
-            "company_count": 2,
-            "news_days": 90,
-            "risk_tolerance": "Moderate",
-            "investment_horizon": "Long",
-        }
+def contract_scoring_inputs(research=None):
+    """Seed approved contracts in the active scope and return scoring inputs."""
+    judgments = seed_contracts(research or create_research())
+    return StockPickerInput.from_approved(), RankingAnalysis(
+        companies=judgments, analysis="Synthetic supported expertise"
     )
-    save_validated_result(
-        "find_trending_companies",
-        create_result([create_company(c.ticker) for c in financials.companies]),
-    )
-    for key, result in [
-        ("research_financials", financials),
-        ("analyze_market", market),
-        ("evaluate_risks", risks),
-    ]:
-        save_validated_result(key, result)
 
 
 class TestHybridScoring(unittest.TestCase):
     def test_worked_quantitative_and_weighted_example(self):
-        research = create_research()
-        result = rank_hybrid_companies(*research)
-        company = result.companies[0]
-        self.assertEqual(company.scores.financial_strength, 67.5)
-        self.assertEqual(company.scores.growth_potential, 50)
-        self.assertEqual(company.scores.valuation, 65)
+        with research_execution_scope():
+            inputs, analysis = contract_scoring_inputs()
+            company = score_research(inputs, analysis).companies[0]
+        self.assertEqual(company.scores["financial_strength"], 67.5)
+        self.assertEqual(company.scores["growth_potential"], 50)
+        self.assertEqual(company.scores["valuation"], 65)
         self.assertEqual(company.weighted_score, 63.75)
         self.assertIn(
             "net margin 10.00%", company.score_explanations["financial_strength"]
         )
-        self.assertIsNotNone(company.qualitative_assessment)
 
     def test_missing_data_is_not_zero_and_minimum_strength_is_required(self):
         finance = create_research()[0].companies[0]
@@ -167,11 +156,14 @@ class TestHybridScoring(unittest.TestCase):
 
     def test_determinism_no_mutation_and_existing_tie_policy(self):
         research = create_research()
-        snapshot = deepcopy(research)
-        first = rank_hybrid_companies(*research)
-        second = rank_hybrid_companies(*research)
-        self.assertEqual(first, second)
-        self.assertEqual(research, snapshot)
+        with research_execution_scope():
+            inputs, analysis = contract_scoring_inputs(research)
+            snapshot = (inputs.model_dump(), analysis.model_dump())
+            first = score_research(inputs, analysis)
+            second = score_research(inputs, analysis)
+            self.assertEqual(first, second)
+            self.assertEqual((inputs.model_dump(), analysis.model_dump()), snapshot)
+        # Equal scores in one comparison group fall back to ticker order.
         self.assertEqual([c.ticker for c in first.companies], ["AAA", "BBB"])
         self.assertEqual([c.rank for c in first.companies], [1, 2])
         # Ratio-based scores must be invariant to a common monetary scale.
@@ -188,59 +180,34 @@ class TestHybridScoring(unittest.TestCase):
             calculate_quantitative_scores(finance).financial_strength, 67.5
         )
 
-    def test_peer_comparisons_require_matching_period_currency_and_date(self):
+    def test_eligibility_discloses_insufficient_and_rejects_omitted_companies(self):
         research = create_research()
-        result = rank_hybrid_companies(*research)
-        self.assertIn(
-            "peer median", result.companies[0].score_explanations["valuation"]
-        )
-        for field, value in (
-            ("fiscal_period", "FY2025"),
-            ("period_end_date", RESEARCH_DATE - timedelta(days=300)),
-            ("currency", "EUR"),
-            ("valuation_date", RESEARCH_DATE - timedelta(days=1)),
-        ):
-            with self.subTest(field=field):
-                changed = deepcopy(research)
-                setattr(changed[0].companies[1], field, value)
-                company = rank_hybrid_companies(*changed).companies[0]
-                self.assertNotIn("peer median", company.score_explanations["valuation"])
-                self.assertEqual(company.scores.valuation, 65)
+        for company in research[0].companies:
+            company.revenue_millions = None
+            company.revenue_growth_yoy_pct = None
+        with research_execution_scope():
+            inputs, analysis = contract_scoring_inputs(research)
+            result = score_research(inputs, analysis)
+            self.assertEqual(result.companies, [])
+            # Unscorable companies stay visible with reasons, never a zero score.
+            self.assertEqual(set(result.excluded_companies), {"AAA", "BBB"})
+            self.assertEqual(len(result.company_assessments), 2)
+            self.assertIsNone(result.company_assessments[0].weighted_score)
+            # Omitting a judgment fails closed instead of silently ranking fewer.
+            analysis.companies.pop()
+            with self.assertRaisesRegex(ValueError, "company scope mismatch"):
+                score_research(inputs, analysis)
 
-    def test_eligibility_discloses_omitted_and_insufficient_companies(self):
-        research = create_research()
-        research[0].companies[0].valuation_date = None
-        research[0].companies[1].revenue_growth_yoy_pct = None
-        result = rank_hybrid_companies(*research)
-        self.assertEqual(result.companies, [])
-        self.assertEqual(set(result.excluded_companies), {"AAA", "BBB"})
-        self.assertTrue(
-            any("valuation date" in x for x in result.excluded_companies["AAA"])
-        )
-        research = create_research()
-        research[-1].pop()
-        result = rank_hybrid_companies(*research)
-        self.assertEqual([c.ticker for c in result.companies], ["AAA"])
-        self.assertIn(
-            "Missing qualitative assessment.", result.excluded_companies["BBB"]
-        )
-
-    def test_qualitative_evidence_and_research_identity_are_bound(self):
-        research = create_research()
-        # Another company's real source is still not evidence for this company.
-        research[-1][0].competitive_advantage.evidence_urls = research[-1][
-            1
-        ].competitive_advantage.evidence_urls
-        result = rank_hybrid_companies(*research)
-        self.assertIn("AAA", result.excluded_companies)
-        research = create_research()
-        research[1].research_date -= timedelta(days=1)
-        with self.assertRaisesRegex(ValueError, "dates and industries"):
-            rank_hybrid_companies(*research)
-        research = create_research()
-        research[2].companies.pop()
-        with self.assertRaisesRegex(ValueError, "company sets"):
-            rank_hybrid_companies(*research)
+    def test_qualitative_evidence_is_bound_to_the_same_company(self):
+        with research_execution_scope():
+            inputs, analysis = contract_scoring_inputs()
+            # Another company's approved source is not evidence for this one.
+            aaa, bbb = analysis.companies
+            aaa.competitive_advantage.evidence_ids = list(
+                bbb.competitive_advantage.evidence_ids
+            )
+            with self.assertRaisesRegex(ValueError, "must cite its approved research"):
+                score_research(inputs, analysis)
 
     def test_llm_overrides_and_unsupported_qualitative_inputs_are_rejected(self):
         assessment = create_research()[-1][0].model_dump(mode="json")

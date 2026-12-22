@@ -316,7 +316,7 @@ class TestPhase2B(unittest.TestCase):
 
     def test_publication_failure_removes_approval_and_preserves_siblings(self):
         from projects.stock_picker.runtime_context import (
-            publish_research_result,
+            publish_task_result,
             validated_result_persistence,
         )
 
@@ -324,7 +324,7 @@ class TestPhase2B(unittest.TestCase):
             raise OSError("OFFLINE storage failure")
 
         with validated_result_persistence(fail), self.assertRaises(OSError):
-            publish_research_result("research_financials", self.approved.financial)
+            publish_task_result("research_financials", self.approved.financial)
         with self.assertRaises(RuntimeError):
             get_validated_result("research_financials")
         self.assertEqual(get_validated_result("analyze_market"), self.approved.market)

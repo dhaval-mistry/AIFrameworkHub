@@ -1,32 +1,20 @@
 # AIFrameworkHub
 
-Learn agentic AI by building practical applications and understanding their execution.
+Learn agentic AI by building small, practical applications and studying how they execute.
 
-**Stock Picker** uses CrewAI 1.15.50, AWS Bedrock DeepSeek V3.2, AgentCore Web Search and hybrid Python/LLM scoring. One shared root UV environment and `.env` serve the repository. A shared Gradio portal remains planned.
+## Stock Picker
 
-## Current branch
+A CrewAI crew that researches companies with AWS Bedrock (DeepSeek V3.2) and AgentCore Web Search. Python validates the evidence, scores the companies and assembles the report.
 
-`feature/stock-picker-sequential` implements the approved simplified workflow. `main` preserves the earlier hierarchical implementation; this branch is not merged into it.
+- **Branch:** `feature/stock-picker-sequential` holds the sequential design with parallel research; `main` keeps the earlier hierarchical version.
+- **Status (2026-12-21):** completed end to end live once (one company); everything else is offline-tested.
+- **Not investment advice:** research output is experimental.
 
-```mermaid
-flowchart LR
-    D[Company Discovery] --> F[Financial]
-    D --> M[Market]
-    D --> R[Risk]
-    F --> B[All three approved]
-    M --> B
-    R --> B
-    B --> S[Stock Picker and Python scoring]
-    S --> O[Approved Final Report]
-```
+## Read in this order (about 15–20 minutes)
 
-Research runs concurrently through native CrewAI asynchronous tasks. Python validates fixed research contracts and collected evidence, quarantines invalid parameters with retained diagnostics, calculates coverage-aware rankings, assembles the report and retains local JSON, technical logs and a readable `activity.log`. A Python factual report can preserve approved results when final AI commentary fails, with an explicit fallback status. Native mocked search-to-report execution verifies tools, contracts, guards and scoring from empty evidence/approval state; **no new live success or research accuracy is claimed**.
+1. [Stock Picker README](projects/stock_picker/README.md): what it does, setup, running, tests and reading the results (about 10 minutes).
+2. [Architecture](docs/ARCHITECTURE.md): design decisions and who owns what between CrewAI and Python.
+3. [Configuration reference](docs/GETTING_STARTED.md): every setting, search rule and artifact detail.
+4. [AGENTS.md](AGENTS.md): working agreement and safety rules for contributors and AI assistants.
 
-## Explore
-
-- [Stock Picker overview](projects/stock_picker/README.md): workflow, responsibilities and learning priorities.
-- [Architecture](docs/ARCHITECTURE.md): native framework behavior and application boundaries.
-- [Getting started](docs/GETTING_STARTED.md): environment, launcher, tests and artifacts.
-- [Development agreement](AGENTS.md): approval and learning conventions.
-
-Use offline checks routinely. Paid AWS/LLM execution requires separate approval. No observability infrastructure, database service, Gradio implementation or deployment is introduced.
+One shared UV environment and root `.env` serve the repository. A shared Gradio portal is planned but not implemented.

@@ -12,6 +12,12 @@ from .risk import RiskContract
 
 
 class StockPickerInput(StrictContract):
+    """The only research input Ranking and the report may use.
+
+    Built with ``from_approved`` from the four published research snapshots,
+    then checked for one consistent company scope, research date and industry.
+    """
+
     discovery: DiscoveryContract
     financial: FinancialContract
     market: MarketContract

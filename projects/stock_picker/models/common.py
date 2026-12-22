@@ -84,6 +84,12 @@ class StrictContract(BaseModel):
 
 
 class ResearchParameter[T](StrictContract):
+    """One fixed research fact with its status, value and cited evidence IDs.
+
+    AVAILABLE needs a value and evidence; UNAVAILABLE/UNVERIFIED need a null
+    value and a reason. Missing information is valid output, not an error.
+    """
+
     status: Literal["AVAILABLE", "UNAVAILABLE", "UNVERIFIED"]
     value: T | None
     evidence_ids: list[str]

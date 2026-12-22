@@ -30,6 +30,16 @@ def execute_stock_picker(
     The scope surrounds loading as well as kickoff so every failure restores
     the caller's context. CrewAI still invokes the configured initialization
     callback; preflight validation does not replace that lifecycle hook.
+
+    Failure outcomes:
+
+    - AWS authentication runs before kickoff, so no agent starts without it.
+    - Exceeding the run's model-call allowance is a technical stop, never a
+      report.
+    - If only the final narrative fails after native retries, a factual report
+      is assembled from the approved ranking and labeled as a fallback.
+    - Any other failure raises after research workers are drained; approved
+      artifacts already written stay in the run directory.
     """
     with research_execution_scope(), ExitStack() as budget_scope:
         load_environment()

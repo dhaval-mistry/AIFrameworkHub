@@ -25,9 +25,9 @@ from crewai.events.types.tool_usage_events import (
     ToolUsageStartedEvent,
 )
 from crewai.project.crew_loader import load_crew
+from fixture_builders import RESEARCH_DATE, create_company, create_result
 from test_execution import NeverCalledLLM
 from test_hybrid_scoring import create_research
-from test_validation import RESEARCH_DATE, create_company, create_result
 
 from projects.stock_picker.runtime_context import get_validated_result
 from projects.stock_picker.services.execution import execute_stock_picker

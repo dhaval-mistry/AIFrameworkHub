@@ -1,0 +1,195 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "news_days": 30,
+  "industry_outlook": "The semiconductor industry shows strong AI demand momentum with TSMC's revenue jumping 64% in sign of continued growth, and South Korea exports posting robust gains driven by resilient global demand for semiconductors despite AI market rout concerns. The industry faces regulatory challenges with US-China chip controls potentially accelerating China's drive for semiconductor self-sufficiency following NVIDIA CEO Jensen Huang's exit.",
+  "companies": [
+    {
+      "company_name": "NVIDIA",
+      "ticker": "NVDA",
+      "market_sentiment": "positive",
+      "competitive_position": "Leading AI and computing semiconductor company with $3.09T market capitalization, expanding across multiple industries including energy, robotics, healthcare, quantum research, and US manufacturing infrastructure",
+      "competitors": [
+        "AMD",
+        "Intel",
+        "TSMC (manufacturing partner/competitor)",
+        "Apple (customer/competitor in AI chips)"
+      ],
+      "growth_opportunities": [
+        "Expansion into energy management and fusion research with cuPlasma software",
+        "Robotics and wireless sensing technologies for agriculture, manufacturing, logistics, construction and healthcare",
+        "Quantum computing and error-correction research",
+        "Healthcare applications including disease research and medical robotics",
+        "US manufacturing infrastructure expansion creating over 300,000 jobs",
+        "Space computing platform and orbital computing systems",
+        "Open models for enterprises across various industries"
+      ],
+      "competitive_advantages": [
+        "$3.09 trillion market capitalization providing financial scale",
+        "Leading position in AI and computing technology",
+        "Extensive partner ecosystem including Aigen, Agility, Boston Dynamics, CrowdStrike, Microsoft, Rockwell Automation, Salesforce, SpaceX, Foxconn",
+        "Diverse product portfolio spanning robotics, healthcare, quantum, fusion energy, and wireless sensing",
+        "US manufacturing capabilities with Foxconn manufacturing DSX POD containers in Houston, Texas",
+        "Open robotics platform and Isaac platform for various industries",
+        "Training partnerships with industry and universities to prepare workforce"
+      ],
+      "developments": [
+        {
+          "title": "NVIDIA Accelerates US Leadership With Infrastructure Across Multiple Industries",
+          "event_date": "2026-12-01",
+          "category": "product",
+          "summary": "NVIDIA announced expansion of platforms and software across energy management, robotics, wireless sensing, fusion research, healthcare and quantum computing, with open robotics platform helping partners build safer robots and supporting American workers across various industries.",
+          "impact": "positive",
+          "impact_reason": "Expands NVIDIA's market reach into multiple high-growth industries and strengthens US infrastructure leadership",
+          "sources": [
+            {
+              "title": "NVIDIA Accelerates US Leadership With Infrastructure Across Energy, Robotics, Healthcare and Quantum Research",
+              "url": "https://nvidianews.nvidia.com/news/nvidia-accelerates-us-leadership-with-infrastructure-across-energy-robotics-healthcare-and-quantum-research",
+              "evidence_id": "E021",
+              "published_date": "2026-11-30",
+              "published_timestamp": "2026-12-01T00:00:00Z",
+              "evidence": "NVIDIA's open robotics platform helps partners including Aigen, Agility, Boston Dynamics, Rovex and Skild AI build safer robots, support American workers and shape the future of agriculture, manufactu"
+            }
+          ]
+        },
+        {
+          "title": "NVIDIA Expands US Manufacturing and Creates Over 300,000 Jobs",
+          "event_date": "2026-12-01",
+          "category": "partnership",
+          "summary": "NVIDIA announced working with supply chain partners including Amkor, Corning, Lumentum, Micron, TI, TSMC and Wistron to open new factories and contribute to over 300,000 American manufacturing jobs to build computing infrastructure, with new training program initiatives.",
+          "impact": "positive",
+          "impact_reason": "Strengthens US manufacturing capabilities, creates significant job opportunities, and expands supply chain relationships",
+          "sources": [
+            {
+              "title": "NVIDIA and Partners Expand US Manufacturing, Create Jobs and Invest in American Workers",
+              "url": "https://nvidianews.nvidia.com/news/nvidia-and-partners-expand-us-manufacturing-create-jobs-and-invest-in-american-workers",
+              "evidence_id": "E022",
+              "published_date": "2026-11-30",
+              "published_timestamp": "2026-12-01T00:00:00Z",
+              "evidence": "NVIDIA and supply chain partners including Amkor, Corning Incorporated, Lumentum, Micron, Texas Instruments, TSMC and Wistron are opening new factories and contributing to over 300,000 American manufa"
+            }
+          ]
+        },
+        {
+          "title": "NVIDIA Open Models Advance Enterprise Frontier",
+          "event_date": "2026-12-01",
+          "category": "product",
+          "summary": "NVIDIA announced Nemotron 4 Super delivering highest efficiency in its class, Nemotron 3.5 Decision model for fast agent decisions, Model Risk Bench with Microsoft, healthcare model CodonFM 5B, and Kumo models for partners including DoorDash, Expedia and PayPal.",
+          "impact": "positive",
+          "impact_reason": "Strengthens enterprise AI capabilities with new models showing up to 60% accuracy gains and 3x faster inference for partners",
+          "sources": [
+            {
+              "title": "NVIDIA Open Models Advance Frontier for Enterprises and Industries",
+              "url": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Open-Models-Advance-Frontier-for-Enterprises-and-Industries/default.aspx",
+              "evidence_id": "E023",
+              "published_date": "2026-11-30",
+              "published_timestamp": "2026-12-01T00:00:00Z",
+              "evidence": "NVIDIA Nemotron 4 Super delivers the highest efficiency in its class to generate tokens 5x faster with frontier accuracy for agentic tasks, including coding and enterprise knowledge work — built with "
+            }
+          ]
+        },
+        {
+          "title": "Jensen Huang Exit Sets Up US-China AI Chip Curbs Showdown",
+          "event_date": "2026-11-13",
+          "category": "regulation",
+          "summary": "NVIDIA CEO Jensen Huang's exit removes industry's most prominent opponent of US chip controls, setting up showdown over potential new curbs that could accelerate China's drive for semiconductor self-sufficiency.",
+          "impact": "mixed",
+          "impact_reason": "Removes opposition to US chip controls which could restrict China market access but aligns with US national security interests",
+          "sources": [
+            {
+              "title": "Jensen Huang Exit Sets Up US-China Showdown Over AI Chip Curbs",
+              "url": "https://www.bloomberg.com/news/articles/2026-11-13/jensen-huang-exit-sets-up-us-china-showdown-over-ai-chip-curbs",
+              "evidence_id": "E020",
+              "published_date": "2026-11-12",
+              "published_timestamp": "2026-11-13T07:30:00Z",
+              "evidence": "The fall of Nvidia Corp. Chief Executive Officer Jensen Huang has removed the industry's most prominent opponent of US chip controls, setting up a showdown over potential new curbs that could accelera"
+            }
+          ]
+        },
+        {
+          "title": "NVIDIA Positioned as #4 Top Market Cap Company on NASDAQ",
+          "event_date": "2026-12-11",
+          "category": "industry",
+          "summary": "NVIDIA listed as #4 top market cap company on NASDAQ with market cap of $3.09T and stock price of $127.73 as of December 2026.",
+          "impact": "positive",
+          "impact_reason": "Demonstrates strong financial position and market capitalization leadership among semiconductor companies",
+          "sources": [
+            {
+              "title": "Top Nasdaq Stocks - 2026-12-11",
+              "url": "https://nasdaq.com/",
+              "evidence_id": "E002",
+              "published_date": "2026-12-12",
+              "published_timestamp": "2026-12-12T18:00:00Z",
+              "evidence": "4. NVIDIA (NVDA): $127.73, market cap $3.09T"
+            }
+          ]
+        }
+      ],
+      "sources": [
+        {
+          "title": "Top Nasdaq Stocks - 2026-12-11",
+          "url": "https://nasdaq.com/",
+          "evidence_id": "E002",
+          "published_date": "2026-12-12",
+          "published_timestamp": "2026-12-12T18:00:00Z",
+          "evidence": "4. NVIDIA (NVDA): $127.73, market cap $3.09T"
+        },
+        {
+          "title": "NVIDIA Accelerates US Leadership With Infrastructure Across Energy, Robotics, Healthcare and Quantum Research",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-accelerates-us-leadership-with-infrastructure-across-energy-robotics-healthcare-and-quantum-research",
+          "evidence_id": "E021",
+          "published_date": "2026-11-30",
+          "published_timestamp": "2026-12-01T00:00:00Z",
+          "evidence": "NVIDIA's open robotics platform helps partners including Aigen, Agility, Boston Dynamics, Rovex and Skild AI build safer robots, support American workers and shape the future of agriculture, manufactu"
+        },
+        {
+          "title": "NVIDIA and Partners Expand US Manufacturing, Create Jobs and Invest in American Workers",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-and-partners-expand-us-manufacturing-create-jobs-and-invest-in-american-workers",
+          "evidence_id": "E022",
+          "published_date": "2026-11-30",
+          "published_timestamp": "2026-12-01T00:00:00Z",
+          "evidence": "NVIDIA and supply chain partners including Amkor, Corning Incorporated, Lumentum, Micron, Texas Instruments, TSMC and Wistron are opening new factories and contributing to over 300,000 American manufa"
+        },
+        {
+          "title": "NVIDIA Open Models Advance Frontier for Enterprises and Industries",
+          "url": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Open-Models-Advance-Frontier-for-Enterprises-and-Industries/default.aspx",
+          "evidence_id": "E023",
+          "published_date": "2026-11-30",
+          "published_timestamp": "2026-12-01T00:00:00Z",
+          "evidence": "NVIDIA Nemotron 4 Super delivers the highest efficiency in its class to generate tokens 5x faster with frontier accuracy for agentic tasks, including coding and enterprise knowledge work — built with "
+        },
+        {
+          "title": "Jensen Huang Exit Sets Up US-China Showdown Over AI Chip Curbs",
+          "url": "https://www.bloomberg.com/news/articles/2026-11-13/jensen-huang-exit-sets-up-us-china-showdown-over-ai-chip-curbs",
+          "evidence_id": "E020",
+          "published_date": "2026-11-12",
+          "published_timestamp": "2026-11-13T07:30:00Z",
+          "evidence": "The fall of Nvidia Corp. Chief Executive Officer Jensen Huang has removed the industry's most prominent opponent of US chip controls, setting up a showdown over potential new curbs that could accelera"
+        },
+        {
+          "title": "TSMC’s Revenue Jumps 64% in Sign of Strong AI Demand Momentum",
+          "url": "https://www.bloomberg.com/news/articles/2026-12-10/tsmc-s-revenue-jumps-64-in-sign-of-strong-ai-demand-momentum",
+          "evidence_id": "E018",
+          "published_date": "2026-12-09",
+          "published_timestamp": "2026-12-10T05:40:00Z",
+          "evidence": "parsely-pub-date: 2026-12-10T05:40:40.698Z\nThe chipmaker for Nvidia Corp. and Apple Inc. said revenue in November reached NT$561.9 billion ($17 billion), rising at about the same pace as in October."
+        }
+      ],
+      "limitations": [
+        "Limited direct evidence on specific revenue or earnings performance in recent 30-day window",
+        "Competitor analysis limited due to search budget constraints - unable to gather specific data on AMD, Intel competitive positioning",
+        "No recent earnings announcement details found within the research window",
+        "Limited information on specific customer adoption rates or market share changes",
+        "No detailed financial metrics beyond market capitalization provided"
+      ]
+    }
+  ],
+  "limitations": [
+    "Research focused primarily on NVIDIA with limited industry-wide competitive analysis",
+    "Search budget exhausted before obtaining comprehensive competitor data for AMD, Intel and other semiconductor companies",
+    "Limited quantitative financial performance data for recent periods",
+    "Industry outlook based on limited number of sources - would benefit from broader sampling of industry reports",
+    "No detailed information on semiconductor supply chain dynamics or raw material constraints",
+    "Current geopolitical impacts on semiconductor trade only partially covered"
+  ]
+}

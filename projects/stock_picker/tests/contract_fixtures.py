@@ -257,7 +257,7 @@ def judgments(legacy, market, risk):
 
 
 def seed_contracts(research):
-    from test_validation import RESEARCH_DATE, create_company, create_result
+    from fixture_builders import RESEARCH_DATE, create_company, create_result
 
     from projects.stock_picker.runtime_context import (
         initialize_research_context,

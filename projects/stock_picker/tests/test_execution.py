@@ -4,21 +4,20 @@ import os
 import tempfile
 import unittest
 from contextlib import nullcontext, redirect_stdout
+from datetime import date
 from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 from crewai import Agent, Crew, Task
-from legacy_guardrails.final_report import final_report_guardrail
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from test_research_search import seed_search_scope
 
-from projects.stock_picker.models.ranking import StockRankingResult
-from projects.stock_picker.models.report import InvestmentResearchReport
 from projects.stock_picker.runtime_context import (
     get_research_context,
     get_validated_result,
     initialize_research_context,
+    publish_task_result,
     research_execution_scope,
     save_validated_result,
 )
@@ -34,8 +33,26 @@ DEFAULTS = {
 }
 
 
+class SyntheticReport(BaseModel):
+    """Stand-in final report: the service returns the approved snapshot as-is.
+
+    The service only checks that Discovery was approved, so its lifecycle tests
+    need no real ranking or narrative. ``AssembledReport`` has its own tests.
+    """
+
+    research_date: date
+    industry: str
+    risk_tolerance: str
+    investment_horizon: str
+    executive_summary: str
+    industry_outlook: str
+    shortlisted_companies: list[dict] = []
+    research_limitations: list[str] = []
+    conclusion: str
+
+
 def report_for(inputs):
-    return InvestmentResearchReport(
+    return SyntheticReport(
         research_date=inputs["current_date"],
         industry=inputs["industry"],
         risk_tolerance=inputs["risk_tolerance"],
@@ -110,7 +127,7 @@ class TestExecution(unittest.TestCase):
         }
         self.crew.kickoff.assert_called_once_with(inputs=expected)
         self.assertEqual(result.research_date, research_today())
-        self.assertIsInstance(result, InvestmentResearchReport)
+        self.assertIsInstance(result, SyntheticReport)
         self.env.assert_called_once_with()
         self.assertEqual(self.loader.call_args.args[0].name, "crew.jsonc")
         self.assert_clean()
@@ -190,7 +207,7 @@ class TestExecution(unittest.TestCase):
             seed_search_scope()
 
             # Simulate JSONC's alternate module identity without reimporting it.
-            class OtherReport(InvestmentResearchReport):
+            class OtherReport(SyntheticReport):
                 pass
 
             save_validated_result(
@@ -228,6 +245,14 @@ class TestExecution(unittest.TestCase):
     def test_native_sync_callback_task_guardrail_retry_and_cleanup(self):
         # A deliberately small sequential crew tests the native synchronous path,
         # not manager delegation, provider calls or timeout/background workers.
+        def report_guardrail(output):
+            # Validate only; the task callback publishes after native success,
+            # mirroring the application's ValidatedTask boundary.
+            report = output.pydantic
+            if report.industry != get_research_context().industry:
+                return False, "Report industry does not match the research request."
+            return True, output
+
         agent = Agent(
             role="Offline reporter",
             goal="Return synthetic report",
@@ -239,9 +264,12 @@ class TestExecution(unittest.TestCase):
             description="Report for {industry} on {current_date}",
             expected_output="Approved report",
             agent=agent,
-            output_pydantic=InvestmentResearchReport,
-            guardrail=final_report_guardrail,
+            output_pydantic=SyntheticReport,
+            guardrail=report_guardrail,
             guardrail_max_retries=2,
+            callback=lambda output: publish_task_result(
+                "generate_final_report", output.pydantic
+            ),
         )
         crew = Crew(
             agents=[agent],
@@ -260,16 +288,6 @@ class TestExecution(unittest.TestCase):
             attempts.append(context.industry)
             inputs = context.model_dump(mode="json")
             approved = report_for(inputs)
-            ranking = StockRankingResult(
-                research_date=context.current_date,
-                industry=context.industry,
-                risk_tolerance=context.risk_tolerance,
-                investment_horizon=context.investment_horizon,
-                companies=[],
-                methodology="Synthetic",
-                limitations=approved.research_limitations,
-            )
-            save_validated_result("rank_companies", ranking)
             if len(attempts) == 1:
                 approved.industry = "Wrong industry triggers guardrail retry"
             return approved

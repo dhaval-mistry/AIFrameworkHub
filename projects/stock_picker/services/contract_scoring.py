@@ -25,6 +25,16 @@ QUANT = ("financial_strength", "growth_potential", "valuation")
 
 
 def score_research(inputs, analysis, minimum_coverage=60):
+    """Score approved research deterministically; no LLM call happens here.
+
+    Python computes financial strength, growth and valuation from AVAILABLE
+    financial parameters only; the LLM's two judgments supply competitive
+    advantage and risk profile. Missing categories are left out and the
+    remaining weights are renormalized, never filled with zero. A company is
+    ranked only if its weighted coverage reaches ``minimum_coverage`` and two
+    quantitative categories are available; otherwise it is listed as
+    unscorable with reasons. Ranks compare only identical category sets.
+    """
     if not 0 <= minimum_coverage <= 100:
         raise ValueError("Invalid minimum coverage.")
     validate_analysis(inputs, analysis)

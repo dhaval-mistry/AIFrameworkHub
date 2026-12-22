@@ -10,29 +10,55 @@ from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import test_financial_guardrail as financial_fixtures
+from contract_fixtures import migrate
 from crewai.tasks.task_output import TaskOutput
-from legacy_guardrails.financial_research import (
-    financial_research_guardrail,
-)
-from pydantic import HttpUrl
+from fixture_builders import create_company, create_financial_result, create_result
 from test_research_search import seed_search_scope
 from test_runtime_context import create_inputs
-from test_validation import create_company, create_result
 
+from projects.stock_picker import runtime_context
+from projects.stock_picker.guardrails.financial_research import (
+    financial_research_guardrail,
+)
 from projects.stock_picker.models.common import ResearchSource
-from projects.stock_picker.models.financial import FinancialResearchResult
 from projects.stock_picker.research_search import research_search
 from projects.stock_picker.runtime_context import (
-    get_collected_urls,
+    get_validated_result,
     initialize_research_context,
     record_collected_evidence,
     research_execution_scope,
     reserve_search,
     resolve_evidence,
     save_validated_result,
-    validate_output_evidence,
 )
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def collected_urls():
+    """URLs registered in the active execution scope (test-only inspection)."""
+    runtime_context.get_research_context()
+    _, records, lock = runtime_context._validated_results.get()
+    with lock:
+        return {record["url"] for record in records.values()}
+
+
+def quarantine_issues(recorder):
+    """Diagnostics a patched ``record_research_validation`` received."""
+    return [
+        issue
+        for call in recorder.call_args_list
+        for issue in call.args[2]
+        if issue["action"] == "quarantined"
+    ]
+
+
+def financial_output(result, ids):
+    """Contract Financial output whose citations use the given URL->ID map."""
+    contract = migrate("financial", result, ids)
+    return TaskOutput(
+        description="OFFLINE", agent="financial", raw=contract.model_dump_json()
+    )
 
 
 class TestEvidence(unittest.TestCase):
@@ -40,7 +66,7 @@ class TestEvidence(unittest.TestCase):
         self.enterContext(research_execution_scope())
         initialize_research_context(create_inputs("Technology"))
 
-    def test_id_resolution_unknown_ids_and_stage_visibility(self):
+    def test_source_id_resolution_and_unknown_ids(self):
         record = record_collected_evidence(
             [
                 {
@@ -58,27 +84,6 @@ class TestEvidence(unittest.TestCase):
             evidence="Analysis of collected evidence",
         )
         self.assertEqual(str(source.url), record["url"])
-        result = create_result([create_company()])
-        result.companies[0].sources = [source]
-        self.assertTrue(validate_output_evidence(result, "market"))
-        self.assertFalse(validate_output_evidence(result, "financial"))
-        discovery_record = record_collected_evidence(
-            [{"url": record["url"], "text": "Discovery version"}], "discovery"
-        )[0]
-        discovery = create_result([create_company()])
-        discovery.companies[0].sources = [
-            ResearchSource(
-                evidence_id=discovery_record["evidence_id"],
-                title="Discovery",
-                evidence="Collected identity",
-            )
-        ]
-        save_validated_result("find_trending_companies", discovery)
-        # Same URL does not make an unseen sibling's distinct ID available.
-        self.assertTrue(validate_output_evidence(result, "market"))
-        self.assertTrue(validate_output_evidence(result, "report"))
-        save_validated_result("research_financials", result)
-        self.assertFalse(validate_output_evidence(result, "report"))
         with self.assertRaisesRegex(ValueError, "Unknown"):
             ResearchSource(evidence_id="E999", title="Fake", evidence="Fake")
         with self.assertRaisesRegex(ValueError, "do not match"):
@@ -88,8 +93,7 @@ class TestEvidence(unittest.TestCase):
                 title="Fake",
                 evidence="Fake",
             )
-        source.url = HttpUrl("https://example.com/uncollected")
-        self.assertTrue(validate_output_evidence(result, "financial"))
+        # Stage visibility of IDs is covered by test_research_contracts.
 
     def test_duplicate_results_concurrent_unique_ids_and_isolation(self):
         gate = Barrier(3)
@@ -111,10 +115,10 @@ class TestEvidence(unittest.TestCase):
         )
         with research_execution_scope():
             initialize_research_context(create_inputs("Independent"))
-            self.assertEqual(get_collected_urls(), set())
+            self.assertEqual(collected_urls(), set())
             with self.assertRaises(ValueError):
                 resolve_evidence(results[0][0]["evidence_id"])
-        self.assertEqual(len(get_collected_urls()), 1)
+        self.assertEqual(len(collected_urls()), 1)
 
     def test_unauthorized_provider_domains_empty_results_and_exhaustion(self):
         seed_search_scope()
@@ -146,7 +150,7 @@ class TestEvidence(unittest.TestCase):
                 )["search_status"],
                 "filtered",
             )
-            self.assertEqual(get_collected_urls(), {"https://fixture.example/listing"})
+            self.assertEqual(collected_urls(), {"https://fixture.example/listing"})
             run.return_value = SimpleNamespace(stdout='{"results":[]}')
             self.assertEqual(
                 research_search(
@@ -183,46 +187,63 @@ class TestEvidence(unittest.TestCase):
             futures = [executor.submit(copy_context().run, attempt) for _ in range(5)]
             self.assertEqual(sum(f.result() for f in futures), 2)
 
-    def test_uncollected_financial_company_url_rejected(self):
-        discovery = create_result([create_company("AAA"), create_company("BBB")])
+    def test_financial_citation_without_visible_evidence_is_quarantined(self):
+        # Regression for the live onsemi failure: a Financial claim citing a
+        # source the Financial stage never collected must not stay AVAILABLE.
+        discovery = migrate(
+            "discovery", create_result([create_company("AAA"), create_company("BBB")])
+        )
         save_validated_result("find_trending_companies", discovery)
-        result = financial_fixtures.TestFinancialResearchGuardrail().create_financial_result()
-        result.companies[0].sources[0].url = HttpUrl(
-            "https://www.onsemi.com/company/news-media/press-releases"
-        )
-        passed, feedback = financial_research_guardrail(
-            TaskOutput(
-                description="OFFLINE", agent="financial", raw=result.model_dump_json()
+        risk_only = record_collected_evidence(
+            [{"url": "https://example.com/financials", "text": "Risk-stage copy"}],
+            "risk",
+        )[0]["evidence_id"]
+        with patch.object(runtime_context, "record_research_validation") as recorder:
+            passed, output = financial_research_guardrail(
+                financial_output(
+                    create_financial_result(),
+                    {"https://example.com/financials": risk_only},
+                )
             )
-        )
-        self.assertFalse(passed)
-        self.assertIn("URL was not collected", feedback)
+        self.assertTrue(passed, output)
+        cited = [
+            p
+            for c in output.pydantic.companies
+            for p in (c.F01, c.F03, c.F08)
+        ]
+        self.assertTrue(all(p.status != "AVAILABLE" and p.value is None for p in cited))
+        reasons = " ".join(i["reason"] for i in quarantine_issues(recorder))
+        self.assertIn("not visible to financial", reasons)
+        # Validation alone never publishes approval.
+        with self.assertRaises(RuntimeError):
+            get_validated_result("research_financials")
 
     def test_previous_onsemi_saved_failure(self):
-        root = Path(
-            "outputs/stock_picker/final_live_validation/20261212T144508364229Z_ca8a323066ae"
-        )
-        if not root.exists():
-            self.skipTest("Local historical artifacts are intentionally not committed")
-        data = json.loads((root / "execution_config.json").read_text(encoding="utf-8"))
-        initialize_research_context(data["research_inputs"])
-        from projects.stock_picker.models.company import CompanyDiscoveryResult
+        """Replay the sanitized 2026-12-12 run whose Financial cited onsemi.com.
 
+        That run collected no onsemi.com page, so the citation has no evidence
+        record at all: every value it supported is quarantined.
+        """
+        root = FIXTURES / "onsemi_uncollected_citation"
+        load = lambda name: json.loads((root / name).read_text(encoding="utf-8"))
+        initialize_research_context(load("research_inputs.json"))
         save_validated_result(
-            "find_trending_companies",
-            CompanyDiscoveryResult.model_validate_json(
-                (root / "01_discovery.json").read_text(encoding="utf-8")
-            ),
+            "find_trending_companies", migrate("discovery", load("01_discovery.json"))
         )
-        result = FinancialResearchResult.model_validate_json(
-            (root / "02_financial_research.json").read_text(encoding="utf-8")
-        )
-        passed, feedback = financial_research_guardrail(
-            TaskOutput(
-                description="Historical offline regression",
-                agent="financial",
-                raw=result.model_dump_json(),
+        financial = load("02_financial_research.json")
+        cited_url = financial["companies"][0]["sources"][0]["url"]
+        self.assertIn("onsemi.com", cited_url)
+        self.assertNotIn(cited_url, collected_urls())
+        with patch.object(runtime_context, "record_research_validation") as recorder:
+            passed, output = financial_research_guardrail(
+                financial_output(financial, {cited_url: "E99999"})
             )
+        self.assertTrue(passed, output)
+        company = output.pydantic.companies[0]
+        self.assertTrue(
+            all(getattr(company, f"F{i:02}").value is None for i in range(1, 12))
         )
-        self.assertFalse(passed)
-        self.assertIn("onsemi.com", feedback)
+        self.assertIn(
+            "Unknown collected evidence ID: E99999",
+            " ".join(i["reason"] for i in quarantine_issues(recorder)),
+        )

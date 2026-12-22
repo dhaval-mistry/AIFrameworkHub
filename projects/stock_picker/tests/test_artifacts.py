@@ -10,17 +10,19 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from contract_fixtures import migrate
 from crewai.tasks.task_output import TaskOutput
-from legacy_guardrails.company_discovery import (
-    company_discovery_guardrail,
-)
+from fixture_builders import create_company, create_result
 from test_execution import report_for
-from test_validation import create_company, create_result
 
 from projects.stock_picker.config import StockPickerSettings
+from projects.stock_picker.guardrails.company_discovery import (
+    company_discovery_guardrail,
+)
 from projects.stock_picker.runtime_context import (
     get_validated_result,
     initialize_research_context,
+    publish_task_result,
     research_execution_scope,
     save_validated_result,
 )
@@ -50,17 +52,6 @@ class TestArtifacts(unittest.TestCase):
         self.crew = SimpleNamespace(tasks=[], usage_metrics=None)
         self.enterContext(research_execution_scope())
         initialize_research_context(INPUTS)
-        from projects.stock_picker.runtime_context import record_collected_evidence
-
-        record_collected_evidence(
-            [
-                {
-                    "url": "https://example.com/company",
-                    "text": "Synthetic collected evidence",
-                }
-            ],
-            "discovery",
-        )
 
     def test_unique_directories_never_replace_previous_run(self):
         first = RunArtifacts(self.root, {}, INPUTS)
@@ -71,7 +62,15 @@ class TestArtifacts(unittest.TestCase):
             json.loads((first.path / "sentinel.json").read_text()), {"keep": True}
         )
 
-    def test_real_guardrail_acceptance_is_immediate_rejection_is_not_saved(self):
+    def discovery_output(self):
+        contract = migrate("discovery", create_result([create_company()]))
+        return TaskOutput(
+            description="Synthetic discovery",
+            agent="finder",
+            raw=contract.model_dump_json(),
+        )
+
+    def test_guardrail_validation_never_saves_publication_does(self):
         with execution_artifacts(
             self.crew, self.settings, WebSearchSettings(), INPUTS
         ) as store:
@@ -79,22 +78,22 @@ class TestArtifacts(unittest.TestCase):
                 description="Synthetic discovery", agent="finder", raw="Not JSON"
             )
             self.assertFalse(company_discovery_guardrail(invalid)[0])
-            self.assertFalse((store.path / "01_discovery.json").exists())
-            valid = TaskOutput(
-                description="Synthetic discovery",
-                agent="finder",
-                raw=create_result([create_company()]).model_dump_json(),
+            passed, output = copy_context().run(
+                company_discovery_guardrail, self.discovery_output()
             )
-            self.assertTrue(copy_context().run(company_discovery_guardrail, valid)[0])
+            self.assertTrue(passed, output)
+            # Passing the guardrail is not task completion: nothing is approved
+            # or written until the native task publishes its result.
+            self.assertFalse((store.path / "01_discovery.json").exists())
+            with self.assertRaises(RuntimeError):
+                get_validated_result("find_trending_companies")
+            publish_task_result("find_trending_companies", output.pydantic)
             self.assertEqual(
                 get_validated_result("find_trending_companies").companies[0].ticker,
                 "AAA",
             )
             saved = json.loads((store.path / "01_discovery.json").read_text())
-            self.assertEqual(
-                saved["companies"][0]["sources"][0]["evidence"],
-                "Company announced a new product.",
-            )
+            self.assertEqual(saved["companies"][0]["D02"]["value"], "AAA")
 
     def test_partial_failure_retains_approved_outputs_and_marks_missing_report(self):
         with (
@@ -172,15 +171,15 @@ class TestArtifacts(unittest.TestCase):
                 self.crew, self.settings, WebSearchSettings(), INPUTS
             ) as store,
         ):
-            output = TaskOutput(
-                description="Synthetic discovery",
-                agent="finder",
-                raw=create_result([create_company()]).model_dump_json(),
-            )
+            passed, output = company_discovery_guardrail(self.discovery_output())
+            self.assertTrue(passed, output)
+            # A write failure is recorded, not raised inside the worker, so it
+            # can never trigger a paid guardrail retry.
             with patch.object(
                 store, "write_json", side_effect=OSError("Synthetic disk failure")
             ):
-                self.assertTrue(company_discovery_guardrail(output)[0])
+                publish_task_result("find_trending_companies", output.pydantic)
+            # The native task-boundary callback stops before the next task.
             task.callback(output)
         self.assertIsNone(task.callback)
         summary = json.loads((store.path / "execution_summary.json").read_text())

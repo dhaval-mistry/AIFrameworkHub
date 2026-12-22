@@ -1,0 +1,84 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "news_days": 30,
+  "companies": [
+    {
+      "ticker": "INTC",
+      "M01": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "No industry outlook information found within the 30-day window ending 2026-12-12"
+      },
+      "M02": {
+        "status": "AVAILABLE",
+        "value": [
+          {
+            "title": "Microsoft and Intel deepen collaboration to deliver differentiated Azure infrastructure",
+            "event_date": "2026-11-18",
+            "summary": "Microsoft and Intel announced an expansion of their collaboration to advance select areas of Azure infrastructure for cloud and AI demand. Microsoft will use Intel's EMIB advanced packaging technology for Azure silicon, with multi-year Intel Xeon supply capacity including next-generation server CPUs.",
+            "evidence_ids": [
+              "E012"
+            ],
+            "date_reason": "Newsroom publication date 2026-11-18"
+          },
+          {
+            "title": "Intel at Supercomputing 2026",
+            "event_date": "2026-11-20",
+            "summary": "Intel demonstrated open, heterogeneous computing at Supercomputing 2026, highlighting technologies including Intel GPU D270 for HPC and AI applications.",
+            "evidence_ids": [
+              "E014"
+            ],
+            "date_reason": "Newsroom publication date 2026-11-20"
+          },
+          {
+            "title": "Intel Corporation to Participate in Upcoming Investor Conferences",
+            "event_date": "2026-11-23",
+            "summary": "Intel announced company executives will participate in investor events including UBS Global Technology and AI Conference in December 2026 to discuss business and strategy.",
+            "evidence_ids": [
+              "E016"
+            ],
+            "date_reason": "Newsroom publication date 2026-11-23"
+          }
+        ],
+        "evidence_ids": [
+          "E012",
+          "E014",
+          "E016"
+        ],
+        "reason": null
+      },
+      "M03": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "No competitive positioning information found within the 30-day window ending 2026-12-12"
+      },
+      "M04": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "No major competitors information found within the 30-day window ending 2026-12-12"
+      },
+      "M05": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "No competitive advantages information found within the 30-day window ending 2026-12-12"
+      },
+      "M06": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "No growth opportunities information found within the 30-day window ending 2026-12-12"
+      },
+      "M07": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "No market sentiment information found within the 30-day window ending 2026-12-12"
+      }
+    }
+  ]
+}

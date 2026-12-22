@@ -1,0 +1,187 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "companies": [
+    {
+      "ticker": "INTC",
+      "F01": {
+        "status": "AVAILABLE",
+        "value": 16513.0,
+        "evidence_ids": [
+          "E017",
+          "E018",
+          "E019"
+        ],
+        "reason": null,
+        "period_start": "2026-07-04",
+        "period_end": "2026-09-26",
+        "period_type": "quarter",
+        "publication_date": "2026-10-29",
+        "currency": "USD",
+        "unit": "millions",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F02": {
+        "status": "AVAILABLE",
+        "value": 21.0,
+        "evidence_ids": [
+          "E017",
+          "E018",
+          "E019"
+        ],
+        "reason": null,
+        "period_start": "2026-07-04",
+        "period_end": "2026-09-26",
+        "period_type": "quarter",
+        "publication_date": "2026-10-29",
+        "currency": "USD",
+        "unit": "percent",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F03": {
+        "status": "AVAILABLE",
+        "value": 3320.0,
+        "evidence_ids": [
+          "E017",
+          "E018",
+          "E019"
+        ],
+        "reason": null,
+        "period_start": "2026-07-04",
+        "period_end": "2026-09-26",
+        "period_type": "quarter",
+        "publication_date": "2026-10-29",
+        "currency": "USD",
+        "unit": "millions",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F04": {
+        "status": "AVAILABLE",
+        "value": 43.0,
+        "evidence_ids": [
+          "E017",
+          "E018",
+          "E019"
+        ],
+        "reason": null,
+        "period_start": "2026-07-04",
+        "period_end": "2026-09-26",
+        "period_type": "quarter",
+        "publication_date": "2026-10-29",
+        "currency": "USD",
+        "unit": "percent",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F05": {
+        "status": "AVAILABLE",
+        "value": 15.3,
+        "evidence_ids": [
+          "E017",
+          "E018",
+          "E019"
+        ],
+        "reason": null,
+        "period_start": "2026-07-04",
+        "period_end": "2026-09-26",
+        "period_type": "quarter",
+        "publication_date": "2026-10-29",
+        "currency": "USD",
+        "unit": "percent",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F06": {
+        "status": "AVAILABLE",
+        "value": 50010.0,
+        "evidence_ids": [
+          "E022"
+        ],
+        "reason": null,
+        "period_start": null,
+        "period_end": "2026-09-26",
+        "period_type": "instant",
+        "publication_date": "2026-11-16",
+        "currency": "USD",
+        "unit": "millions",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F07": {
+        "status": "AVAILABLE",
+        "value": 54000.0,
+        "evidence_ids": [
+          "E022"
+        ],
+        "reason": null,
+        "period_start": null,
+        "period_end": "2026-09-26",
+        "period_type": "instant",
+        "publication_date": "2026-11-16",
+        "currency": "USD",
+        "unit": "millions",
+        "basis": "GAAP",
+        "measure": "reported"
+      },
+      "F08": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Free cash flow data not available in GAAP basis for Q3 2026 period",
+        "period_start": null,
+        "period_end": null,
+        "period_type": null,
+        "publication_date": null,
+        "currency": null,
+        "unit": null,
+        "basis": null,
+        "measure": null
+      },
+      "F09": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "GAAP EPS data not available for Q3 2026 period",
+        "period_start": null,
+        "period_end": null,
+        "period_type": null,
+        "publication_date": null,
+        "currency": null,
+        "unit": null,
+        "basis": null,
+        "measure": null
+      },
+      "F10": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Trailing P/E ratio data not available for Q3 2026 period",
+        "period_start": null,
+        "period_end": null,
+        "period_type": null,
+        "publication_date": null,
+        "currency": null,
+        "unit": null,
+        "basis": null,
+        "measure": null
+      },
+      "F11": {
+        "status": "UNAVAILABLE",
+        "value": null,
+        "evidence_ids": [],
+        "reason": "Forward P/E ratio data not available for Q3 2026 period",
+        "period_start": null,
+        "period_end": null,
+        "period_type": null,
+        "publication_date": null,
+        "currency": null,
+        "unit": null,
+        "basis": null,
+        "measure": null
+      }
+    }
+  ]
+}

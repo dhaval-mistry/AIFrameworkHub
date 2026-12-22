@@ -35,12 +35,11 @@ from projects.stock_picker.runtime_context import (
 )
 from projects.stock_picker.services.artifacts import EVENT_TYPES, RunArtifacts
 from projects.stock_picker.services.research_contracts import validate_research
-from shared.environment import REPOSITORY_ROOT
 
-SAVED = (
-    REPOSITORY_ROOT
-    / "outputs/stock_picker/contract_live_validation/20261213T033004062790Z_40f27730ea4c"
-)
+# Trimmed, sanitized copy of the 2026-12-13 Intel run whose ranking failed
+# native schema validation. Fingerprints prove the replay never edits it.
+SAVED = Path(__file__).parent / "fixtures" / "intel_qualitative_schema"
+SOURCE_RUN = "20261213T033004062790Z_40f27730ea4c"
 
 
 def fingerprints():
@@ -62,7 +61,7 @@ def replay_intel(directory, both_unknown=False):
     sdk_hash = hashlib.sha256(sdk.read_bytes()).hexdigest()
     load = lambda n: json.loads((SAVED / n).read_text(encoding="utf-8"))
     original_financial = load("02_financial_research.json")
-    inputs = load("execution_config.json")["research_inputs"]
+    inputs = load("research_inputs.json")
     with (
         research_execution_scope(),
         patch.dict("os.environ", {"STOCK_PICKER_MINIMUM_SCORING_COVERAGE": "60"}),
@@ -76,7 +75,7 @@ def replay_intel(directory, both_unknown=False):
                 ],
                 "execution": {"minimum_scoring_coverage": 60},
                 "offline_fixture": True,
-                "research_source": SAVED.name,
+                "research_source": SOURCE_RUN,
             },
             inputs,
         )
@@ -175,14 +174,8 @@ def replay_intel(directory, both_unknown=False):
             store.write_json(
                 "original_live_failure_context.json",
                 {
-                    "source_run": SAVED.name,
-                    "failed_events": [
-                        json.loads(line)
-                        for line in (SAVED / "native_diagnostics.jsonl")
-                        .read_text(encoding="utf-8")
-                        .splitlines()
-                        if json.loads(line)["type"] == "llm_call_failed"
-                    ],
+                    "source_run": SOURCE_RUN,
+                    "failed_events": load("llm_call_failures.json"),
                     "original_schema": load("ranking_analysis_schema.json"),
                 },
             )
@@ -368,9 +361,6 @@ def replay_intel(directory, both_unknown=False):
 
 
 class TestIntelNativeReplay(unittest.TestCase):
-    @unittest.skipUnless(
-        SAVED.exists(), "Owner saved live artifacts are intentionally not committed"
-    )
     def test_native_replay_reaches_scoring_and_report_with_corrected_copy(self):
         with tempfile.TemporaryDirectory() as directory:
             run, result = replay_intel(directory)
@@ -384,9 +374,6 @@ class TestIntelNativeReplay(unittest.TestCase):
             )
             self.assertTrue((run / "06_final_report.md").exists())
 
-    @unittest.skipUnless(
-        SAVED.exists(), "Owner saved live artifacts are intentionally not committed"
-    )
     def test_all_unscorable_still_produces_final_report(self):
         with tempfile.TemporaryDirectory() as directory:
             run, result = replay_intel(directory, both_unknown=True)

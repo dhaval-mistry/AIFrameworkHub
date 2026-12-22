@@ -86,7 +86,6 @@ class TestConfiguration(unittest.TestCase):
     def test_effective_manager_specialists_tasks_and_search_schema(self):
         module = ModuleType("llm_config")
         module.specialist_llm = fixtures.NeverCalledLLM(model="offline")
-        module.manager_llm = fixtures.NeverCalledLLM(model="offline")
         with (
             patch.dict(sys.modules, {"llm_config": module}),
             patch.dict(

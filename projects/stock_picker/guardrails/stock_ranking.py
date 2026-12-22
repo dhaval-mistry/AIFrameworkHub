@@ -1,4 +1,6 @@
-"""Active closed-contract guardrail. Historical v1 adapters live only in tests."""
+"""Ranking: the LLM supplies two qualitative judgments per company; Python
+scores them with the approved research and returns the authoritative result.
+"""
 
 from projects.stock_picker.runtime_context import (
     get_validated_result,

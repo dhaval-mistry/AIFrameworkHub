@@ -1,0 +1,65 @@
+{
+  "research_date": "2026-12-12",
+  "industry": "Semiconductors",
+  "companies": [
+    {
+      "company_name": "ON Semiconductor Corporation",
+      "ticker": "ON",
+      "fiscal_period": "Q3 FY2026",
+      "period_end_date": "2026-09-30",
+      "publication_date": "2026-11-02",
+      "currency": "USD",
+      "revenue_millions": 1720.0,
+      "revenue_growth_yoy_pct": 11.0,
+      "net_income_millions": 354.0,
+      "gross_margin_pct": 41.2,
+      "operating_margin_pct": 23.0,
+      "earnings_per_share": 0.9,
+      "total_debt_millions": null,
+      "cash_and_equivalents_millions": 4400.0,
+      "free_cash_flow_millions": 489.0,
+      "pe_ratio": null,
+      "forward_pe_ratio": null,
+      "valuation_date": "2026-12-12",
+      "financial_strengths": [
+        "Strong revenue growth of 11% YoY in Q3 2026",
+        "Healthy non-GAAP gross margin at 41.2%",
+        "Solid non-GAAP operating margin of 23%",
+        "Robust cash position of $4.4 billion",
+        "Positive free cash flow generation of $489 million",
+        "Strong non-GAAP net income of $354 million",
+        "Earnings per share of $0.90 (non-GAAP)"
+      ],
+      "financial_weaknesses": [
+        "Total debt information not available in current sources",
+        "Current P/E and forward P/E ratios not available",
+        "Limited balance sheet data for comprehensive analysis"
+      ],
+      "sources": [
+        {
+          "title": "ON Semiconductor Reports Third Quarter 2026 Results",
+          "url": "https://www.onsemi.com/company/news-media/press-releases",
+          "published_date": "2026-11-02",
+          "published_timestamp": "2026-11-02T08:00:00Z",
+          "evidence": "Revenue of $1.72 billion, up 11% year-over-year. GAAP gross margin 41.4%, non-GAAP gross margin 41.2%. GAAP operating margin 22%, non-GAAP operating margin 23%. GAAP net income $314 million, non-GAAP net income $354 million. GAAP diluted EPS $0.79, non-GAAP diluted EPS $0.90. Free cash flow $489 million. Cash and cash equivalents approximately $4.4 billion."
+        }
+      ],
+      "limitations": [
+        "Balance sheet items (total debt) not available in the earnings release",
+        "Current market valuation metrics (P/E ratio, forward P/E ratio) as of December 2026 not available",
+        "Comprehensive income statement with expense breakdown not provided",
+        "Cannot verify the expense growth vs. revenue growth comparison (57% vs. 103%) as Q3 2026 shows 11% revenue growth",
+        "Limited to Q3 2026 data only - annual data not available",
+        "Search budget exhausted, cannot obtain missing valuation metrics"
+      ]
+    }
+  ],
+  "limitations": [
+    "Limited financial data availability from Q3 2026 earnings release only",
+    "Missing comprehensive balance sheet information including total debt",
+    "No current market valuation metrics as of December 2026",
+    "Cannot perform complete expense growth analysis without detailed income statement data",
+    "The expense growth comparison (57% vs. 103%) cannot be verified with available Q3 2026 data showing 11% revenue growth",
+    "Research limited to single source due to search budget constraints"
+  ]
+}

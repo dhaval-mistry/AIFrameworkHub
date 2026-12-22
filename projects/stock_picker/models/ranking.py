@@ -1,6 +1,5 @@
 """Structured output models for stock scoring and ranking."""
 
-from datetime import date
 
 from pydantic import (
     BaseModel,
@@ -75,24 +74,6 @@ class RankedCompany(BaseModel):
     qualitative_assessment: CompanyQualitativeAssessment | None = None
 
 
-class StockRankingResult(BaseModel):
-    """Ranking results for the evaluated companies."""
-
-    research_date: date
-    industry: str
-    risk_tolerance: str
-    investment_horizon: str
-
-    companies: list[RankedCompany]
-
-    methodology: str
-
-    # Match the scoring tool's structure so exclusion reasons are checkable.
-    excluded_companies: dict[str, list[str]] = Field(default_factory=dict)
-
-    limitations: list[str] = Field(default_factory=list)
-
-
 class QuantitativeAssessment(BaseModel):
     """Unavailable category scores stay null, with explicit reasons."""
 
@@ -102,15 +83,6 @@ class QuantitativeAssessment(BaseModel):
     explanations: dict[str, str] = Field(default_factory=dict)
     limitations: list[str] = Field(default_factory=list)
     exclusion_reasons: list[str] = Field(default_factory=list)
-
-
-class HybridScoringResult(BaseModel):
-    """Authoritative tool output, including every unranked research candidate."""
-
-    companies: list[RankedCompany]
-    excluded_companies: dict[str, list[str]] = Field(default_factory=dict)
-    methodology: str
-    rules: dict[str, float | int]
 
 
 class QualitativeJudgment(StrictContract):

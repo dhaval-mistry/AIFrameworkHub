@@ -1,19 +1,18 @@
 """Publication/calendar boundary checks using synthetic evidence only."""
 
-import json
 import os
 import unittest
 from datetime import date, datetime
 from unittest.mock import patch
 
-import test_financial_guardrail as financial_fixtures
+from contract_fixtures import migrate
 from crewai.tasks.task_output import TaskOutput
-from legacy_guardrails.company_discovery import (
+from fixture_builders import create_company, create_financials, create_result
+from pydantic import ValidationError
+
+from projects.stock_picker.guardrails.company_discovery import (
     company_discovery_guardrail,
 )
-from pydantic import ValidationError
-from test_validation import create_company, create_result
-
 from projects.stock_picker.models.common import ResearchSource
 from projects.stock_picker.models.financial import CompanyFinancials
 from projects.stock_picker.runtime_context import (
@@ -96,24 +95,25 @@ class TestResearchDates(unittest.TestCase):
                     "investment_horizon": "Long",
                 }
             )
-            from projects.stock_picker.runtime_context import record_collected_evidence
-
-            record_collected_evidence(
-                [{"url": "https://example.com/company", "text": "Collected source"}]
-            )
-            for value, expected in (
+            for n, (value, expected) in enumerate((
                 ("2026-12-09T00:27:00+00:00", True),
                 ("2026-12-09T00:00:00+00:00", True),
                 ("2026-12-09T08:00:00Z", False),
                 ("2026-12-09", False),
-            ):
+            )):
                 payload = create_result([create_company()]).model_dump(mode="json")
                 payload["research_date"] = "2026-12-08"
-                payload["companies"][0]["sources"][0]["published_date"] = value
+                source = payload["companies"][0]["sources"][0]
+                source["published_date"] = value
+                # Evidence records are de-duplicated by URL, so isolate cases.
+                source["url"] = f"https://example.com/company/{n}"
+                # The collected record keeps the provider's instant; the
+                # guardrail converts it to the research-timezone calendar day.
+                contract = migrate("discovery", payload)
                 output = TaskOutput(
                     description="Synthetic discovery",
                     agent="finder",
-                    raw=json.dumps(payload),
+                    raw=contract.model_dump_json(),
                 )
                 with self.subTest(value=value):
                     passed, feedback = company_discovery_guardrail(output)
@@ -122,11 +122,7 @@ class TestResearchDates(unittest.TestCase):
                         self.assertIn("future-dated source", feedback)
 
     def test_financial_publication_instant_uses_same_calendar(self):
-        payload = (
-            financial_fixtures.TestFinancialResearchGuardrail()
-            .create_financials("AAA")
-            .model_dump(mode="json")
-        )
+        payload = create_financials("AAA").model_dump(mode="json")
         payload["publication_date"] = "2026-12-09T00:27:00Z"
         financials = CompanyFinancials.model_validate(payload)
         self.assertEqual(financials.publication_date, date(2026, 12, 8))

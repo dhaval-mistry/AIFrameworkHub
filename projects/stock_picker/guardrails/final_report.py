@@ -1,4 +1,6 @@
-"""Active closed-contract guardrail. Historical v1 adapters live only in tests."""
+"""Report: the LLM writes commentary only; Python assembles the report from
+approved research and ranking, so the narrative cannot change scores.
+"""
 
 from projects.stock_picker.runtime_context import (
     get_research_context,

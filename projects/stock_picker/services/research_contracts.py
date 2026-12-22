@@ -14,13 +14,6 @@ from projects.stock_picker.runtime_context import (
 )
 from shared.dates import publication_date
 
-TASKS = {
-    "discovery": "find_trending_companies",
-    "financial": "research_financials",
-    "market": "analyze_market",
-    "risk": "evaluate_risks",
-}
-
 
 def validate_company_scope(expected, received, stage, *, subset=False):
     """Check company identities only; keep other business rules unchanged.
@@ -42,6 +35,7 @@ def validate_company_scope(expected, received, stage, *, subset=False):
 
 
 def evidence_ids(value, available_only=False):
+    """Collect every evidence ID cited anywhere inside a contract model."""
     if isinstance(value, BaseModel):
         if available_only and hasattr(value, "status") and value.status != "AVAILABLE":
             return set()
@@ -55,6 +49,7 @@ def evidence_ids(value, available_only=False):
 
 
 def parameters(company):
+    """Map fixed parameter names (D01, F01, M01, R01...) to their values."""
     return {
         name: getattr(company, name)
         for name in type(company).model_fields
@@ -63,6 +58,7 @@ def parameters(company):
 
 
 def missing_information(research):
+    """Describe every parameter that is not AVAILABLE, for report limitations."""
     return [
         f"{c.ticker} {key}: {p.status}: {p.reason}"
         for c in research.companies
@@ -72,6 +68,16 @@ def missing_information(research):
 
 
 def validate_research(result, stage, *, recover=False):
+    """Apply business rules that a parsed Pydantic contract cannot prove.
+
+    Checks the research date, industry and exact company scope, then each
+    parameter's evidence: the ID must have been collected by this stage (or be
+    visible through approved Discovery) and must not be future-dated.
+
+    With ``recover=True`` an invalid non-Discovery parameter is quarantined:
+    it becomes an unknown value with a reason, and the original is kept only
+    in diagnostics. Unknown is never treated as zero or as approved evidence.
+    """
     context = get_research_context()
     if (
         result.research_date != context.current_date

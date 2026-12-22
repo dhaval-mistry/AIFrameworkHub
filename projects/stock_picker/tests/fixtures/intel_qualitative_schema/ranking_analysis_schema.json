@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "QualitativeJudgment": {
+      "additionalProperties": false,
+      "properties": {
+        "ticker": {
+          "title": "Ticker",
+          "type": "string"
+        },
+        "competitive_advantage": {
+          "$ref": "#/$defs/ResearchParameter_Annotated_float__Strict_strict_True___"
+        },
+        "risk_profile": {
+          "$ref": "#/$defs/ResearchParameter_Annotated_float__Strict_strict_True___"
+        }
+      },
+      "required": [
+        "ticker",
+        "competitive_advantage",
+        "risk_profile"
+      ],
+      "title": "QualitativeJudgment",
+      "type": "object"
+    },
+    "ResearchParameter_Annotated_float__Strict_strict_True___": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "AVAILABLE",
+            "UNAVAILABLE",
+            "UNVERIFIED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "status",
+        "value",
+        "evidence_ids",
+        "reason"
+      ],
+      "title": "ResearchParameter[Annotated[float, Strict(strict=True)]]",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "companies": {
+      "items": {
+        "$ref": "#/$defs/QualitativeJudgment"
+      },
+      "title": "Companies",
+      "type": "array"
+    },
+    "analysis": {
+      "minLength": 1,
+      "title": "Analysis",
+      "type": "string"
+    }
+  },
+  "required": [
+    "companies",
+    "analysis"
+  ],
+  "title": "RankingAnalysis",
+  "type": "object"
+}

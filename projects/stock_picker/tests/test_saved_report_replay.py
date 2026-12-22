@@ -1,4 +1,8 @@
-"""Replay the saved NVIDIA failure without trusting its inconsistent financials."""
+"""Replay the saved NVIDIA failure without trusting its inconsistent financials.
+
+The 2026-12-12 live report dropped required limitations. The fixture is a
+trimmed, sanitized copy of that run (see ``fixtures/nvidia_report_limitations``).
+"""
 
 import json
 import tempfile
@@ -26,13 +30,20 @@ from projects.stock_picker.runtime_context import (
 from projects.stock_picker.services.artifacts import RunArtifacts
 from projects.stock_picker.services.contract_scoring import score_research
 from projects.stock_picker.services.research_contracts import validate_research
-from projects.stock_picker.services.validation import _validate_limitations
-from shared.environment import REPOSITORY_ROOT
 
-SAVED = (
-    REPOSITORY_ROOT
-    / "outputs/stock_picker/hybrid_live_validation/20261212T181122059266Z_a9e37f978e12"
-)
+SAVED = Path(__file__).parent / "fixtures" / "nvidia_report_limitations"
+SOURCE_RUN = "20261212T181122059266Z_a9e37f978e12"
+
+
+def missing_limitations(actual, expected):
+    """Required caveats absent from ``actual``, ignoring case and whitespace."""
+
+    def text(value):
+        return " ".join(value.split()).casefold()
+
+    return sorted(
+        {text(x) for x in expected if x.strip()} - {text(x) for x in actual if x.strip()}
+    )
 
 
 def replay_saved(directory):
@@ -46,13 +57,11 @@ def replay_saved(directory):
             ]
         )
     )
-    attempts = load("rejected_task_outputs.json")
-    last = [x for x in attempts if x["task"] == "generate_final_report"][-1]
+    last = load("rejected_final_report.json")
     before = json.loads(last["output"])
-    assert _validate_limitations(
-        before["research_limitations"], caveats, "Report research_limitations"
-    )
-    inputs = load("execution_config.json")["research_inputs"]
+    # The historical LLM report really did omit required caveats.
+    assert missing_limitations(before["research_limitations"], caveats)
+    inputs = load("research_inputs.json")
     with research_execution_scope():
         initialize_research_context(inputs)
         store = RunArtifacts(
@@ -146,9 +155,8 @@ def replay_saved(directory):
             from projects.stock_picker.runtime_context import publish_task_result
             publish_task_result("generate_final_report", feedback.pydantic)
             report = get_validated_result("generate_final_report")
-            assert not _validate_limitations(
-                report.research_limitations, caveats, "Report research_limitations"
-            )
+            # The Python-assembled report now preserves every caveat.
+            assert not missing_limitations(report.research_limitations, caveats)
             assert all(
                 getattr(research[1].companies[0], f"F{i:02}").value is None
                 for i in range(1, 12)
@@ -168,15 +176,13 @@ def replay_saved(directory):
             store.write_json(
                 "historical_report_failure.json",
                 {
-                    "source_run": SAVED.name,
+                    "source_run": SOURCE_RUN,
                     "status": "HISTORICAL REJECTED OUTPUT; not current approved research",
                     "required_limitations": caveats,
                     "unapproved_report": before,
                     "original_guardrail_error": last["guardrail_error"],
-                    "reproduced_validation_error": _validate_limitations(
-                        before["research_limitations"],
-                        caveats,
-                        "Report research_limitations",
+                    "reproduced_missing_limitations": missing_limitations(
+                        before["research_limitations"], caveats
                     ),
                 },
             )
@@ -188,9 +194,6 @@ def replay_saved(directory):
 
 
 class TestSavedReportReplay(unittest.TestCase):
-    @unittest.skipUnless(
-        SAVED.exists(), "Owner historical artifacts are intentionally not committed"
-    )
     def test_saved_45_limitations_failure_fixed_without_model_call(self):
         with tempfile.TemporaryDirectory() as directory:
             run, result = replay_saved(directory)

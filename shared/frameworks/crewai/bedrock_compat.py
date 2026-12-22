@@ -54,6 +54,16 @@ class CompatibleBedrockLLM(BedrockCompletion):
         return super().supports_stop_words()
 
     def call(self, *args, **kwargs):
+        """Run native CrewAI Bedrock ``call`` and tidy only final research JSON.
+
+        Tool calls (for example, web search) are dispatched by native CrewAI
+        inside ``super().call``; this override does not invoke tools. After the
+        call, a final Discovery/Financial/Market/Risk answer wrapped in prose
+        or a code fence is reduced to its single JSON object. Ambiguous text
+        raises so native agent retries apply; no extra LLM conversion is made.
+        Provider errors are recorded so a failed final narrative can be told
+        apart from an application bug.
+        """
         try:
             response = super().call(*args, **kwargs)
         except Exception as exc:
