@@ -1,6 +1,8 @@
 """Synchronous application boundary shared by the CLI and future Gradio UI."""
 
+from collections.abc import Callable
 from contextlib import ExitStack
+from pathlib import Path
 
 from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.report import AssembledReport, NoCompaniesFoundReport
@@ -24,6 +26,7 @@ from .execution_output import execution_output
 
 def execute_stock_picker(
     inputs: dict | None = None,
+    on_started: Callable[[Path], None] | None = None,
 ) -> AssembledReport | NoCompaniesFoundReport:
     """Run a fresh crew; return approved research or a Python no-company status.
 
@@ -40,6 +43,12 @@ def execute_stock_picker(
       is assembled from the approved ranking and labeled as a fallback.
     - Any other failure raises after research workers are drained; approved
       artifacts already written stay in the run directory.
+
+    ``on_started`` is optional and the CLI leaves it out. When outputs are
+    saved, it receives the new run folder before any AWS request, so a UI can
+    follow that run's own files (events.jsonl, execution_summary.json) while
+    this call is still working. It is only told the folder; it cannot change
+    the run.
     """
     with research_execution_scope(), ExitStack() as budget_scope:
         load_environment()
@@ -73,6 +82,8 @@ def execute_stock_picker(
             execution_output(crew, settings, search_settings, prepared_inputs),
             drain_research_tasks(),
         ):
+            if on_started is not None and store is not None:
+                on_started(store.path)
             # The configured crew always uses AWS Web Search; its credential
             # chain must be valid even when a non-AWS LLM is selected.
             print("[stock-picker] AWS authentication preflight", flush=True)

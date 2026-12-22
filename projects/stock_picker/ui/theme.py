@@ -111,11 +111,9 @@ body:has(.sp-room) footer, body:has(.sp-room) .nav-holder {{ display: none !impo
 }}
 .sp-room .sp-confirm .block {{ background: transparent !important; }}
 .sp-room .sp-confirm p {{ margin: 0; font-size: 16px; }}
-.sp-room .sp-confirm .sp-pending p {{ font-size: 15px; }}
+.sp-room .sp-confirm-inputs p {{ font-size: 15px; color: {SECONDARY_TEXT}; }}
 .sp-room .sp-confirm-actions {{ gap: 10px !important; flex-wrap: wrap; }}
 .sp-room .sp-confirm-actions button {{ min-height: 48px; padding: 0 20px; font-weight: 600; flex: none !important; min-width: 0 !important; }}
-.sp-room .sp-confirm-actions button:disabled {{ opacity: 0.55; cursor: not-allowed; }}
-.sp-room .sp-pending {{ font-size: 15px; color: {SECONDARY_TEXT}; }}
 
 /* "How it works": the four stages, joined by a thin line. */
 .sp-room .sp-aside {{ padding: 30px 6px !important; }}
@@ -147,11 +145,136 @@ body:has(.sp-room) footer, body:has(.sp-room) .nav-holder {{ display: none !impo
 .sp-room .sp-disclaimer, .sp-room .sp-error {{ overflow: visible !important; }}
 .sp-room .sp-disclaimer p {{ margin: 0; font-size: 15px; color: {SECONDARY_TEXT}; }}
 
+/* Run view: inputs strip, two collapsible sections, then results. */
+.sp-room .sp-run {{ gap: 20px !important; }}
+.sp-room .sp-strip {{
+  display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
+}}
+.sp-room .sp-chips {{ display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }}
+.sp-room .sp-chips li {{
+  margin: 0; padding: 6px 12px; border-radius: 999px; background: #FFFFFF; font-size: 14px; font-weight: 500;
+}}
+.sp-room .sp-counts {{
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0;
+  font-size: 14px; color: {SECONDARY_TEXT}; font-variant-numeric: tabular-nums;
+}}
+/* Gradio accordions: white cards whose label carries the collapsed summary. */
+.sp-room .sp-section {{
+  background: #FFFFFF !important; border: 0 !important; border-radius: 20px !important;
+  padding: 8px 24px !important; box-shadow: none !important;
+}}
+.sp-room .sp-section > button.label-wrap {{
+  min-height: 52px; width: 100%; align-items: center; justify-content: space-between; gap: 12px;
+  font-weight: 600; font-size: 16px; color: {TEXT}; text-align: left;
+}}
+.sp-room .sp-section > button.label-wrap:focus-visible {{ outline: 3px solid #818CF8; outline-offset: 2px; }}
+.sp-room .sp-section > button.label-wrap span:first-child {{ overflow-wrap: anywhere; }}
+
+/* The workflow board: four columns, the middle one in a dashed frame. */
+.sp-room .sp-board {{
+  margin: 4px 0 16px; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: center;
+}}
+.sp-room .sp-col {{ margin: 0; padding: 0; min-width: 0; }}
+.sp-room .sp-board .sp-parallel-steps {{ gap: 10px; }}
+.sp-room .sp-node {{
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center;
+  padding: 14px; border-radius: 16px; border: 1.5px solid {TABLE_LINE}; background: #FFFFFF;
+}}
+.sp-room .sp-node .sp-pill {{ grid-column: 2; justify-self: start; }}
+.sp-room .sp-node-text {{ display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }}
+.sp-room .sp-node-text strong {{ font-size: 16px; }}
+.sp-room .sp-node-text > span {{ font-size: 14px; color: {SECONDARY_TEXT}; }}
+.sp-room .sp-node-text .sp-node-meta {{ font-size: 13px; }}
+.sp-room .sp-node.is-waiting .sp-step-icon {{ background: #A3ADC2; }}
+.sp-room .sp-node.is-working {{ border-color: var(--accent); background: #F3F6FF; }}
+.sp-room .sp-node.is-done {{ border-color: var(--accent); }}
+.sp-room .sp-node.is-failed, .sp-room .sp-node.is-stopped {{ border-color: #B42318; background: {ERROR_BACKGROUND}; }}
+.sp-room .sp-node.is-factual {{ border-color: #B54708; background: {NOTICE_BACKGROUND}; }}
+.sp-room .sp-node.is-skipped {{ border-style: dashed; opacity: .7; }}
+.sp-room .sp-pill {{
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; background: #EEF1F7; color: {SECONDARY_TEXT}; white-space: nowrap;
+}}
+.sp-room .sp-pill.is-working {{ background: #DBE6FF; color: #1D4ED8; }}
+.sp-room .sp-pill.is-working::before {{
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+  animation: sp-pulse 1.2s ease-in-out infinite;
+}}
+.sp-room .sp-pill.is-done {{ background: #DCFCE7; color: #166534; }}
+.sp-room .sp-pill.is-failed, .sp-room .sp-pill.is-stopped {{ background: #FECDCA; color: #912018; }}
+.sp-room .sp-pill.is-factual {{ background: #FEF0C7; color: #93370D; }}
+@keyframes sp-pulse {{ 50% {{ opacity: .3; }} }}
+
+/* Commentary: newest first, a coloured dot per agent. */
+.sp-room .sp-feed {{
+  margin: 4px 0 16px; padding: 0; list-style: none; max-height: 340px; overflow-y: auto;
+}}
+.sp-room .sp-feed li {{
+  display: grid; grid-template-columns: 10px 48px minmax(0, 170px) minmax(0, 1fr); gap: 10px; align-items: baseline;
+  padding: 8px 0; border-bottom: 1px solid {TABLE_LINE}; font-size: 15px; line-height: 1.45;
+}}
+.sp-room .sp-feed li:last-child {{ border-bottom: 0; }}
+.sp-room .sp-dot {{ width: 10px; height: 10px; border-radius: 50%; background: var(--accent); align-self: center; }}
+.sp-room .sp-feed time {{ color: {SECONDARY_TEXT}; font-variant-numeric: tabular-nums; }}
+.sp-room .sp-who {{ font-weight: 600; color: var(--accent); }}
+.sp-room .sp-muted {{ color: {SECONDARY_TEXT}; font-size: 15px; }}
+
+/* Results: white cards, a notice card for the factual report, an error card. */
+.sp-room .sp-result {{ display: block; margin: 0 0 20px; line-height: 1.55; font-size: 16px; }}
+.sp-room .sp-result h2 {{ margin: 0 0 10px; font-size: 22px; font-weight: 700; }}
+.sp-room .sp-result h3 {{ margin: 18px 0 8px; font-size: 17px; }}
+.sp-room .sp-result h4 {{ margin: 14px 0 6px; font-size: 15px; color: {SECONDARY_TEXT}; }}
+.sp-room .sp-result p {{ margin: 0 0 10px; }}
+.sp-room .sp-notice {{ background: {NOTICE_BACKGROUND}; }}
+.sp-room .sp-failed {{ background: {ERROR_BACKGROUND}; }}
+.sp-room .sp-result-head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }}
+.sp-room .sp-result-head span {{ color: {SECONDARY_TEXT}; font-size: 15px; }}
+/* Wide tables scroll inside their card, never the whole page. */
+.sp-room .sp-table-wrap {{ overflow-x: auto; margin: 8px 0 12px; }}
+.sp-room .sp-scores {{ width: 100%; min-width: 720px; border-collapse: collapse; font-size: 15px; }}
+/* Gradio's prose styles draw a grid on every table; these use row lines only. */
+.sp-room .sp-scores, .sp-room .sp-facts, .sp-room .sp-scores tr, .sp-room .sp-facts tr,
+.sp-room .sp-scores th, .sp-room .sp-scores td,
+.sp-room .sp-facts th, .sp-room .sp-facts td {{ border: 0 !important; background: transparent !important; }}
+.sp-room .sp-scores th, .sp-room .sp-scores td {{
+  padding: 12px; border-bottom: 1px solid {TABLE_LINE} !important; text-align: right; font-variant-numeric: tabular-nums;
+}}
+.sp-room .sp-scores th:first-child {{ text-align: left; min-width: 200px; }}
+.sp-room .sp-scores thead th {{ font-weight: 600; color: {SECONDARY_TEXT}; }}
+.sp-room .sp-score {{ font-weight: 700; color: {BLUE}; font-size: 18px; }}
+.sp-room .sp-unscored {{ font-weight: 600; }}
+.sp-room .sp-more details {{ border-bottom: 1px solid {TABLE_LINE}; }}
+.sp-room .sp-more details:last-child {{ border-bottom: 0; }}
+.sp-room .sp-more summary {{ cursor: pointer; padding: 16px 0; font-weight: 600; min-height: 24px; }}
+.sp-room .sp-more summary:focus-visible {{ outline: 3px solid #818CF8; outline-offset: 2px; }}
+.sp-room .sp-more details > div {{ padding: 0 0 16px; overflow-wrap: anywhere; }}
+.sp-room .sp-facts {{ width: 100%; border-collapse: collapse; font-size: 15px; }}
+.sp-room .sp-facts th, .sp-room .sp-facts td {{ padding: 8px 10px 8px 0; border-bottom: 1px solid {TABLE_LINE} !important; text-align: left; vertical-align: top; }}
+.sp-room .sp-facts th {{ width: 34%; font-weight: 600; }}
+.sp-room .sp-facts ul, .sp-room .sp-result ul {{ margin: 0; padding-left: 20px; }}
+.sp-room .sp-sources {{ padding-left: 22px; }}
+.sp-room .sp-sources li {{ margin-bottom: 6px; overflow-wrap: anywhere; }}
+.sp-room .sp-actions {{ gap: 12px !important; flex-wrap: wrap; }}
+.sp-room .sp-actions button, .sp-room .sp-actions a {{ min-height: 48px; font-weight: 600; flex: none !important; min-width: 0 !important; padding: 0 22px; }}
+.sp-room .sp-run .sp-leave p {{ margin: 0; }}
+
+@media (max-width: 900px) {{
+  .sp-room .sp-board {{ grid-template-columns: minmax(0, 1fr); }}
+}}
 @media (max-width: 640px) {{
+  .sp-room .sp-section {{ padding: 4px 16px !important; }}
+  .sp-room .sp-feed li {{ grid-template-columns: 10px 44px minmax(0, 1fr); }}
+  .sp-room .sp-feed .sp-said {{ grid-column: 2 / -1; }}
+  .sp-room .sp-actions button, .sp-room .sp-actions a {{ flex: 1 1 100% !important; }}
+  .sp-room .sp-facts th {{ width: 40%; }}
   .sp-room .sp-title-door {{ width: 56px; height: 68px; }}
   .sp-room .sp-card {{ padding: 22px !important; }}
   .sp-room .sp-by {{ display: none; }}
   .sp-room .sp-exit {{ min-height: 48px; padding: 0 16px 0 12px; }}
 }}
-@media (prefers-reduced-motion: reduce) {{ .sp-room .sp-exit-leaf {{ transition: none; }} }}
+@media (prefers-reduced-motion: reduce) {{
+  .sp-room .sp-exit-leaf {{ transition: none; }}
+  .sp-room .sp-pill.is-working::before {{ animation: none; }}
+}}
 """
