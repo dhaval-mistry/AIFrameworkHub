@@ -375,6 +375,9 @@ def mocked_run(
                     "STOCK_PICKER_SAVE_OUTPUTS": "true",
                     "STOCK_PICKER_OUTPUT_DIR": str(directory),
                     "STOCK_PICKER_VERBOSE": "false",
+                    # Match the synthetic Market output (news_days = 30) so the
+                    # test never depends on the developer's local .env value.
+                    "STOCK_PICKER_NEWS_DAYS": "30",
                     "STOCK_PICKER_DISCOVERY_DOMAINS": "example.com",
                     "STOCK_PICKER_FINANCIAL_DOMAINS": "example.com",
                     "STOCK_PICKER_MARKET_DOMAINS": "example.com",

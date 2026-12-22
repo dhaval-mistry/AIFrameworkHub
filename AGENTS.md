@@ -2,13 +2,13 @@
 
 ## Approved branch-specific workflow
 
-On `feature/stock-picker-sequential`, the owner approved native sequential execution with independent asynchronous Financial/Market/Risk tasks, no Research Manager, and disabled delegation. Main preserves the historical hierarchy. Do not merge this branch into main without explicit approval. This branch-specific instruction supersedes references below to preserving a manager/hierarchy.
+On `feature/stock-picker-sequential`, the owner approved native sequential execution with independent asynchronous Financial/Market/Risk tasks, no Research Manager, and disabled delegation. Main preserves the historical hierarchy. Do not merge this branch into main without explicit approval.
 
 ## Purpose and scope
 
 AIFrameworkHub is a hands-on learning project, not an autonomous software delivery project. The owner must understand concepts, architecture, implementation decisions and execution behavior.
 
-Stock Picker using CrewAI is the current application. Preserve its AWS Bedrock/DeepSeek V3.2 integration and controlled hierarchy with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
+Stock Picker using CrewAI is the current application. Preserve its AWS Bedrock/DeepSeek V3.2 integration and its native sequential workflow of five specialist agents with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
 
 ## Working agreement
 
