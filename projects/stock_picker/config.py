@@ -25,7 +25,9 @@ class StockPickerSettings(BaseModel):
     )
     company_count: int = Field(default=1, ge=1, le=10)
     news_days: int = Field(default=90, gt=0)
-    discovery_max_searches: int = Field(default=2, ge=0)
+    # Discovery may need a fallback lookup to prove each company's exchange;
+    # 2 left none spare (2026-12-22 Banking run), so the owner raised it to 5.
+    discovery_max_searches: int = Field(default=5, ge=0)
     financial_max_searches: int = Field(default=3, ge=0)
     market_max_searches: int = Field(default=2, ge=0)
     risk_max_searches: int = Field(default=2, ge=0)

@@ -75,7 +75,7 @@ The key settings and their defaults:
 | `AWS_PROFILE` | unset | Optional local profile |
 | `STOCK_PICKER_MODEL` | required; use `bedrock/deepseek.v3.2` | Model for all agents |
 | `STOCK_PICKER_MAX_LLM_CALLS` | `24` | Ceiling on model-call admissions per run |
-| `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK}_MAX_SEARCHES` | `2/3/2/2` | Outgoing searches per stage per run |
+| `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK}_MAX_SEARCHES` | `5/3/2/2` | Outgoing searches per stage per run |
 | `STOCK_PICKER_MINIMUM_SCORING_COVERAGE` | `60` | Minimum % of scoring weight needed to rank |
 | `STOCK_PICKER_OUTPUT_DIR` | `outputs/stock_picker` | Where run folders are written |
 

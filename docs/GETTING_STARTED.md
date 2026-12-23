@@ -25,7 +25,7 @@ Installation, running and offline testing are covered once, in the [Stock Picker
 | `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK,ANALYST}_MAX_ITER` | `5/7/6/3/3` | Agent iteration limits (not time or cost limits) |
 | `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` | `2` | Guardrail retries for Discovery, Financial, Market and the Report |
 | `STOCK_PICKER_RISK_GUARDRAIL_MAX_RETRIES` / `..._RANKING_...` | `1` / `1` | Guardrail retries for Risk and Ranking |
-| `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK}_MAX_SEARCHES` | `2/3/2/2` | Outgoing searches per stage per run, including retries |
+| `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK}_MAX_SEARCHES` | `5/3/2/2` | Outgoing searches per stage per run, including retries |
 | `STOCK_PICKER_<STAGE>_PREFERRED_DOMAINS` | see `.env.example` | First-choice sources (`source_group=preferred`) |
 | `STOCK_PICKER_<STAGE>_DOMAINS` | see `.env.example` | Fallback sources (`source_group=fallback`) |
 | `STOCK_PICKER_OFFICIAL_DOMAINS` | empty | Owner-approved company sites added to non-Discovery lookups |
