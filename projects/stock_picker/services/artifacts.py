@@ -121,7 +121,7 @@ def report_markdown(report: BaseModel) -> str:
         from .report_assembly import report_markdown as render_contract
 
         return render_contract(report)
-    sections = ["# Guardrail-approved Stock Picker report"]
+    sections = ["# Guardrail-approved Stock Lens report"]
     for key, value in report.model_dump(mode="json").items():
         sections.extend(["", f"## {key.replace('_', ' ').title()}", "", *lines(value)])
     return "\n".join(sections) + "\n"
@@ -351,7 +351,7 @@ class RunArtifacts:
             self.write_json("execution_status.json", report.model_dump(mode="json"))
             (self.path / "execution_status.md").write_text(
                 redact(
-                    f"# Stock Picker: ticker not confirmed\n\nResearch date: {report.research_date}; ticker: {', '.join(report.tickers)}.\n\nRequested: {report.requested_company_count}; approved: 0.\n\n{report.message}\n"
+                    f"# Stock Lens: ticker not confirmed\n\nResearch date: {report.research_date}; ticker: {', '.join(report.tickers)}.\n\nRequested: {report.requested_company_count}; approved: 0.\n\n{report.message}\n"
                 ),
                 encoding="utf-8",
             )

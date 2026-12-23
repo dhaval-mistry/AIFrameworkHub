@@ -30,8 +30,9 @@ class Room:
 
 ROOMS = (
     Room(
-        name="Stock Picker",
-        tagline="Compare companies on evidence",
+        # Display name only; the folder, route and task names stay stock_picker.
+        name="Stock Lens",
+        tagline="Research one stock on evidence",
         color="#2563EB",
         frame_color="#CFE0FF",
         icon=CHART_ICON,

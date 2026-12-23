@@ -59,10 +59,10 @@ def test_stock_picker_routes_to_service_without_running_crew(
         patch.dict(sys.modules, {fake_service.__name__: fake_service}),
         patch.object(run, "load_environment") as load,
     ):
-        run.main(["stock-picker", "--inputs", '{"industry":"test"}'])
+        run.main(["stock-picker", "--inputs", '{"ticker":"TEST"}'])
         load.assert_called_once_with()
         assert Path.cwd() == environment.REPOSITORY_ROOT
-        fake_service.execute_stock_picker.assert_called_once_with({"industry": "test"})
+        fake_service.execute_stock_picker.assert_called_once_with({"ticker": "TEST"})
         assert "Synthetic approved report" in capsys.readouterr().out
 
 

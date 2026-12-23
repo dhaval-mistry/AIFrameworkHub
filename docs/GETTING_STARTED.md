@@ -1,8 +1,8 @@
 # Configuration reference
 
-[Home](../README.md) | [Stock Picker](../projects/stock_picker/README.md) | [Architecture](ARCHITECTURE.md)
+[Home](../README.md) | [Stock Lens](../projects/stock_picker/README.md) | [Architecture](ARCHITECTURE.md)
 
-Installation, running and offline testing are covered once, in the [Stock Picker README](../projects/stock_picker/README.md#5-prerequisites-and-configuration). This page lists every setting and operational rule.
+Installation, running and offline testing are covered once, in the [Stock Lens README](../projects/stock_picker/README.md#5-prerequisites-and-configuration). This page lists every setting and operational rule.
 
 ## Environment rules
 
@@ -21,14 +21,14 @@ Installation, running and offline testing are covered once, in the [Stock Picker
 | `RESEARCH_TIMEZONE` | `America/Los_Angeles` | Calendar for the research date and source dates |
 | `STOCK_PICKER_MODEL` | required | `bedrock/deepseek.v3.2` (the only model with the call-ceiling adapter) |
 | `STOCK_PICKER_MAX_LLM_CALLS` | `24` | Model-call admissions per run (not a billing cap) |
-| `STOCK_PICKER_COMPANY_COUNT` / `STOCK_PICKER_NEWS_DAYS` | `1` / `90` | Defaults when `--inputs` omits them |
+| `STOCK_PICKER_NEWS_DAYS` | `90` | Default when `--inputs` omits `news_days` |
 | `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK,ANALYST}_MAX_ITER` | `5/7/6/3/3` | Agent iteration limits (not time or cost limits) |
 | `STOCK_PICKER_GUARDRAIL_MAX_RETRIES` | `2` | Guardrail retries for Discovery, Financial, Market and the Report |
 | `STOCK_PICKER_RISK_GUARDRAIL_MAX_RETRIES` / `..._RANKING_...` | `1` / `1` | Guardrail retries for Risk and Ranking |
 | `STOCK_PICKER_{DISCOVERY,FINANCIAL,MARKET,RISK}_MAX_SEARCHES` | `5/3/2/2` | Outgoing searches per stage per run, including retries |
 | `STOCK_PICKER_<STAGE>_PREFERRED_DOMAINS` | see `.env.example` | First-choice sources (`source_group=preferred`) |
 | `STOCK_PICKER_<STAGE>_DOMAINS` | see `.env.example` | Fallback sources (`source_group=fallback`) |
-| `STOCK_PICKER_OFFICIAL_DOMAINS` | empty | Owner-approved company sites added to non-Discovery lookups |
+| `STOCK_PICKER_OFFICIAL_DOMAINS` | empty | Owner-approved company sites added to every stage's fallback lookup, Discovery included, and to non-Discovery preferred lookups. Keep it empty unless every ticker you research belongs to these sites |
 | `STOCK_PICKER_MARKET_BACKGROUND_MAX_AGE_DAYS` | `365` | Age limit for competitive-background evidence (M03–M05) |
 | `STOCK_PICKER_MINIMUM_SCORING_COVERAGE` | `60` | Minimum % of category weight needed to score (two quantitative categories are also required) |
 | `WEB_SEARCH_DEFAULT_RESULTS` / `WEB_SEARCH_MAX_RESULTS` / `WEB_SEARCH_MAX_TEXT_CHARS` | `3` / `10` / `4000` | Results per search and text kept per result |
@@ -49,9 +49,9 @@ Settings are validated at startup; for example, URLs, wildcards or overlarge dom
 
 ## Search rules
 
-- **Budgets:** budgets are per run and shared across retries; they do not multiply with `company_count`. Failed outgoing requests consume budget. Invalid, blocked and reused requests do not. AWS CLI retries are disabled.
+- **Budgets:** budgets are per run and shared across retries. Failed outgoing requests consume budget. Invalid, blocked and reused requests do not. AWS CLI retries are disabled.
 - **Tool response:** each search returns `search_status`: `ok`, `empty`, `filtered`, `provider_error` or `budget_exhausted`. A successful retrieval is not research approval.
-- **Query length:** combined queries over 200 characters are rejected; ask for fewer tickers.
+- **Query length:** combined queries over 200 characters are rejected; this only happens with several tickers, which the app no longer sends.
 - **Source preferences:** these are policy, not a guarantee that AWS can retrieve a given site.
 
 ## Model-call ceiling

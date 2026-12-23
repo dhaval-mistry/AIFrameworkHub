@@ -103,7 +103,7 @@ def assemble_report(
 def report_markdown(report):
     n = report.narrative
     parts = [
-        "# Stock Picker investment research",
+        "# Stock Lens investment research",
         f"Research date: {report.research_date}; {report.industry}",
     ]
     if n is None:

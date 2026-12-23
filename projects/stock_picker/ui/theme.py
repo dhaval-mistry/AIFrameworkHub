@@ -1,4 +1,4 @@
-"""Stock Picker look: CSS scoped to the room.
+"""Stock Lens look: CSS scoped to the room.
 
 The shared Gradio theme (fonts, controls) belongs to the Wayhall portal, in
 ``portal/theme.py``. Everything specific to this room lives here under

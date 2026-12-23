@@ -169,7 +169,7 @@ class RunManager:
             # sys.__stderr__, not logging: a log handler created during a run
             # can still hold that run's redirected stream, closed by now.
             if sys.__stderr__ is not None:
-                print("Stock Picker run failed:", file=sys.__stderr__)
+                print("Stock Lens run failed:", file=sys.__stderr__)
                 traceback.print_exc(file=sys.__stderr__)
         finally:
             # Set last, so the page never sees "finished" without a result.

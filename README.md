@@ -2,21 +2,21 @@
 
 Learn agentic AI by building small, practical applications and studying how they execute.
 
-## Stock Picker
+## Stock Lens
 
-A CrewAI crew that researches companies with AWS Bedrock (DeepSeek V3.2) and AgentCore Web Search. Python validates the evidence, scores the companies and assembles the report.
+A CrewAI crew that researches one company, given by its ticker symbol, with AWS Bedrock (DeepSeek V3.2) and AgentCore Web Search. Python validates the evidence, scores the company and assembles the report. Its code lives in `projects/stock_picker`.
 
-- **Branch:** `feature/stock-picker-sequential` holds the sequential design with parallel research; `feature/stock-picker-ui` adds the browser UI on top. `main` keeps the earlier hierarchical version.
-- **Status (2026-12-22):** completed end to end live from the command line (Live Test #3) and once from the browser (Live Test #5), one company each. Everything else, including the latest fix, is offline-tested.
+- **Branch:** `feature/stock-picker-sequential` holds the sequential design with parallel research; `feature/stock-picker-ui` adds the browser UI on top, and `feature/stock-lens` switches to one ticker. `main` keeps the earlier hierarchical version.
+- **Status (2026-12-22):** completed end to end live from the command line (Live Test #3) and once from the browser (Live Test #5), one company each, before the switch to one ticker. Everything since, including the one-ticker input, is offline-tested only.
 - **Not investment advice:** research output is experimental.
 
 ## Wayhall
 
-Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Picker is the only open door; Digital Twin and QueryQuest are marked "Coming soon". Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens is the only open door; Digital Twin and QueryQuest are marked "Coming soon". Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
 
 ## Read in this order (about 15–20 minutes)
 
-1. [Stock Picker README](projects/stock_picker/README.md): what it does, setup, running, tests and reading the results (about 10 minutes).
+1. [Stock Lens README](projects/stock_picker/README.md): what it does, setup, running, tests and reading the results (about 10 minutes).
 2. [Architecture](docs/ARCHITECTURE.md): design decisions and who owns what between CrewAI and Python.
 3. [Configuration reference](docs/GETTING_STARTED.md): every setting, search rule and artifact detail.
 4. [AGENTS.md](AGENTS.md): working agreement and safety rules for contributors and AI assistants.

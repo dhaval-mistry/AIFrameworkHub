@@ -19,15 +19,13 @@ from portal.registry import ROOMS, Room, open_rooms
 from portal.theme import HALL_CSS, build_theme
 
 CLEAN_ENV = {
-    k: v
-    for k, v in os.environ.items()
-    if k not in ("STOCK_PICKER_COMPANY_COUNT", "STOCK_PICKER_NEWS_DAYS")
+    k: v for k, v in os.environ.items() if k not in ("STOCK_PICKER_NEWS_DAYS",)
 }
 
 
 class RegistryTest(unittest.TestCase):
     def test_stock_picker_is_the_only_open_room(self):
-        self.assertEqual([room.name for room in open_rooms()], ["Stock Picker"])
+        self.assertEqual([room.name for room in open_rooms()], ["Stock Lens"])
         self.assertEqual(
             {room.name for room in ROOMS if room.status == "coming_soon"},
             {"Digital Twin", "QueryQuest"},
@@ -87,7 +85,7 @@ class PortalTest(unittest.TestCase):
         app, _ = self._build()
         self.assertIsInstance(app, gr.Blocks)
         paths = {path: name for path, name, _ in app.pages}
-        self.assertEqual(paths, {"": "Home", "stock-picker": "Stock Picker"})
+        self.assertEqual(paths, {"": "Home", "stock-picker": "Stock Lens"})
 
     def test_room_page_shows_the_exit_button(self):
         app, _ = self._build()

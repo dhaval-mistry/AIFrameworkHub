@@ -11,7 +11,7 @@ Written against `feature/stock-picker-sequential` at commit `8e900d6`. If the br
 All four batches are done on `feature/stock-picker-ui` (commits `66eb468` and `fd455ed`) and offline-tested; one live run from the browser succeeded (Live Test #5). The rest of this brief is the original handoff. Where the build differs:
 
 - **Launch:** through the portal only, `python run.py wayhall`, at `/stock-picker`. There is no standalone `stock-picker-ui` target or `ui/app.py`; the page always has a hall, so the exit button is always shown.
-- **Setup form:** the industry is a list of ten (default Semiconductors), companies are 1 or 2 (the 24-call allowance ran out with two in Live Test #4), and the default horizon is Medium, not Long.
+- **Setup form (Stock Lens, `feature/stock-lens`, offline-tested):** one **Ticker symbol** text box replaces the industry list and the company count. The heading and door read **Stock Lens**, step 1 is **Confirm ticker**, and the no-companies ending reads "We couldn't confirm this ticker". The default horizon is Medium, not Long. The input tables below are the original handoff and are out of date.
 - **Files:** the run manager is `ui/runs.py` and event reading is `ui/progress.py`. `ui/inputs.py` holds the form checks and `ui/workflow.py` the step labels.
 - **Running screen:** adds elapsed time, model calls and real web searches against their limits. The workflow and the commentary are separate collapsible sections. A step that was still working when a run ended shows **Stopped**, and the report step shows **Factual report** for a fallback.
 - **Result:** the no-companies status can also be downloaded. A failed run offers **Change the inputs**, never an automatic retry.

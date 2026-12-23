@@ -1,4 +1,4 @@
-"""Gradio UI for Stock Picker: one room in the Wayhall portal.
+"""Gradio UI for Stock Lens (code folder stock_picker): one room in the Wayhall portal.
 
 The portal needs only these two names: ``build_page(hall_url)`` and ``CSS``.
 """

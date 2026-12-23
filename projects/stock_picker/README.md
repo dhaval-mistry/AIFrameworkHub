@@ -1,12 +1,14 @@
-# Stock Picker
+# Stock Lens
 
 [Home](../../README.md) | [Architecture](../../docs/ARCHITECTURE.md) | [Configuration reference](../../docs/GETTING_STARTED.md)
 
-A learning project that shows how a team of CrewAI agents can research companies with live web search, while plain Python keeps control of evidence, validation and scoring.
+A learning project that shows how a team of CrewAI agents can research one company, chosen by its ticker symbol, with live web search, while plain Python keeps control of evidence, validation and scoring.
+
+**Name:** the app is shown as **Stock Lens**. The code folder (`projects/stock_picker`), the route `/stock-picker`, the task names and the `STOCK_PICKER_*` settings keep the old name.
 
 > **Not investment advice.** Research output is experimental. Scores are simple heuristics, and an approved report can still contain wrong or outdated facts.
 
-**Status (2026-12-22):** the full workflow has completed live with one company (NVIDIA): Live Test #3 from the command line (about 4 minutes, an estimated $0.20 of AWS usage) and Live Test #5 from the browser (2 minutes 40 seconds). Live Test #4 stopped when it reached its model-call limit. Everything else is verified by offline tests, including the reporting-period fix made after Live Test #5. Branch `feature/stock-picker-sequential` holds this sequential design and `feature/stock-picker-ui` adds the browser UI; `main` keeps the earlier hierarchical (manager-delegation) version and is not merged.
+**Status (2026-12-22):** the full workflow has completed live with one company (NVIDIA): Live Test #3 from the command line (about 4 minutes, an estimated $0.20 of AWS usage) and Live Test #5 from the browser (2 minutes 40 seconds). Live Test #4 stopped when it reached its model-call limit. Everything else is verified by offline tests, including the reporting-period fix made after Live Test #5 and the one-ticker input (branch `feature/stock-lens`, 2026-12-22), which has not run live yet. Branch `feature/stock-picker-sequential` holds this sequential design and `feature/stock-picker-ui` adds the browser UI; `main` keeps the earlier hierarchical (manager-delegation) version and is not merged.
 
 ## 1. What it demonstrates
 
@@ -20,7 +22,7 @@ A learning project that shows how a team of CrewAI agents can research companies
 
 ```mermaid
 flowchart LR
-    D[Discovery<br/>find companies] --> F[Financial research]
+    D[Discovery<br/>confirm ticker] --> F[Financial research]
     D --> M[Market research]
     D --> R[Risk research]
     F --> B{All three<br/>approved?}
@@ -31,14 +33,14 @@ flowchart LR
     K --> P[Final report<br/>LLM narrative + Python facts]
 ```
 
-1. **Discovery** finds up to `company_count` companies and proves each one's name, ticker, exchange and industry from search results.
+1. **Discovery** confirms the ticker you entered. It proves the company's name, ticker, exchange and industry (D01–D04) from search results. It never picks or substitutes another company, and the run's industry is the one the sources show.
 2. **Financial, Market and Risk** run **in parallel**. Each sees only the approved Discovery result, never its siblings' work.
 3. A **barrier** waits until all three are approved. If any fails permanently, the run stops safely; the siblings finish, and their results are saved.
 4. **Python scoring** calculates category scores from the approved numbers.
 5. **Ranking:** the Stock Picker agent adds two judgments (competitive advantage, risk profile), and Python produces the ranking.
 6. **Final report:** the agent writes the narrative, and Python inserts every number, source and missing-data note.
 
-If Discovery approves zero companies, the remaining tasks are skipped and Python writes a short status report instead.
+If Discovery can't confirm the ticker, the remaining tasks are skipped and Python writes a short "ticker not confirmed" status report instead. That does not prove the ticker is invalid; the sources or search budget may have fallen short.
 
 Every task output passes a **guardrail** (a Python check) before it is approved. A failed guardrail sends feedback to the agent for a limited number of retries. The design rationale is in [Architecture](../../docs/ARCHITECTURE.md).
 
@@ -46,7 +48,7 @@ Every task output passes a **guardrail** (a Python check) before it is approved.
 
 | Agent (task) | Role | Tools |
 |---|---|---|
-| Trending Company Finder (`find_trending_companies`) | Identify companies and verify identity (D01–D06) | Web search (industry query) |
+| Trending Company Finder (`find_trending_companies`) | Confirm the requested ticker's identity (D01–D04 required; D05–D06 optional) | Web search (ticker + intent) |
 | Financial Researcher (`research_financials`) | Revenue, growth, margins, debt, cash, EPS, P/E (F01–F11) | Web search (ticker + intent) |
 | Market Intelligence Analyst (`analyze_market`) | Outlook, news, competitors, advantages, sentiment (M01–M07) | Web search (ticker + intent) |
 | Risk Analyst (`evaluate_risks`) | Financial, competitive, regulatory, geopolitical, operational, valuation, technology risks (R01–R07) | Web search (ticker + intent) |
@@ -103,12 +105,12 @@ Confirm your AWS session first, for example with `aws sts get-caller-identity` u
 .venv\Scripts\python.exe run.py wayhall
 ```
 
-Open the address Gradio prints (by default `http://127.0.0.1:7860`) and choose the Stock Picker door, or go straight to `/stock-picker`. The portal listens on this computer only (`127.0.0.1`, no public share link) and has no login yet, so do not expose it to a network.
+Open the address Gradio prints (by default `http://127.0.0.1:7860`) and choose the Stock Lens door, or go straight to `/stock-picker`. The portal listens on this computer only (`127.0.0.1`, no public share link) and has no login yet, so do not expose it to a network.
 
-1. **Set up:** fill in the five inputs and select **Start research**. The form is narrower than the command line: the industry comes from a list of ten (default Semiconductors), companies are limited to 1 or 2 because Live Test #4 used up the 24-call allowance with two, and the default horizon is Medium.
+1. **Set up:** type one ticker symbol (for example `NVDA` or `BRK.B`), adjust news days, risk and horizon, and select **Start research**. Lower-case and spaces are tidied; anything else that isn't one ticker is refused before any call.
 2. **Confirm:** a summary of the inputs and a paid-run warning appear. Nothing is sent until you select **Run it**.
 3. **Running:** the six steps show Waiting, Working, Done, Skipped, Failed or Stopped, with elapsed time, model calls and web searches against their limits. The workflow and the commentary are separate sections you can collapse.
-4. **Result:** one of four endings: the AI report, a factual report (AI commentary unavailable), "no companies found" or "this run didn't finish". Reports and the no-companies status can be downloaded as Markdown.
+4. **Result:** one of four endings: the AI report, a factual report (AI commentary unavailable), "ticker not confirmed" or "this run didn't finish". Reports and the ticker-not-confirmed status can be downloaded as Markdown.
 
 - **One run at a time:** a second **Run it** while a run is working shows a warning and starts nothing.
 - **Leaving the page:** the run keeps going on the server. Returning to the room or reloading the page shows the same run.
@@ -118,12 +120,11 @@ Open the address Gradio prints (by default `http://127.0.0.1:7860`) and choose t
 ### From the command line
 
 ```powershell
-.venv\Scripts\python.exe --% -u run.py stock-picker --inputs "{\"industry\":\"Semiconductors\",\"company_count\":1,\"news_days\":90,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Medium\"}"
+.venv\Scripts\python.exe --% -u run.py stock-picker --inputs "{\"ticker\":\"NVDA\",\"news_days\":90,\"risk_tolerance\":\"Moderate\",\"investment_horizon\":\"Medium\"}"
 ```
 
 - **Inputs:**
-  - `industry` (required)
-  - `company_count` (1–10)
+  - `ticker` (required): one symbol, 1–5 letters with an optional share class such as `BRK.B`
   - `news_days` (default 90)
   - `risk_tolerance` (`Low`, `Moderate` or `High`)
   - `investment_horizon` (`Short`, `Medium` or `Long`)
@@ -174,6 +175,8 @@ Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/` (or a folder under
 
 ## 10. Known limitations and learning opportunities
 
+**Why one ticker (two Banking runs, 2026-12-22):** with an industry as input, Discovery had to choose companies itself. One run ended with no company approved; the other returned two companies, renamed the industry and then dropped an exchange it had found. Choosing "the best" company is hard and costly to check, so the user now names the ticker and Discovery only confirms it.
+
 **Observed in Live Test #5 (2026-12-22, NVIDIA, from the browser):**
 
 - **Reporting periods:** the company stated only "third quarter ended October 25, 2026". A Python rule then required a period start date, so revenue, growth, net income, gross margin and EPS were set aside, coverage fell to 45% and NVIDIA was not scored. Commit `054f97e` drops that requirement: a figure needs its period type and end date, Python never fills in a start date, and all statement figures must still share one period. An offline replay of this run now keeps those five figures, reaches 100% coverage and scores NVIDIA. This is not yet live-verified.
@@ -182,7 +185,7 @@ Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/` (or a folder under
 
 **Observed in Live Test #3:**
 
-- One company only, so ranking across companies is untested live.
+- One company only. Stock Lens now always researches one ticker, so ranking across companies is no longer a goal.
 - **Valuation:** P/E was quarantined for missing metadata, so valuation was unavailable and the score was PROVISIONAL.
 - **Recovery cost:** a draft with a raw newline inside a JSON date was rejected and cost extra calls.
 - **Risks:** some were filed under the wrong category, and some relied on older filings.

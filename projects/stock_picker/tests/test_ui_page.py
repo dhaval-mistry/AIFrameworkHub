@@ -1,4 +1,4 @@
-"""Offline tests for the Stock Picker page.
+"""Offline tests for the Stock Lens page.
 
 The page is built inside a gr.Blocks but never launched, so no server starts
 and no network, AWS or LLM call can happen. Portal tests live in tests/.

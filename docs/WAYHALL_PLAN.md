@@ -9,7 +9,7 @@ AIFrameworkHub is one learning project that holds several small AI apps. Visitor
 - The repository stays `AIFrameworkHub`. The public name is **Wayhall**, with a small "by Mahantai".
 - Every screen is built in Gradio. There is no React, Node or separate API.
 - It is one app with one deployment, one address and one login. Projects are never hosted separately.
-- Apps so far: Stock Picker (in this repository), Digital Twin and QueryQuest (to be added). More will follow.
+- Apps so far: Stock Lens (in this repository, folder `projects/stock_picker`), Digital Twin and QueryQuest (to be added). More will follow.
 
 ## Agreed
 
@@ -45,10 +45,11 @@ shared/                 code used by more than one project
 1. **Done:** Stock Picker page, Batch 1 of its [UI brief](../projects/stock_picker/docs/ui/UI_BRIEF.md) (commit `66eb468`).
 2. **Done:** hallway with Stock Picker as the only open door (commit `66eb468`).
 3. **Done:** remaining Stock Picker batches: confirmation, progress, results and the real service (commit `fd455ed`). One live run from the browser succeeded on 2026-12-22 (Live Test #5).
+   - **Since then (offline-tested):** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count (`feature/stock-lens`).
 4. **Planned:** Digital Twin, then QueryQuest.
 5. **Planned:** AWS hosting.
 
-The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, Digital Twin and QueryQuest also appear as doors marked "Coming soon" that cannot be opened; only Stock Picker opens. Start it with `python run.py wayhall`.
+The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, Digital Twin and QueryQuest also appear as doors marked "Coming soon" that cannot be opened; only Stock Lens opens. Start it with `python run.py wayhall`.
 
 ## Proposed hosting, for later
 
@@ -63,7 +64,7 @@ Until then, bind to `127.0.0.1` with `share=False`.
 
 ## Known limit
 
-Stock Picker can run one research job at a time, because its output capture and event handlers are shared across the process. A second start is refused with a message; it is not queued, so the second person has to try again later. This does not affect the hallway or other projects.
+Stock Lens can run one research job at a time, because its output capture and event handlers are shared across the process. A second start is refused with a message; it is not queued, so the second person has to try again later. This does not affect the hallway or other projects.
 
 ## Answered questions
 

@@ -1,4 +1,4 @@
-"""Run, progress and report data turned into HTML for the Stock Picker room.
+"""Run, progress and report data turned into HTML for the Stock Lens room.
 
 No Gradio here: each function takes plain data and returns an HTML string, so
 it can be tested directly. Company names, tickers, narrative, reasons, source
@@ -170,7 +170,7 @@ def title_html(subtitle: str = SETUP_SUBTITLE) -> str:
         'stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" '
         'stroke-linejoin="round" aria-hidden="true">'
         '<path d="M4 20V13M10 20V9M16 20v-6M22 20H2M4 8l6-4 5 3 6-5"></path>'
-        f"</svg></span><div><h1>Stock Picker</h1><p>{_e(subtitle)}</p></div></div>"
+        f"</svg></span><div><h1>Stock Lens</h1><p>{_e(subtitle)}</p></div></div>"
     )
 
 

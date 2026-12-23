@@ -29,7 +29,7 @@ def test_cli_rejects_bad_arguments_and_reports_service_failures():
         with pytest.raises(
             SystemExit, match="validation failed.*current_date"
         ) as error:
-            run.run_stock_picker(["--inputs", '{"industry":"Technology"}'])
+            run.run_stock_picker(["--inputs", '{"ticker":"TECH"}'])
         assert "private-input-value" not in str(error.value)
         execute.side_effect = RuntimeError("private-provider-secret")
         with pytest.raises(SystemExit, match="no approved report") as error:

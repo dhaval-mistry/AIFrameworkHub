@@ -8,7 +8,7 @@ On `feature/stock-picker-sequential`, the owner approved native sequential execu
 
 AIFrameworkHub is a hands-on learning project, not an autonomous software delivery project. The owner must understand concepts, architecture, implementation decisions and execution behavior.
 
-Stock Picker using CrewAI is the current application. Preserve its AWS Bedrock/DeepSeek V3.2 integration and its native sequential workflow of five specialist agents with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
+Stock Lens (code in `projects/stock_picker`) using CrewAI is the current application. The user enters one ticker; Discovery only confirms it and finds its industry from evidence, so never hardcode an industry or let an agent choose companies. Preserve its AWS Bedrock/DeepSeek V3.2 integration and its native sequential workflow of five specialist agents with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
 
 ## Working agreement
 
@@ -36,7 +36,7 @@ Stock Picker using CrewAI is the current application. Preserve its AWS Bedrock/D
 - Write simple, professional English with meaningful headings, short paragraphs and concise bullets.
 - Keep the root README understandable in two minutes and each project README in five minutes.
 - Use README pages for purpose, status and navigation. Put platform architecture and common setup in root `docs/`.
-- Give every project its own README and `docs/`. Follow [Stock Picker's structure](projects/stock_picker/README.md) for requirements, design, agents/tasks, data sources and roadmap when relevant.
+- Give every project its own README and `docs/`. Follow [Stock Lens's structure](projects/stock_picker/README.md) for requirements, design, agents/tasks, data sources and roadmap when relevant.
 - Use Mermaid for architecture and workflows. Add practical examples when useful.
 - Avoid repetition, long tables and a separate file for every technical concern. Give each topic one primary home and use relative links to it.
 - Preserve requirement, decision and question IDs. Never reuse an ID for a different meaning.
@@ -47,4 +47,4 @@ Stock Picker using CrewAI is the current application. Preserve its AWS Bedrock/D
 
 ## Navigation
 
-Start with [README](README.md), [architecture](docs/ARCHITECTURE.md), [setup](docs/GETTING_STARTED.md) and the [Stock Picker overview](projects/stock_picker/README.md). Five detailed Stock Picker documents are currently missing; do not recreate deleted user files without an agreed restoration plan.
+Start with [README](README.md), [architecture](docs/ARCHITECTURE.md), [setup](docs/GETTING_STARTED.md) and the [Stock Lens overview](projects/stock_picker/README.md). Five detailed Stock Lens documents are currently missing; do not recreate deleted user files without an agreed restoration plan.

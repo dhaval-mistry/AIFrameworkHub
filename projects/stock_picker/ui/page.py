@@ -1,4 +1,4 @@
-"""The Stock Picker room: ``build_page()`` adds it to any ``gr.Blocks``.
+"""The Stock Lens room: ``build_page()`` adds it to any ``gr.Blocks``.
 
 Flow: the visitor fills in the form, presses Start research, reads the paid-run
 notice and presses Run it. Only then are the inputs checked again and handed to
@@ -209,7 +209,7 @@ def render(run: Run | None, hall_url: str | None, settle: bool) -> tuple:
 
 
 def build_page(hall_url: str | None = None, manager: RunManager | None = None) -> dict:
-    """Add the Stock Picker room to the current ``gr.Blocks``.
+    """Add the Stock Lens room to the current ``gr.Blocks``.
 
     The Wayhall portal passes ``hall_url="/"`` to show the exit button. Tests
     pass their own ``manager`` with a fake service. Returns the main

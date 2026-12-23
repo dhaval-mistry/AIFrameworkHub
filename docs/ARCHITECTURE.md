@@ -1,8 +1,8 @@
 # Architecture
 
-[Home](../README.md) | [Stock Picker](../projects/stock_picker/README.md) | [Configuration reference](GETTING_STARTED.md)
+[Home](../README.md) | [Stock Lens](../projects/stock_picker/README.md) | [Configuration reference](GETTING_STARTED.md)
 
-Design notes for `feature/stock-picker-sequential` and the browser UI on `feature/stock-picker-ui`, reviewed 2026-12-22 against CrewAI 1.15.50 and Gradio 6.33.0. `main` keeps the earlier hierarchical (manager-delegation) design. Behavior here is offline-tested; the full workflow was live-verified with one company from the command line (Live Test #3) and from the browser (Live Test #5).
+Design notes for Stock Lens (code in `projects/stock_picker`): the sequential design on `feature/stock-picker-sequential`, the browser UI on `feature/stock-picker-ui` and the one-ticker input on `feature/stock-lens`, reviewed 2026-12-22 against CrewAI 1.15.50 and Gradio 6.33.0. `main` keeps the earlier hierarchical (manager-delegation) design. Behavior here is offline-tested; the full workflow was live-verified with one company from the command line (Live Test #3) and from the browser (Live Test #5), both before the one-ticker change.
 
 ## Who owns what
 
@@ -12,7 +12,7 @@ Design notes for `feature/stock-picker-sequential` and the browser UI on `featur
 | Runs research tasks asynchronously and joins them before the next synchronous task | Checks that all three research approvals exist, and drains workers on failure |
 | Calls Bedrock and parses structured output | Builds search queries, enforces budgets, scores, ranks and assembles the report |
 
-Entry point: [run.py](../run.py) loads `.env`. The command line calls [execute_stock_picker](../projects/stock_picker/services/execution.py) directly, and the [browser UI](#wayhall-and-the-browser-ui) calls the same function from a background thread. That function validates inputs, builds a fresh crew, runs the STS preflight and returns the saved, approved report. Each run has its own state.
+Entry point: [run.py](../run.py) loads `.env`. The command line calls [execute_stock_picker](../projects/stock_picker/services/execution.py) directly, and the [browser UI](#wayhall-and-the-browser-ui) calls the same function from a background thread. That function validates inputs (one `ticker`, turned into `tickers=[ticker]`), builds a fresh crew, runs the STS preflight and returns the saved, approved report. Each run has its own state.
 
 ## Parallel research and the barrier
 
@@ -38,7 +38,7 @@ When a result changes, everything that depends on it is invalidated:
 
 ## Search policy and evidence
 
-- **Queries:** Discovery sends an industry query. Financial, Market and Risk must send approved `company_tickers` plus a fixed intent (for example `financial_results` or `filing_risks`). Python builds the query from approved identities in [research_search.py](../projects/stock_picker/research_search.py) and rejects free-form or out-of-scope requests before any budget is spent.
+- **Queries:** every stage sends `company_tickers` plus a fixed intent; free-text queries are refused. Discovery may name only the requested ticker and uses `company_profile` or `exchange_listing`. Financial, Market and Risk use approved tickers with intents such as `financial_results` or `filing_risks`. Python builds the query in [research_search.py](../projects/stock_picker/research_search.py) and rejects free-form or out-of-scope requests before any budget is spent.
   - **2026-12-21 fix:** DeepSeek sends `company_tickers` as a JSON string (`'["NVDA"]'`). The tool schema decodes it ([web_search.py](../shared/frameworks/crewai/tools/web_search.py)).
 - **Sources:** each stage has preferred and fallback domain lists from settings; the model can never add a domain. A lookup sends at most one AWS request against the stage budget. Identical completed queries are reused within a run, and failed ones are not cached.
 - **Dates:** Market recent parameters (M01, M02, M06, M07) must cite evidence inside the news window. Background parameters (M03–M05) may use evidence up to 365 days old. Future-dated evidence is always rejected.
@@ -49,9 +49,10 @@ When a result changes, everything that depends on it is invalidated:
 - **Contracts:** each research parameter has `status` (AVAILABLE, UNAVAILABLE or UNVERIFIED), a typed `value`, `evidence_ids` and a `reason`. AVAILABLE needs a value and collected evidence; unknown values must be null with a reason. Extra fields are rejected.
 - **Quarantine:** [research_validation.py](../projects/stock_picker/services/research_validation.py) checks each parameter on its own before Bedrock's native parsing. An invalid or unsupported parameter becomes UNVERIFIED/null with a Python reason. The original value goes to `research_validation.jsonl`, and valid parameters survive. Typical causes are a missing period end, period type or currency, a mismatched reporting basis, a citation outside the date window, or an invented date.
 - **Reporting periods:** quarter, annual and TTM figures need a period type and end date. A start date is optional, because companies usually state only "quarter ended October 25". Python never derives a missing start. All statement figures (F01–F05, F08, F09) must still share one start, end, type, basis and currency, so a figure with a start date and one without are treated as different periods and set aside. This rule changed on 2026-12-22 (commit `054f97e`) after Live Test #5 lost five NVIDIA figures to it; it is verified by an offline replay of that run, not yet live.
+- **Discovery confirms, never chooses:** it may return only the requested ticker. Name, ticker and exchange (D01–D03) must appear word for word in a cited source. Industry (D04) needs collected evidence but not exact wording, since sources word industries differently; it is not scored. D05 and D06 are optional. The envelope industry must equal D04, and later stages must repeat it, so no industry is ever hardcoded or chosen by the user.
 - **Blocking errors:** company-scope violations, undefined fields and malformed output still fail the guardrail.
 - **Research quality versus task failure:** a validated output with no usable parameters is a research-quality result, not a failed task. A permanent agent or transport failure is never turned into "unavailable" research. Ranking stays blocked, and successful siblings remain saved.
-- **Zero companies:** if Discovery approves none, downstream tasks return skip receipts, and Python writes `execution_status.json` and Markdown instead of a report.
+- **Ticker not confirmed:** if Discovery approves no company, downstream tasks return skip receipts, and Python writes `execution_status.json` and Markdown instead of a report.
 
 ## Scoring, Ranking and Report
 
@@ -106,7 +107,7 @@ flowchart LR
 
 Historical IDs are preserved. Status is as of 2026-12-22.
 
-- **SP-F01, SP-F10:** input validation is implemented; suitability beyond the fixed scoring method is pending.
+- **SP-F01, SP-F10:** input validation is implemented (one ticker since `feature/stock-lens`; offline-tested only); suitability beyond the fixed scoring method is pending.
 - **SP-F02–SP-F05:** four research guardrails, contracts and search adapters are implemented and live-run once. Source accuracy is not verified.
 - **SP-F06, SP-F07, SP-F11:** crew configuration, task dependencies and environment-selected LLMs resolve offline. This branch replaces hierarchy with sequential plus asynchronous research, as approved.
 - **SP-F08:** hybrid scoring and ranking are tested offline and ran live for one company.
