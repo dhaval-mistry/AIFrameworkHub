@@ -98,7 +98,13 @@ def native_search_run(directory, *, count=2, scenario="normal", requested=2):
 
     Only Bedrock Converse, AWS CLI subprocess and STS client transport are
     replaced. Environment patch selects artifact location, never raises limits.
+
+    The service accepts one ``ticker``. With ``requested=2`` the input adapter
+    alone is widened to AAA and BBB, so the multi-company research, barrier
+    and ranking paths that the backend still supports stay covered natively.
+    ``count`` is how many of the requested tickers the mocked model confirms.
     """
+    requested_tickers = ["AAA", "BBB"][:requested]
     from shared.environment import load_environment
     from shared.frameworks.crewai.bedrock_compat import CompatibleBedrockLLM
 
@@ -160,9 +166,10 @@ def native_search_run(directory, *, count=2, scenario="normal", requested=2):
             )
             if stage == "discovery":
                 arguments = [
-                    {"query": "Semiconductors industry directory ticker exchange"},
+                    {"company_tickers": ["AAA"], "intent": "company_profile"},
                     {
-                        "query": "Semiconductors newly listed company directory",
+                        "company_tickers": ["AAA"],
+                        "intent": "exchange_listing",
                         "source_group": "fallback",
                     },
                 ]
@@ -233,7 +240,8 @@ def native_search_run(directory, *, count=2, scenario="normal", requested=2):
             if stage == "discovery":
                 arguments = [
                     {
-                        "query": "Semiconductors newly listed company directory",
+                        "company_tickers": ["AAA"],
+                        "intent": "exchange_listing",
                         "source_group": "fallback",
                     }
                 ]
@@ -316,7 +324,7 @@ def native_search_run(directory, *, count=2, scenario="normal", requested=2):
                 assert records or count == 0, (
                     "No collected tool records reached native final answer"
                 )
-                for ticker in ("AAA", "BBB")[:count]:
+                for ticker in requested_tickers[:count]:
                     root["companies"].append(
                         {
                             f"D{i + 1:02}": parameter(v, ids)
@@ -656,14 +664,18 @@ def native_search_run(directory, *, count=2, scenario="normal", requested=2):
         stack.enter_context(
             patch("shared.providers.aws.web_search.subprocess.run", side_effect=cli)
         )
-        try:
-            result = execute_stock_picker(
-                {
-                    "industry": "Semiconductors",
-                    "company_count": requested,
-                    "news_days": 30,
-                }
+        if requested > 1:
+            stack.enter_context(
+                patch(
+                    "projects.stock_picker.services.execution.one_ticker",
+                    lambda inputs: {
+                        **{k: v for k, v in inputs.items() if k != "ticker"},
+                        "tickers": requested_tickers,
+                    },
+                )
             )
+        try:
+            result = execute_stock_picker({"ticker": "AAA", "news_days": 30})
             error = None
         except (Exception, KeyboardInterrupt):  # noqa: BLE001 - native failures retained as evidence
             result = None

@@ -4,6 +4,8 @@ from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from projects.stock_picker.config import StockPickerSettings, configure_crew
 from projects.stock_picker.models.report import AssembledReport, NoCompaniesFoundReport
 from projects.stock_picker.runtime_context import (
@@ -22,6 +24,26 @@ from shared.settings import WebSearchSettings
 
 from .artifacts import execution_artifacts
 from .execution_output import execution_output
+
+
+def one_ticker(inputs: dict) -> dict:
+    """Turn the public ``ticker`` input into the research ``tickers`` list.
+
+    Callers name one company per run for now. Research and scoring already
+    handle a list, so this is the one place that would change to allow more.
+    Errors are raised as ``ValidationError`` so the CLI and UI word them like
+    any other input problem.
+    """
+    request = dict(inputs)
+    problems = []
+    if "tickers" in request:
+        problems.append({"type": "extra_forbidden", "loc": ("tickers",), "input": None})
+    if "ticker" not in request:
+        problems.append({"type": "missing", "loc": ("ticker",), "input": None})
+    if problems:
+        raise ValidationError.from_exception_data("StockPickerInputs", problems)
+    request["tickers"] = [request.pop("ticker")]
+    return request
 
 
 def execute_stock_picker(
@@ -68,9 +90,8 @@ def execute_stock_picker(
         configure_crew(crew, settings)
         merged = {
             **defaults,
-            "company_count": settings.company_count,
             "news_days": settings.news_days,
-            **(inputs or {}),
+            **one_ticker(inputs or {}),
             "current_date": research_today().isoformat(),
         }
         validated = ResearchContext.model_validate(merged)
@@ -145,7 +166,7 @@ def execute_stock_picker(
                 # The deterministic status is separate from AssembledReport.
                 status = NoCompaniesFoundReport(
                     research_date=validated.current_date,
-                    industry=validated.industry,
+                    tickers=validated.tickers,
                     requested_company_count=validated.company_count,
                     discovery=discovery,
                 )

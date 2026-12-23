@@ -352,9 +352,8 @@ class TestPhase3(unittest.TestCase):
                 ):
                     initialize_research_context(
                         {
-                            "industry": "Semiconductors",
+                            "tickers": ["AAA", "BBB"],
                             "current_date": str(today),
-                            "company_count": 2,
                             "news_days": 30,
                             "risk_tolerance": "Moderate",
                             "investment_horizon": "Long",

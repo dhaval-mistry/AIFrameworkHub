@@ -24,9 +24,8 @@ class TestNativeStructuredOutput(unittest.TestCase):
         self.enterContext(research_execution_scope())
         initialize_research_context(
             {
-                "industry": "Technology",
+                "tickers": ["AAA", "BBB"],
                 "current_date": "2026-12-07",
-                "company_count": 2,
                 "news_days": 90,
                 "risk_tolerance": "Moderate",
                 "investment_horizon": "Long",

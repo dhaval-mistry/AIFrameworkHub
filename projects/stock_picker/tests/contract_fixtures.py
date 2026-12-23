@@ -1,6 +1,8 @@
 """Explicit migration of synthetic v1 fixtures; never used by application code."""
 
+import json
 from datetime import timedelta
+from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -13,6 +15,26 @@ from projects.stock_picker.runtime_context import (
     record_collected_evidence,
 )
 from projects.stock_picker.services.research_contracts import evidence_ids
+
+
+def saved_inputs(folder: Path) -> dict:
+    """Read a saved run's inputs in today's one-ticker form.
+
+    Fixtures saved before Stock Lens asked for an industry and a company count.
+    The committed files stay untouched; the requested tickers are taken from
+    the run's own approved Discovery instead.
+    """
+    inputs = json.loads((folder / "research_inputs.json").read_text(encoding="utf-8"))
+    if "tickers" not in inputs:
+        discovery = json.loads(
+            (folder / "01_discovery.json").read_text(encoding="utf-8")
+        )
+        inputs.pop("industry", None)
+        inputs.pop("company_count", None)
+        inputs["tickers"] = [
+            row.get("ticker") or row["D02"]["value"] for row in discovery["companies"]
+        ]
+    return inputs
 
 
 def parameter(value, ids, reason="OFFLINE fixture: information unavailable"):
@@ -266,9 +288,8 @@ def seed_contracts(research):
 
     initialize_research_context(
         {
-            "industry": "Technology",
+            "tickers": [c.ticker for c in research[0].companies],
             "current_date": RESEARCH_DATE,
-            "company_count": 2,
             "news_days": 90,
             "risk_tolerance": "Moderate",
             "investment_horizon": "Long",

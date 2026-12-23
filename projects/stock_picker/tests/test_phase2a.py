@@ -167,7 +167,8 @@ def native_scope_run(
         if transform is not None:
             payload = transform(title, payload)
         if title == "DiscoveryContract" and bad_discovery:
-            payload["industry"] = "Wrong industry"
+            # Still invalid with zero companies: the date is always checked.
+            payload["research_date"] = "2000-01-01"
         if title == "FinancialContract" and retry and attempt == 1:
             payload["companies"][0]["ticker"] = "UNEXPECTED"
         if schema is not None:
@@ -237,11 +238,17 @@ def native_scope_run(
                 side_effect=AssertionError("Native fixture must not search"),
             )
         )
+        # The service accepts one ticker; widen only its input adapter so the
+        # two-company scope, barrier and ranking paths stay covered.
+        stack.enter_context(
+            patch(
+                "projects.stock_picker.services.execution.one_ticker",
+                lambda inputs: {"tickers": ["AAA", "BBB"]},
+            )
+        )
         error, error_trace = None, None
         try:
-            result = execute_stock_picker(
-                {"industry": "Technology", "company_count": 2}
-            )
+            result = execute_stock_picker({"ticker": "AAA"})
         except (Exception, KeyboardInterrupt) as exc:  # noqa: BLE001 - native guardrail exhaustion raises plain Exception; retain diagnostic evidence.
             result, error = None, str(exc)
             error_trace = traceback.format_exc()

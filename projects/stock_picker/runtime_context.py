@@ -1,5 +1,6 @@
 """Execution-specific context for Stock Picker research."""
 
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -7,7 +8,9 @@ from datetime import date
 from threading import Lock, RLock
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+TICKER = re.compile(r"[A-Z]{1,5}(?:[.-][A-Z]{1,2})?")
 
 
 class ResearchContext(BaseModel):
@@ -15,17 +18,40 @@ class ResearchContext(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    industry: str = Field(min_length=1)
+    # The user names the companies; Discovery only confirms who they are.
+    # The service and CLI accept one ticker for now. Research, scoring and
+    # ranking still handle a list, so allowing more later is an input change.
+    tickers: list[str] = Field(min_length=1, max_length=10)
 
     current_date: date
-
-    company_count: int = Field(ge=1, le=10, strict=True)
 
     news_days: int = Field(gt=0, strict=True)
 
     risk_tolerance: Literal["Low", "Moderate", "High"]
 
     investment_horizon: Literal["Short", "Medium", "Long"]
+
+    @field_validator("tickers", mode="before")
+    @classmethod
+    def normalize_tickers(cls, value):
+        # Exchange tickers are letters, optionally with a share-class suffix
+        # such as BRK.B or BF-B. Anything else is a typo, not a company.
+        if not isinstance(value, list) or any(not isinstance(t, str) for t in value):
+            raise ValueError("Tickers must be a list of ticker symbols.")
+        tickers = [t.strip().upper() for t in value]
+        for ticker in tickers:
+            if not TICKER.fullmatch(ticker):
+                raise ValueError(
+                    "A ticker is 1-5 letters, optionally followed by a share class such as BRK.B."
+                )
+        if len(set(tickers)) != len(tickers):
+            raise ValueError("Each ticker may appear only once.")
+        return tickers
+
+    @property
+    def company_count(self) -> int:
+        """How many companies were requested: one per ticker."""
+        return len(self.tickers)
 
 
 # ContextVar isolates values across compatible execution contexts

@@ -59,8 +59,8 @@ class NoCompaniesFoundReport(StrictContract):
 
     status: Literal["no_companies_found"] = "no_companies_found"
     research_date: date
-    industry: str
+    tickers: list[str]
     requested_company_count: int
     approved_company_count: Literal[0] = 0
     discovery: DiscoveryContract
-    message: str = "No evidence-supported companies were approved within this run's sources and budgets. This does not mean no such companies exist. Downstream research, scoring and reporting were skipped."
+    message: str = "The requested ticker could not be confirmed from this run's sources and budgets. Check the ticker; this does not prove it is invalid. Downstream research, scoring and reporting were skipped."

@@ -20,9 +20,7 @@ import gradio as gr
 from portal.theme import logo_svg
 from projects.stock_picker.ui import views
 from projects.stock_picker.ui.inputs import (
-    COMPANY_CHOICES,
     HORIZON_CHOICES,
-    INDUSTRIES,
     RISK_CHOICES,
     InputError,
     form_defaults,
@@ -101,21 +99,19 @@ def workflow_html(hall_url: str | None) -> str:
 
 
 def _inputs_line(inputs: dict) -> str:
-    count = inputs["company_count"]
     return (
-        f"{inputs['industry']} · {count} compan{'y' if count == 1 else 'ies'} · "
-        f"news from the last {inputs['news_days']} days · "
+        f"{inputs['ticker']} · news from the last {inputs['news_days']} days · "
         f"{inputs['risk_tolerance']} risk · {inputs['investment_horizon']} horizon"
     )
 
 
-def show_confirmation(industry, company_count, news_days, risk, horizon):
+def show_confirmation(ticker, news_days, risk, horizon):
     """Start research: check the inputs, then show the paid-run notice.
 
     Returns updates for (error message, Start button, confirmation, summary).
     """
     try:
-        inputs = prepare_inputs(industry, company_count, news_days, risk, horizon)
+        inputs = prepare_inputs(ticker, news_days, risk, horizon)
     except InputError as problem:
         return (
             gr.update(value=str(problem), visible=True),
@@ -227,19 +223,13 @@ def build_page(hall_url: str | None = None, manager: RunManager | None = None) -
             title = gr.HTML(views.title_html(), padding=False)
             with gr.Row(elem_classes="sp-cards") as setup:
                 with gr.Column(scale=3, min_width=320, elem_classes="sp-card"):
-                    # Searchable, but only the listed industries can be chosen.
-                    industry = gr.Dropdown(
-                        list(INDUSTRIES),
-                        value=defaults["industry"],
-                        label="Industry",
-                        filterable=True,
-                        allow_custom_value=False,
-                    )
-                    company_count = gr.Radio(
-                        list(COMPANY_CHOICES),
-                        value=defaults["company_count"],
-                        label="Companies to research",
-                        elem_classes="sp-seg",
+                    # One company per run. Its name, exchange and industry
+                    # are confirmed from sources before any research.
+                    ticker = gr.Textbox(
+                        label="Ticker symbol",
+                        value=defaults["ticker"],
+                        placeholder="For example NVDA, JPM or BRK.B",
+                        max_lines=1,
                     )
                     # precision=None keeps fractions, so 30.5 is rejected by
                     # prepare_inputs instead of being silently rounded.
@@ -298,7 +288,7 @@ def build_page(hall_url: str | None = None, manager: RunManager | None = None) -
             gr.Markdown(DISCLAIMER, elem_classes="sp-disclaimer")
             timer = gr.Timer(1.0, active=False)
 
-    form = [industry, company_count, news_days, risk, horizon]
+    form = [ticker, news_days, risk, horizon]
     confirm_parts = [error, start, confirm]
     view = [
         title,
@@ -359,8 +349,7 @@ def build_page(hall_url: str | None = None, manager: RunManager | None = None) -
     # No triggers and no inputs: runs once each time this page loads.
     gr.on(None, refresh(True), outputs=view, show_progress="hidden")
     return {
-        "industry": industry,
-        "company_count": company_count,
+        "ticker": ticker,
         "news_days": news_days,
         "risk": risk,
         "horizon": horizon,

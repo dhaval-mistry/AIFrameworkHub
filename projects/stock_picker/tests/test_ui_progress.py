@@ -129,7 +129,7 @@ class ProgressTest(unittest.TestCase):
                 "Gathering revenue, profit, debt and valuation figures.",
                 "Ran web search 1 for finances.",
                 (
-                    "Search limit reached for find companies; "
+                    "Search limit reached for confirm ticker; "
                     "working with what it already collected."
                 ),
             ],
@@ -149,7 +149,7 @@ class ProgressTest(unittest.TestCase):
         self.write([_event("task_completed", "find_trending_companies")])
         line = read_progress(self.folder).activity[-1].text
         # Escaping happens when the text is drawn, not here.
-        self.assertEqual(line, "Companies approved: <b>Chip</b> Co (CHP).")
+        self.assertEqual(line, "Confirmed: <b>Chip</b> Co (CHP).")
 
     def test_skipped_tasks_come_from_the_summary(self):
         self.write(
@@ -161,7 +161,7 @@ class ProgressTest(unittest.TestCase):
         )
         progress = read_progress(self.folder)
         self.assertEqual(progress.statuses["rank_companies"], "skipped")
-        self.assertIn("no companies were approved", progress.activity[-1].text)
+        self.assertIn("the ticker couldn't be confirmed", progress.activity[-1].text)
 
     def test_budget_denial_is_reported_once(self):
         denied = _event(

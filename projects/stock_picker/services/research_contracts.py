@@ -70,7 +70,9 @@ def missing_information(research):
 def validate_research(result, stage, *, recover=False):
     """Apply business rules that a parsed Pydantic contract cannot prove.
 
-    Checks the research date, industry and exact company scope, then each
+    Checks the research date and company scope: Discovery may confirm only the
+    requested tickers, and every stage repeats the industry Discovery found in
+    evidence (one industry per run, which suits one ticker). Then each
     parameter's evidence: the ID must have been collected by this stage (or be
     visible through approved Discovery) and must not be future-dated.
 
@@ -79,14 +81,12 @@ def validate_research(result, stage, *, recover=False):
     in diagnostics. Unknown is never treated as zero or as approved evidence.
     """
     context = get_research_context()
-    if (
-        result.research_date != context.current_date
-        or result.industry.casefold() != context.industry.casefold()
-    ):
-        raise ValueError("Incorrect research date or industry.")
+    if result.research_date != context.current_date:
+        raise ValueError("Incorrect research date.")
+    requested = ", ".join(context.tickers)
     omit_incomplete = (
-        "Omit this candidate if required evidence remains unavailable. "
-        'If no candidate qualifies, return the required JSON envelope with "companies": [].'
+        "Omit a ticker whose identity remains unconfirmed by collected evidence. "
+        'If none can be confirmed, return the required JSON envelope with "companies": [].'
     )
     if stage == "discovery" and any(
         not isinstance(c.ticker, str) or not c.ticker.strip() for c in result.companies
@@ -101,21 +101,33 @@ def validate_research(result, stage, *, recover=False):
         raise ValueError("Duplicate or empty companies.")
     visible = set()
     if stage == "discovery":
-        if len(tickers) > context.company_count:
-            raise ValueError("Too many companies.")
+        # Discovery confirms the companies the user named; it never chooses.
+        unexpected = [t for t in tickers if t not in context.tickers]
+        if unexpected:
+            raise ValueError(
+                f"Unrequested ticker(s) {', '.join(unexpected)}. Return only the "
+                f"requested ticker(s) {requested}, at most one row each; never "
+                "substitute another company. " + omit_incomplete
+            )
         for c in result.companies:
+            # D05 (description) and D06 (industry relevance) are optional:
+            # the user chose the company, so relevance needs no proof.
             missing = [
                 k
-                for k in ("D01", "D02", "D03", "D04", "D06")
+                for k in ("D01", "D02", "D03", "D04")
                 if getattr(c, k).status != "AVAILABLE"
             ]
             if missing:
                 raise ValueError(
                     f"{c.ticker}: Required Discovery evidence missing for {', '.join(missing)} "
-                    "(D03 is the exchange). "
-                    "If a search remains and D03 is missing, target the exchange using fallback sources. "
+                    "(D01 name, D02 ticker, D03 exchange, D04 industry). "
+                    "Keep every fact already supported; only fill the gap. "
+                    "If a search remains, use intent exchange_listing with source_group=fallback for D03. "
                     + omit_incomplete
                 )
+            # Identity (name, ticker, exchange) must be quoted from a source.
+            # D04 is a label that is not scored; it needs collected evidence
+            # like any parameter, but sources word industries differently.
             for key in ("D01", "D02", "D03"):
                 p = getattr(c, key)
 
@@ -139,13 +151,22 @@ def validate_research(result, stage, *, recover=False):
                 )
                 if not supported:
                     raise ValueError(
-                        f"{c.ticker} {key}: Company identity is not supported by collected evidence. "
-                        + omit_incomplete
+                        f"{c.ticker} {key}: the value must appear word for word in a "
+                        "cited collected source; copy the label exactly as that source "
+                        "shows it. " + omit_incomplete
                     )
-            if c.D04.value.casefold() != context.industry.casefold():
-                raise ValueError("Incorrect company industry.")
+            # The envelope repeats the industry found in evidence, so later
+            # stages and the report name the same industry as Discovery.
+            if result.industry.casefold() != c.D04.value.casefold():
+                raise ValueError(
+                    f"Envelope industry must repeat {c.ticker} D04 exactly: {c.D04.value!r}."
+                )
     else:
         discovery = get_validated_result("find_trending_companies")
+        if result.industry.casefold() != discovery.industry.casefold():
+            raise ValueError(
+                f"Envelope industry must repeat approved Discovery: {discovery.industry!r}."
+            )
         expected = {c.ticker.upper() for c in discovery.companies}
         validate_company_scope(expected, tickers, stage)
         visible = evidence_ids(discovery)

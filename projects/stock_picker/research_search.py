@@ -109,10 +109,30 @@ def research_search(
             + " "
             + templates[stage][intent]
         )
-    elif company_tickers is not None or intent is not None:
-        raise ValueError(
-            "Discovery uses an industry query, not company_tickers or intent."
-        )
+    else:
+        # Discovery confirms the requested tickers; like the other stages it
+        # never writes free text, so a query cannot drift to other companies.
+        requested = get_research_context().tickers
+        templates = {
+            "company_profile": "stock quote company profile exchange industry",
+            "exchange_listing": "stock exchange listing",
+        }
+        if query:
+            raise ValueError(
+                f"discovery: free-form queries are not allowed; use company_tickers and intent. Requested tickers={requested}."
+            )
+        if (
+            not isinstance(company_tickers, list)
+            or len(company_tickers) != 1
+            or not isinstance(company_tickers[0], str)
+            or company_tickers[0].strip().upper() not in requested
+        ):
+            raise ValueError(
+                f"discovery: company_tickers must be exactly one requested ticker from {requested}."
+            )
+        if intent not in templates:
+            raise ValueError(f"discovery: intent must be one of {sorted(templates)}.")
+        query = f"{company_tickers[0].strip().upper()} {templates[intent]}"
     if source_group not in {"preferred", "fallback"}:
         raise ValueError("Unknown source group.")
     if purpose not in {"recent", "background"} or (

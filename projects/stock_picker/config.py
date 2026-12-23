@@ -23,7 +23,6 @@ class StockPickerSettings(BaseModel):
     minimum_scoring_coverage: float = Field(
         default=60, ge=0, le=100, allow_inf_nan=False
     )
-    company_count: int = Field(default=1, ge=1, le=10)
     news_days: int = Field(default=90, gt=0)
     # Discovery may need a fallback lookup to prove each company's exchange;
     # 2 left none spare (2026-12-22 Banking run), so the owner raised it to 5.

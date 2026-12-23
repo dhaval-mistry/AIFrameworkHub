@@ -22,15 +22,17 @@ class WebSearchInput(BaseModel):
 
     query: str | None = Field(
         default=None,
-        description="Discovery only: a targeted industry search. Company research must omit this field.",
+        description="General searches only. Research stages must omit this field.",
     )
     company_tickers: list[str] | None = Field(
         default=None,
         min_length=1,
-        description='Financial/Market/Risk: a JSON array of approved Discovery tickers, e.g. ["TICKER"].',
+        description='Research stages: a JSON array of tickers, e.g. ["TICKER"]. Discovery: exactly one requested ticker; Financial/Market/Risk: approved Discovery tickers.',
     )
     intent: (
         Literal[
+            "company_profile",
+            "exchange_listing",
             "financial_results",
             "cash_debt_cash_flow",
             "valuation",
@@ -91,7 +93,7 @@ class AWSWebSearchTool(BaseTool):
         " Research-stage results contain search_status and results. Empty, filtered, provider_error "
         "and budget_exhausted are distinct; none permits invented facts. Use fallback explicitly "
         "only for evidence gaps; it is not a free extra request. Reuse returned evidence IDs."
-        " Financial/Market/Risk must omit query and supply approved company_tickers plus an intent; Python constructs the query."
+        " Research stages must omit query and supply company_tickers plus an intent; Python constructs the query."
     )
 
     args_schema: type[BaseModel] = WebSearchInput

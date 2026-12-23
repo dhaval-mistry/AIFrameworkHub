@@ -11,6 +11,7 @@ from pathlib import Path
 from time import perf_counter
 from unittest.mock import patch
 
+from contract_fixtures import saved_inputs
 from crewai.events.event_bus import crewai_event_bus
 from crewai.llms.providers.bedrock.completion import BedrockCompletion
 from crewai.tasks.task_output import TaskOutput
@@ -61,7 +62,7 @@ def replay_intel(directory, both_unknown=False):
     sdk_hash = hashlib.sha256(sdk.read_bytes()).hexdigest()
     load = lambda n: json.loads((SAVED / n).read_text(encoding="utf-8"))
     original_financial = load("02_financial_research.json")
-    inputs = load("research_inputs.json")
+    inputs = saved_inputs(SAVED)
     with (
         research_execution_scope(),
         patch.dict("os.environ", {"STOCK_PICKER_MINIMUM_SCORING_COVERAGE": "60"}),

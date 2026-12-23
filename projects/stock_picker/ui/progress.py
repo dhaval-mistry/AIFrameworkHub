@@ -28,7 +28,7 @@ STEP_BY_TASK = {step.task_name: step for step in STEPS}
 
 # The sentence shown when each step starts.
 STARTED = {
-    "find_trending_companies": "Looking for companies in this industry.",
+    "find_trending_companies": "Confirming the company, exchange and industry behind the ticker.",
     "research_financials": "Gathering revenue, profit, debt and valuation figures.",
     "analyze_market": "Checking recent news, competitors and market position.",
     "evaluate_risks": "Looking at what could go wrong for each company.",
@@ -47,7 +47,7 @@ SEARCH_LINE = re.compile(
     r"(Outgoing AWS search #\d+|BLOCKED search)"
 )
 SKIP_REASONS = {
-    "no_approved_companies": "no companies were approved",
+    "no_approved_companies": "the ticker couldn't be confirmed",
     "upstream_prerequisite_failed": "an earlier step didn't finish",
 }
 
@@ -204,9 +204,9 @@ def read_progress(folder: Path | None, started_at: datetime | None = None) -> Pr
             if step is DISCOVERY:
                 companies = approved_companies(folder)
                 text = (
-                    "Companies approved: " + ", ".join(companies) + "."
+                    "Confirmed: " + ", ".join(companies) + "."
                     if companies
-                    else "No companies were approved."
+                    else "The ticker couldn't be confirmed."
                 )
             activity.append(Activity(when, step, text))
         elif kind == "task_failed":

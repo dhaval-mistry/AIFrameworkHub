@@ -305,7 +305,7 @@ class RunArtifacts:
                 self.activity.snapshot(name, result, invalidated)
                 if name == "find_trending_companies":
                     self.discovery_counts = {
-                        "requested": self.inputs["company_count"],
+                        "requested": len(self.inputs["tickers"]),
                         "approved": len(result.companies),
                     }
                     if (
@@ -351,7 +351,7 @@ class RunArtifacts:
             self.write_json("execution_status.json", report.model_dump(mode="json"))
             (self.path / "execution_status.md").write_text(
                 redact(
-                    f"# Stock Picker: no companies approved\n\nResearch date: {report.research_date}; industry: {report.industry}.\n\nRequested: {report.requested_company_count}; approved: 0.\n\n{report.message}\n"
+                    f"# Stock Picker: ticker not confirmed\n\nResearch date: {report.research_date}; ticker: {', '.join(report.tickers)}.\n\nRequested: {report.requested_company_count}; approved: 0.\n\n{report.message}\n"
                 ),
                 encoding="utf-8",
             )

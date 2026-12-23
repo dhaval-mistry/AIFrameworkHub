@@ -166,6 +166,8 @@ def mocked_run(
             if "recent company news" in query
             else "evaluate_risks"
             if "filing risk factors" in query
+            else "find_trending_companies"
+            if "company profile" in query
             else query
         )
         with lock:
@@ -178,7 +180,7 @@ def mocked_run(
         items = list(source_records(models[name].model_dump(mode="json")))
         if name == "find_trending_companies":
             identity = " ".join(
-                f"{c.company_name} {c.ticker} {c.exchange}"
+                f"{c.company_name} {c.ticker} {c.exchange} {c.industry}"
                 for c in models[name].companies
             )
             for item in items:
@@ -196,6 +198,10 @@ def mocked_run(
     def run_tool(agent, task, tool, **arguments):
         # The mocked agent replaces AgentExecutor; emit labelled mock-tool
         # notifications through the existing bus so full evidence is retained.
+        if task.name == "find_trending_companies":
+            # Discovery confirms a requested ticker; Python builds the query.
+            arguments.pop("query", None)
+            arguments.update(company_tickers=["AAA"], intent="company_profile")
         if task.name in STAGES:
             arguments.pop("query", None)
             arguments.update(
@@ -436,10 +442,18 @@ def mocked_run(
                 Agent, "execute_task", autospec=True, side_effect=agent_response
             )
         )
+        # The service accepts one ticker; widen only its input adapter so the
+        # two-company research and ranking paths stay covered.
+        stack.enter_context(
+            patch(
+                "projects.stock_picker.services.execution.one_ticker",
+                lambda inputs: {"tickers": ["AAA", "BBB"]},
+            )
+        )
         if failure:
             with ThreadPoolExecutor(max_workers=1) as executor:
                 future = executor.submit(
-                    execute_stock_picker, {"industry": "Technology", "company_count": 2}
+                    execute_stock_picker, {"ticker": "AAA"}
                 )
                 assert failed_signal.wait(timeout=10)
                 try:
@@ -456,9 +470,7 @@ def mocked_run(
                 error = str(caught.exception)
             result = None
         else:
-            result = execute_stock_picker(
-                {"industry": "Technology", "company_count": 2}
-            )
+            result = execute_stock_picker({"ticker": "AAA"})
             error = None
     run = max(
         Path(directory).glob("*/execution_summary.json"),

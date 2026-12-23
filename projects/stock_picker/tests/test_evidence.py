@@ -10,7 +10,7 @@ from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from contract_fixtures import migrate
+from contract_fixtures import migrate, saved_inputs
 from crewai.tasks.task_output import TaskOutput
 from fixture_builders import create_company, create_financial_result, create_result
 from test_research_search import seed_search_scope
@@ -64,7 +64,7 @@ def financial_output(result, ids):
 class TestEvidence(unittest.TestCase):
     def setUp(self):
         self.enterContext(research_execution_scope())
-        initialize_research_context(create_inputs("Technology"))
+        initialize_research_context(create_inputs("TECH"))
 
     def test_source_id_resolution_and_unknown_ids(self):
         record = record_collected_evidence(
@@ -114,7 +114,7 @@ class TestEvidence(unittest.TestCase):
             all(r[0]["evidence_id"] == r[1]["evidence_id"] for r in results)
         )
         with research_execution_scope():
-            initialize_research_context(create_inputs("Independent"))
+            initialize_research_context(create_inputs("INDEP"))
             self.assertEqual(collected_urls(), set())
             with self.assertRaises(ValueError):
                 resolve_evidence(results[0][0]["evidence_id"])
@@ -226,7 +226,7 @@ class TestEvidence(unittest.TestCase):
         """
         root = FIXTURES / "onsemi_uncollected_citation"
         load = lambda name: json.loads((root / name).read_text(encoding="utf-8"))
-        initialize_research_context(load("research_inputs.json"))
+        initialize_research_context(saved_inputs(root))
         save_validated_result(
             "find_trending_companies", migrate("discovery", load("01_discovery.json"))
         )

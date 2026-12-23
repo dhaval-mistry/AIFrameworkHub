@@ -34,7 +34,7 @@ class TestExecutionOutput(unittest.TestCase):
                 StockPickerSettings(),
                 WebSearchSettings(),
                 {
-                    "company_count": 3,
+                    "tickers": ["TECH"],
                     "news_days": 7,
                     "current_date": "2026-12-09",
                 },
@@ -43,7 +43,7 @@ class TestExecutionOutput(unittest.TestCase):
             handlers[TaskStartedEvent](task, SimpleNamespace(task=task))
             raise RuntimeError("private-provider-value")
         self.assertIn("task research_financials: started", output.getvalue())
-        self.assertIn('"company_count": 3', output.getvalue())
+        self.assertIn('"tickers": ["TECH"]', output.getvalue())
         self.assertIn('"news_days": 7', output.getvalue())
         self.assertIn('"outcome": "failed"', output.getvalue())
         self.assertIn('"native_token_usage": null', output.getvalue())

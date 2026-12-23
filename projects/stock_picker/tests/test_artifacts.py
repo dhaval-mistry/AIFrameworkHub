@@ -35,9 +35,8 @@ from projects.stock_picker.services.artifacts import (
 from shared.settings import WebSearchSettings
 
 INPUTS = {
-    "industry": "Technology",
+    "tickers": ["AAA", "BBB"],
     "current_date": "2026-12-07",
-    "company_count": 2,
     "news_days": 30,
     "risk_tolerance": "Moderate",
     "investment_horizon": "Long",

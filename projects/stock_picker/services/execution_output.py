@@ -46,7 +46,7 @@ def execution_output(crew, settings, search_settings, inputs=None):
     if inputs is not None:
         # Show effective request values, not defaults that CLI/UI overrode.
         effective.update(
-            {key: inputs[key] for key in ("company_count", "news_days", "current_date")}
+            {key: inputs[key] for key in ("tickers", "news_days", "current_date")}
         )
     print(
         "[stock-picker] effective configuration: "

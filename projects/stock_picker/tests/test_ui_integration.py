@@ -80,7 +80,7 @@ class UiIntegrationTest(unittest.TestCase):
                 self.assertEqual(progress.model_calls, len(calls))
                 html = views.result_html(run, statuses)
                 board = views.board_html(statuses, progress)
-                self.assertIn("Find companies", board)
+                self.assertIn("Confirm ticker", board)
                 if outcome == "report":
                     self.assertEqual(statuses, ALL_DONE)
                     self.assertIn("<h2>Summary</h2>", html)
@@ -91,7 +91,7 @@ class UiIntegrationTest(unittest.TestCase):
                     self.assertEqual(
                         list(statuses.values()), ["done"] + ["skipped"] * 5
                     )
-                    self.assertIn("No companies were approved", html)
+                    self.assertIn("We couldn't confirm this ticker", html)
                     self.assertTrue(download_path(run).endswith(".md"))
                 elif outcome == "factual":
                     self.assertEqual(statuses["generate_final_report"], "factual")

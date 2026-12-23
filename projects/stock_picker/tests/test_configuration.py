@@ -43,10 +43,9 @@ class TestConfiguration(unittest.TestCase):
     def test_defaults_and_invalid_settings_fail_before_loading_or_authentication(self):
         with patch.dict(os.environ, {}, clear=True):
             defaults = StockPickerSettings.from_environment()
-            self.assertEqual(
-                (defaults.company_count, defaults.news_days),
-                (1, 90),
-            )
+            self.assertEqual(defaults.news_days, 90)
+            # Stock Lens researches the one ticker the user typed; no count setting.
+            self.assertFalse(hasattr(defaults, "company_count"))
             self.assertEqual(WebSearchSettings.from_environment().default_results, 3)
             self.assertEqual(
                 (
@@ -61,7 +60,6 @@ class TestConfiguration(unittest.TestCase):
             {"STOCK_PICKER_MARKET_MAX_ITER": "0"},
             {"STOCK_PICKER_MARKET_MAX_ITER": "101"},
             {"STOCK_PICKER_GUARDRAIL_MAX_RETRIES": "-1"},
-            {"STOCK_PICKER_COMPANY_COUNT": "11"},
             {"STOCK_PICKER_NEWS_DAYS": "0"},
             {"STOCK_PICKER_VERBOSE": "yes"},
             {"WEB_SEARCH_DEFAULT_RESULTS": "5", "WEB_SEARCH_MAX_RESULTS": "4"},
@@ -77,7 +75,7 @@ class TestConfiguration(unittest.TestCase):
                 ) as auth,
                 self.assertRaises(ValidationError),
             ):
-                execute_stock_picker({"industry": "Technology"})
+                execute_stock_picker({"ticker": "TECH"})
             loader.assert_not_called()
             auth.assert_not_called()
             with self.assertRaises(RuntimeError):
@@ -145,29 +143,22 @@ class TestConfiguration(unittest.TestCase):
         try:
             with patch.dict(
                 os.environ,
-                {"STOCK_PICKER_COMPANY_COUNT": "2", "STOCK_PICKER_NEWS_DAYS": "14"},
+                {"STOCK_PICKER_NEWS_DAYS": "14"},
             ):
-                execute_stock_picker({"industry": "Technology"})
+                execute_stock_picker({"ticker": "TECH"})
                 self.assertEqual(
-                    helper.crew.kickoff.call_args.kwargs["inputs"]["company_count"], 2
+                    helper.crew.kickoff.call_args.kwargs["inputs"]["tickers"], ["TECH"]
                 )
                 self.assertEqual(
                     helper.crew.kickoff.call_args.kwargs["inputs"]["news_days"], 14
                 )
-                execute_stock_picker(
-                    {"industry": "Technology", "company_count": 3, "news_days": 7}
-                )
-                self.assertEqual(
-                    helper.crew.kickoff.call_args.kwargs["inputs"]["company_count"], 3
-                )
+                execute_stock_picker({"ticker": "TECH", "news_days": 7})
                 self.assertEqual(
                     helper.crew.kickoff.call_args.kwargs["inputs"]["news_days"], 7
                 )
                 count = helper.crew.kickoff.call_count
                 with self.assertRaises(ValidationError):
-                    execute_stock_picker(
-                        {"industry": "Technology", "manager_max_iter": 99}
-                    )
+                    execute_stock_picker({"ticker": "TECH", "manager_max_iter": 99})
                 self.assertEqual(helper.crew.kickoff.call_count, count)
         finally:
             helper.doCleanups()

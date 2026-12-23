@@ -79,40 +79,44 @@ class TestSearchReliability(unittest.TestCase):
         command = self.cli.call_args.args[0]
         return json.loads(command[command.index("--filters") + 1])
 
+    def profile(self, **kwargs):
+        return research_search(
+            "discovery",
+            **{"company_tickers": ["AAA"], "intent": "company_profile", **kwargs},
+        )
+
+    def listing(self, **kwargs):
+        return research_search(
+            "discovery",
+            **{"company_tickers": ["AAA"], "intent": "exchange_listing", **kwargs},
+        )
+
     def test_preferred_fallback_empty_and_cached_queries_use_same_budget(self):
-        first = research_search("discovery", "Synthetic industry directory")
+        first = self.profile()
         self.assertEqual(first["search_status"], "empty")
         self.assertEqual(
             self.filters()["domainFilter"]["include"], ["preferred.example"]
         )
-        self.assertTrue(
-            research_search("discovery", " synthetic  INDUSTRY directory ")["reused"]
-        )
+        # The same ticker in any case builds the same query, so it is reused.
+        self.assertTrue(self.profile(company_tickers=[" aaa "])["reused"])
         self.assertEqual(self.cli.call_count, 1)
         self.respond(
             [{"url": "https://fallback.example/new", "text": "OFFLINE listing"}]
         )
-        found = research_search(
-            "discovery", "Fallback industry directory", source_group="fallback"
-        )
+        found = self.listing(source_group="fallback")
         self.assertEqual(found["search_status"], "ok")
         self.assertEqual(
             self.filters()["domainFilter"]["include"],
             ["fallback.example", "official.example"],
         )
-        cached = research_search(
-            "discovery", "Fallback industry directory", source_group="fallback"
-        )
+        cached = self.listing(source_group="fallback")
         self.assertEqual(found["results"], cached["results"])
         cached["results"][0]["text"] = "cannot mutate stored evidence"
         self.assertEqual(
             resolve_evidence(found["results"][0]["evidence_id"])["text"],
             "OFFLINE listing",
         )
-        self.assertEqual(
-            research_search("discovery", "Third query")["search_status"],
-            "budget_exhausted",
-        )
+        self.assertEqual(self.listing()["search_status"], "budget_exhausted")
         self.assertEqual(self.cli.call_count, 2)
 
     def test_provider_failures_are_not_empty_not_cached_and_consume_budget(self):
@@ -121,12 +125,10 @@ class TestSearchReliability(unittest.TestCase):
             subprocess.CalledProcessError(1, ["aws"], stderr="SECRET STDERR"),
         ):
             self.cli.side_effect = error
-            result = research_search("discovery", "Same failed query")
+            result = self.profile()
             self.assertEqual(result["search_status"], "provider_error")
             self.assertNotIn("SECRET STDERR", json.dumps(result))
-        self.assertEqual(
-            research_search("discovery", "Final")["search_status"], "budget_exhausted"
-        )
+        self.assertEqual(self.listing()["search_status"], "budget_exhausted")
         self.assertEqual(self.cli.call_count, 2)
 
     def test_malformed_provider_payloads_are_reported_as_failures(self):
@@ -149,9 +151,7 @@ class TestSearchReliability(unittest.TestCase):
                 {"url": "https://[broken", "text": "Malformed URL"},
             ]
         )
-        self.assertEqual(
-            research_search("discovery", "Denied source")["search_status"], "filtered"
-        )
+        self.assertEqual(self.profile()["search_status"], "filtered")
         self.respond(
             [
                 {
@@ -160,15 +160,15 @@ class TestSearchReliability(unittest.TestCase):
                 }
             ]
         )
-        result = research_search("discovery", "Irrelevant guide")
+        result = self.listing()
         self.assertEqual(result["search_status"], "ok")
         data = self.discovery(
             "Technology",
             "Synthetic Circuits",
-            "SYN",
+            "AAA",
             result["results"][0]["evidence_id"],
         )
-        with self.assertRaisesRegex(ValueError, "not supported"):
+        with self.assertRaisesRegex(ValueError, "word for word"):
             validate_research(data, "discovery")
 
     def discovery(self, industry, name, ticker, evidence):
@@ -193,13 +193,15 @@ class TestSearchReliability(unittest.TestCase):
             }
         )
 
-    def test_dynamic_industries_and_new_listing_require_collected_identity(self):
+    def test_any_industry_ticker_is_confirmed_from_collected_identity(self):
+        # No industry is configured anywhere: D04 comes from the evidence.
         for industry, name, ticker in (
             ("Semiconductors", "OFFLINE New Fab", "NEWF"),
             ("Biotechnology", "OFFLINE Genome Labs", "GENX"),
+            ("Banks - Diversified", "OFFLINE Big Bank", "BRK.B"),
         ):
             with self.subTest(industry=industry), research_execution_scope():
-                initialize_research_context({**INPUTS, "industry": industry})
+                initialize_research_context({**INPUTS, "tickers": [ticker]})
                 self.respond(
                     [
                         {
@@ -210,9 +212,10 @@ class TestSearchReliability(unittest.TestCase):
                         }
                     ]
                 )
-                query = f"{industry} recent IPO listed company ticker"
                 found = json.loads(
-                    AWSWebSearchTool(research_stage="discovery").run(query=query)
+                    AWSWebSearchTool(research_stage="discovery").run(
+                        company_tickers=[ticker.lower()], intent="company_profile"
+                    )
                 )
                 data = self.discovery(
                     industry, name, ticker, found["results"][0]["evidence_id"]
@@ -222,8 +225,21 @@ class TestSearchReliability(unittest.TestCase):
                     self.cli.call_args.args[0][
                         self.cli.call_args.args[0].index("--search-query") + 1
                     ],
-                    query,
+                    f"{ticker} stock quote company profile exchange industry",
                 )
+
+    def test_discovery_searches_only_the_requested_ticker(self):
+        for kwargs in (
+            {"query": "best bank stocks"},
+            {"query": "AAA", "company_tickers": ["AAA"], "intent": "company_profile"},
+            {"company_tickers": ["BBB"], "intent": "company_profile"},
+            {"company_tickers": ["AAA", "AAA"], "intent": "company_profile"},
+            {"company_tickers": ["AAA"], "intent": "financial_results"},
+            {"company_tickers": ["AAA"]},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                research_search("discovery", **kwargs)
+        self.cli.assert_not_called()
 
     def test_market_background_dispatch_is_configurable_and_policy_keyed(self):
         research_search("market", company_tickers=["AAA"], intent="recent_news")
@@ -332,24 +348,22 @@ class TestSearchReliability(unittest.TestCase):
                 StockPickerSettings(**kwargs)
 
     def test_reuse_cannot_cross_policy_stage_or_execution(self):
-        research_search("discovery", "Identical fixture")
+        self.profile()
         research_search(
             "financial", company_tickers=["AAA"], intent="financial_results"
         )
         with research_execution_scope():
             initialize_research_context(INPUTS)
-            research_search("discovery", "Identical fixture")
-        self.assertTrue(research_search("discovery", "Identical fixture")["reused"])
+            self.profile()
+        self.assertTrue(self.profile()["reused"])
         self.assertEqual(self.cli.call_count, 3)
         with patch.dict(
             os.environ, {"STOCK_PICKER_DISCOVERY_PREFERRED_DOMAINS": "other.example"}
         ):
-            research_search("discovery", "Identical fixture")
+            self.profile()
         self.assertEqual(self.cli.call_count, 4)
         self.assertEqual(
-            research_search("discovery", "Identical fixture", max_results=10)[
-                "search_status"
-            ],
+            self.profile(max_results=10)["search_status"],
             "budget_exhausted",
         )
 
@@ -357,8 +371,8 @@ class TestSearchReliability(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             log = ActivityLog(Path(folder) / "activity.log", RLock(), lambda text: text)
             with execution_activity(log.notice):
-                research_search("discovery", "Empty fixture")
-                research_search("discovery", "Empty fixture")
+                self.profile()
+                self.profile()
             text = (Path(folder) / "activity.log").read_text(encoding="utf-8")
             self.assertIn("Search outcome empty", text)
             self.assertIn("reused=True", text)

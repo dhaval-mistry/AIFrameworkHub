@@ -17,7 +17,7 @@ from projects.stock_picker.runtime_context import (
 
 
 def test_discovery_requires_exchange_evidence_and_accepts_empty_retry():
-    inputs = {**INPUTS, "industry": "Semiconductors", "company_count": 1}
+    inputs = {**INPUTS, "tickers": ["NVDA"]}
     with research_execution_scope():
         initialize_research_context(inputs)
         quote, article = record_collected_evidence(
@@ -51,7 +51,7 @@ def test_discovery_requires_exchange_evidence_and_accepts_empty_retry():
         }
         envelope = {
             "research_date": inputs["current_date"],
-            "industry": inputs["industry"],
+            "industry": "Semiconductors",  # must repeat D04
             "companies": [company],
         }
 

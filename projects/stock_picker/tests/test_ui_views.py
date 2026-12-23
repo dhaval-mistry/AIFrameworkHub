@@ -147,7 +147,7 @@ class EscapingTest(unittest.TestCase):
         html = views.failure_html(run, {"find_trending_companies": "done"})
         self.assertNotIn("<img", html)
         self.assertIn(FAILURE_NOTE, html)
-        self.assertIn("Finished before it stopped: Find companies.", html)
+        self.assertIn("Finished before it stopped: Confirm ticker.", html)
 
 
 class ScoresTest(unittest.TestCase):
@@ -293,7 +293,7 @@ class PlainWordingTest(unittest.TestCase):
         board = views.board_html(progress.statuses, progress)
         self.assertIn("3 of 3 web searches", board)
         self.assertNotIn("of 2 web searches", board)  # Market hasn't started
-        strip = views.run_strip_html(Run(inputs={"company_count": 1}), progress)
+        strip = views.run_strip_html(Run(inputs={"ticker": "NVDA"}), progress)
         self.assertIn("Web searches 3 of 5", strip)
 
 

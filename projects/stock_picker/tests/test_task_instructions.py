@@ -1,5 +1,6 @@
 """Offline regression checks for runtime-dated research instructions."""
 
+import json
 import unittest
 from pathlib import Path
 
@@ -25,7 +26,15 @@ class TestTaskInstructions(unittest.TestCase):
             self.assertIn("format-only retry", task["description"])
         discovery = crew["tasks"][0]["description"]
         self.assertIn("configured search-result default", discovery)
-        self.assertIn("Do not collect detailed financial metrics", discovery)
+        # Discovery confirms the user's ticker; it never picks companies.
+        for phrase in (
+            "Do not perform detailed Financial, Market or Risk research",
+            "never look for, add or substitute other companies",
+            "{tickers}",
+            "word for word",
+        ):
+            self.assertIn(phrase, discovery)
+        self.assertNotIn("{industry}", json.dumps(crew))
         self.assertNotIn("manager_agent", crew)
         self.assertEqual(crew["process"], "sequential")
 
@@ -35,8 +44,7 @@ class TestTaskInstructions(unittest.TestCase):
         crew = load_jsonc_file(Path(__file__).resolve().parents[1] / "crew.jsonc")
         inputs = {
             "current_date": "2026-12-07",
-            "industry": "Technology",
-            "company_count": 2,
+            "tickers": ["AAA", "BBB"],
             "news_days": 90,
             "risk_tolerance": "Moderate",
             "investment_horizon": "Long",

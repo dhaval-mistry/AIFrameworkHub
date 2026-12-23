@@ -18,7 +18,7 @@ class Step:
 
 DISCOVERY = Step(
     "find_trending_companies",
-    "Find companies",
+    "Confirm ticker",
     "Discovery agent",
     "#2563EB",
     "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15M16 16l5 5",

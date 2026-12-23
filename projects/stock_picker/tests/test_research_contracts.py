@@ -66,6 +66,41 @@ class TestResearchContracts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             validate_research(model, "discovery")
 
+    def test_discovery_confirms_only_the_requested_ticker_and_its_industry(self):
+        approved = self.inputs.discovery
+        # D05 (description) and D06 (relevance) are optional for a chosen ticker.
+        model = approved.model_copy(deep=True)
+        for company in model.companies:
+            company.D05 = type(company.D05)(
+                status="UNVERIFIED", value=None, evidence_ids=[], reason="OFFLINE"
+            )
+            company.D06 = type(company.D06)(
+                status="UNVERIFIED", value=None, evidence_ids=[], reason="OFFLINE"
+            )
+        self.assertIs(validate_research(model, "discovery"), model)
+        # D04 stays required: the run's industry comes from evidence.
+        model = approved.model_copy(deep=True)
+        model.companies[0].D04 = type(model.companies[0].D04)(
+            status="UNVERIFIED", value=None, evidence_ids=[], reason="OFFLINE"
+        )
+        with self.assertRaisesRegex(ValueError, "missing for D04"):
+            validate_research(model, "discovery")
+        # Discovery never substitutes a company the user did not ask for.
+        model = approved.model_copy(deep=True)
+        model.companies[0].D02.value = "ZZZ"
+        with self.assertRaisesRegex(ValueError, "Unrequested ticker"):
+            validate_research(model, "discovery")
+        # The envelope names the industry found in evidence, not a guess.
+        model = approved.model_copy(deep=True)
+        model.industry = "Something Else"
+        with self.assertRaisesRegex(ValueError, "repeat .* D04"):
+            validate_research(model, "discovery")
+        # Later stages repeat the approved Discovery industry.
+        model = self.inputs.market.model_copy(deep=True)
+        model.industry = "Something Else"
+        with self.assertRaisesRegex(ValueError, "approved Discovery"):
+            validate_research(model, "market")
+
     def test_null_unknown_requires_reason_and_available_requires_evidence(self):
         cls = type(self.inputs.market.companies[0].M01)
         for status in ("UNAVAILABLE", "UNVERIFIED"):

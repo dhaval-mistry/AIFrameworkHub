@@ -32,10 +32,10 @@ SUBTITLES = {
     "running": "Researching now",
     "report": "Your report is ready",
     "factual": "Your factual report is ready",
-    "no_companies": "No companies found",
+    "no_companies": "Ticker not confirmed",
     "failed": "Stopped early",
 }
-SETUP_SUBTITLE = "Researches companies in one industry and scores them on evidence"
+SETUP_SUBTITLE = "Researches one company by its ticker and scores it on evidence"
 
 CATEGORIES = {
     "financial_strength": "Financial strength",
@@ -279,10 +279,8 @@ def commentary_html(progress: Progress, running: bool) -> str:
 def run_strip_html(run: Run, progress: Progress) -> str:
     """The run's inputs, elapsed time and observed counts."""
     inputs = run.inputs
-    companies = inputs.get("company_count")
     chips = [
-        inputs.get("industry", ""),
-        f"{companies} compan{'y' if companies == 1 else 'ies'}",
+        inputs.get("ticker", ""),
         f"News from {inputs.get('news_days')} days",
         f"{inputs.get('risk_tolerance')} risk",
         f"{inputs.get('investment_horizon')} horizon",
@@ -583,11 +581,10 @@ def report_html(report) -> str:
 
 def no_companies_html(status) -> str:
     return _card(
-        "<h2>No companies were approved</h2>"
+        "<h2>We couldn't confirm this ticker</h2>"
         f"<p>{_e(status.message)}</p>"
-        f"<p class='sp-muted'>Industry: {_e(status.industry)}. Requested "
-        f"{_e(status.requested_company_count)}, approved 0.</p>"
-        "<p>Try another industry, or a longer news window.</p>"
+        f"<p class='sp-muted'>Ticker: {_e(', '.join(status.tickers))}.</p>"
+        "<p>Check the symbol, or try again later: sources can be briefly unavailable.</p>"
     )
 
 

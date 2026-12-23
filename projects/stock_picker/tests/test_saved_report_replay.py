@@ -10,7 +10,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from contract_fixtures import judgments, migrate
+from contract_fixtures import judgments, migrate, saved_inputs
 
 from projects.stock_picker.models.ranking import (
     CompanyQualitativeAssessment,
@@ -61,7 +61,7 @@ def replay_saved(directory):
     before = json.loads(last["output"])
     # The historical LLM report really did omit required caveats.
     assert missing_limitations(before["research_limitations"], caveats)
-    inputs = load("research_inputs.json")
+    inputs = saved_inputs(SAVED)
     with research_execution_scope():
         initialize_research_context(inputs)
         store = RunArtifacts(

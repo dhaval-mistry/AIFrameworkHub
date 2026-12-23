@@ -20,9 +20,8 @@ from projects.stock_picker.runtime_context import (
 from shared.frameworks.crewai.tools.web_search import AWSWebSearchTool
 
 INPUTS = {
-    "industry": "Technology",
+    "tickers": ["AAA"],
     "current_date": "2026-12-11",
-    "company_count": 1,
     "news_days": 30,
     "risk_tolerance": "Moderate",
     "investment_horizon": "Long",
@@ -45,7 +44,7 @@ def seed_search_scope(ticker="AAA"):
         [
             {
                 "url": "https://fixture.example/listing",
-                "text": f"OFFLINE Fab {ticker} NASDAQ",
+                "text": f"OFFLINE Fab {ticker} NASDAQ Technology",
                 "publishedAt": str(c.current_date),
             }
         ],
@@ -55,14 +54,14 @@ def seed_search_scope(ticker="AAA"):
         "OFFLINE Fab",
         ticker,
         "NASDAQ",
-        c.industry,
+        "Technology",
         "OFFLINE business",
-        c.industry,
+        "Technology",
     )
     model = DiscoveryContract.model_validate(
         {
             "research_date": str(c.current_date),
-            "industry": c.industry,
+            "industry": "Technology",
             "companies": [
                 {f"D{i:02}": parameter(v, [key]) for i, v in enumerate(values, 1)}
             ],

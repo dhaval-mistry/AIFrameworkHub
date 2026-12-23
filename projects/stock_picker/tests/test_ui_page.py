@@ -18,14 +18,11 @@ os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 import gradio as gr
 
 from projects.stock_picker.ui import CSS, page
-from projects.stock_picker.ui.inputs import INDUSTRIES
 from projects.stock_picker.ui.runs import Run, RunManager
 from projects.stock_picker.ui.workflow import STEPS
 
 CLEAN_ENV = {
-    k: v
-    for k, v in os.environ.items()
-    if k not in ("STOCK_PICKER_COMPANY_COUNT", "STOCK_PICKER_NEWS_DAYS")
+    k: v for k, v in os.environ.items() if k not in ("STOCK_PICKER_NEWS_DAYS",)
 }
 
 
@@ -49,24 +46,18 @@ def _html_values(blocks):
 class BuildPageTest(unittest.TestCase):
     def test_form_defaults(self):
         _, parts = _build()
-        self.assertEqual(parts["industry"].value, "Semiconductors")
-        self.assertEqual(parts["company_count"].value, 1)
+        self.assertEqual(parts["ticker"].value, "")
         self.assertEqual(parts["news_days"].value, 90)
         self.assertEqual(parts["risk"].value, "Moderate")
         self.assertEqual(parts["horizon"].value, "Medium")
         # No rounding in the browser: fractions reach prepare_inputs and are rejected.
         self.assertIsNone(parts["news_days"].precision)
 
-    def test_industry_is_a_searchable_closed_list(self):
+    def test_ticker_is_a_single_line_text_box(self):
         _, parts = _build()
-        industry = parts["industry"]
-        self.assertEqual([value for _, value in industry.choices], list(INDUSTRIES))
-        self.assertTrue(industry.filterable)
-        self.assertFalse(industry.allow_custom_value)
-
-    def test_company_count_offers_one_or_two(self):
-        _, parts = _build()
-        self.assertEqual([value for _, value in parts["company_count"].choices], [1, 2])
+        ticker = parts["ticker"]
+        self.assertIsInstance(ticker, gr.Textbox)
+        self.assertEqual(ticker.max_lines, 1)
 
     def test_confirmation_and_run_view_start_hidden(self):
         _, parts = _build()
@@ -143,7 +134,7 @@ class BuildPageTest(unittest.TestCase):
 class ConfirmationHandlersTest(unittest.TestCase):
     def test_valid_inputs_show_confirmation(self):
         error, start, confirm, summary = page.show_confirmation(
-            "Semiconductors", 2, 90, "Moderate", "Medium"
+            " nvda ", 90, "Moderate", "Medium"
         )
         self.assertFalse(error["visible"])
         self.assertFalse(start["visible"])
@@ -151,22 +142,21 @@ class ConfirmationHandlersTest(unittest.TestCase):
         # The notice repeats exactly what will be run.
         self.assertEqual(
             summary["value"],
-            "Semiconductors · 2 companies · news from the last 90 days · "
-            "Moderate risk · Medium horizon",
+            "NVDA · news from the last 90 days · Moderate risk · Medium horizon",
         )
 
     def test_invalid_inputs_show_message_and_keep_start(self):
         error, start, confirm, _ = page.show_confirmation(
-            "Semiconductors", 1, 30.5, "Moderate", "Medium"
+            "NVDA", 30.5, "Moderate", "Medium"
         )
         self.assertTrue(error["visible"])
         self.assertIn("whole number", error["value"])
         self.assertTrue(start["visible"])
         self.assertFalse(confirm["visible"])
 
-    def test_unlisted_industry_is_rejected(self):
+    def test_malformed_ticker_is_rejected(self):
         error, _, confirm, _ = page.show_confirmation(
-            "Crypto", 1, 90, "Moderate", "Medium"
+            "NVDA, AMD", 90, "Moderate", "Medium"
         )
         self.assertTrue(error["visible"])
         self.assertFalse(confirm["visible"])
@@ -175,7 +165,7 @@ class ConfirmationHandlersTest(unittest.TestCase):
         with patch(
             "projects.stock_picker.services.execution.execute_stock_picker"
         ) as service:
-            page.show_confirmation("Semiconductors", 1, 90, "Moderate", "Medium")
+            page.show_confirmation("NVDA", 90, "Moderate", "Medium")
         service.assert_not_called()
 
     def test_not_now_hides_confirmation(self):
@@ -188,7 +178,7 @@ class ConfirmationHandlersTest(unittest.TestCase):
 # Positions in the tuple every view handler returns (see page.render).
 TITLE, SETUP, RUN_VIEW, STRIP, WORKFLOW, BOARD, COMMENTARY, FEED = range(8)
 RESULTS, DOWNLOAD, NEW, LEAVE, TIMER = range(8, 13)
-VALID = ("Semiconductors", 2, 90, "Moderate", "Medium")
+VALID = ("NVDA", 90, "Moderate", "Medium")
 
 
 class FakeService:
@@ -242,8 +232,7 @@ class RunFlowTest(unittest.TestCase):
         self.assertEqual(
             service.calls[0],
             {
-                "industry": "Semiconductors",
-                "company_count": 2,
+                "ticker": "NVDA",
                 "news_days": 90,
                 "risk_tolerance": "Moderate",
                 "investment_horizon": "Medium",
@@ -260,10 +249,10 @@ class RunFlowTest(unittest.TestCase):
         service = FakeService()
         _, handlers = _build_with(service)
         for values in (
-            ("Semiconductors", 2, 30.5, "Moderate", "Medium"),
-            ("Crypto", 1, 90, "Moderate", "Medium"),
-            ("Semiconductors", 3, 90, "Moderate", "Medium"),
-            ("Semiconductors", 1, 90, "Reckless", "Medium"),
+            ("NVDA", 30.5, "Moderate", "Medium"),
+            ("", 90, "Moderate", "Medium"),
+            ("NVDA AMD", 90, "Moderate", "Medium"),
+            ("NVDA", 90, "Reckless", "Medium"),
         ):
             with self.subTest(values):
                 view = handlers["run"](*values)
@@ -275,10 +264,10 @@ class RunFlowTest(unittest.TestCase):
         manager, handlers = _build_with(service)
         handlers["run"](*VALID)
         first = manager.current
-        view = handlers["run"]("Banking", 1, 30, "Low", "Short")
+        view = handlers["run"]("JPM", 30, "Low", "Short")
         self.assertEqual(len(service.calls), 1)
         self.assertIs(manager.current, first)
-        self.assertIn("Semiconductors", view[3 + STRIP])
+        self.assertIn("NVDA", view[3 + STRIP])
         service.release.set()
         _wait(manager)
 
@@ -346,7 +335,7 @@ class RunFlowTest(unittest.TestCase):
             )
             service.release.set()
             manager, _ = _build_with(service)
-            manager.start(dict(zip(("industry",), VALID)))
+            manager.start(dict(zip(("ticker",), VALID)))
             _wait(manager)
             path = Path(page.download_path(manager.current))
             self.assertNotEqual(path.parent, folder)
