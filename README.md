@@ -10,9 +10,13 @@ A CrewAI crew that researches one company, given by its ticker symbol, with AWS 
 - **Status (2026-12-22):** completed end to end live from the command line (Live Test #3) and once from the browser (Live Test #5), one company each, before the switch to one ticker. Everything since, including the one-ticker input, is offline-tested only.
 - **Not investment advice:** research output is experimental.
 
+## Digital Twin
+
+A chatbot that answers questions about Dhaval's work, projects, articles and videos. It finds matching text in a local index (RAG) and answers from it. Its code lives in `projects/digital_twin`. Start with its [README](projects/digital_twin/README.md).
+
 ## Wayhall
 
-Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens is the only open door; Digital Twin and QueryQuest are marked "Coming soon". Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens and [Digital Twin](projects/digital_twin/README.md) are open; QueryQuest is marked "Coming soon". Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
 
 ## Read in this order (about 15–20 minutes)
 

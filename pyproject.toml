@@ -8,6 +8,10 @@ dependencies = [
     "gradio>=6.33.0",
     "python-dotenv>=1.2.4",
     "botocore[crt]>=1.43.46",
+    "boto3>=1.43.46",
+    "numpy>=2.5.5",
+    "openai>=2.54.0",
+    "requests>=2.34.2",
 ]
 
 [dependency-groups]

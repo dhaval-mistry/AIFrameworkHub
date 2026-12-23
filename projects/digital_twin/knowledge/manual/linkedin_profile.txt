@@ -1,0 +1,260 @@
+# LinkedIn profile
+
+## Skills, languages and certifications
+Top Skills
+ACR
+NoSQL
+Azure Service Bus
+Languages
+Gujarati
+English
+Hindi
+Certifications
+Microsoft Dynamics CRM 4.0
+Extending Microsoft Dynamics
+Microsoft Dynamics 4.0
+Customization and Configuration
+Microsoft Certified: Azure AI
+Fundamentals
+Microsoft Certified Professional
+AI - 103, Microsoft Certified: Azure
+AI Apps and Agents Developer
+Associate
+
+## Profile summary
+Dhaval Mistry
+Engineering Leader | Enterprise Architecture & Cloud Transformation
+| Software Engineering | Banking & Payments | Applied AI
+Jurupa Valley, California, United States
+Summary
+I’m an engineering leader with 20 years of experience leading
+enterprise technology modernization, software engineering, cloud
+transformation, and intelligent automation across banking and
+fintech.
+My strength lies in connecting business strategy with
+technical execution. I bring hands-on architecture experience
+together with engineering leadership to modernize complex
+systems, improve production reliability, and deliver secure, scalable
+technology solutions.
+Throughout my career, I’ve led globally
+distributed teams across the U.S., India, and China, working
+closely with business executives, product leaders, architects, and
+engineering teams to deliver enterprise transformation initiatives.
+My
+experience includes:
+- Leading core banking and payment platform
+modernization, including legacy-to-microservices transformation
+and enterprise API integration.
+- Driving Microsoft Dynamics 365
+cloud migration and enterprise application modernization.
+- Designing
+cloud-native solutions using Microsoft Azure, microservices,
+and event-driven architecture.
+- Implementing AI and intelligent
+automation solutions to improve operational efficiency and customer
+experience.
+- Strengthening engineering delivery through DevOps,
+test automation, production reliability, and continuous improvement.
+I
+believe effective engineering leadership requires more than technical
+expertise. It requires clear priorities, strong execution, accountability,
+and the ability to connect engineering decisions to measurable
+business outcomes.
+My focus is on building capable engineering
+teams, modernizing enterprise platforms, and applying cloud and
+AI technologies to solve meaningful business problems.
+Core Expertise: Engineering Leadership | Software Engineering |
+Enterprise Architecture | Azure Cloud | Applied AI & Intelligent
+Automation | Banking & Payments | Digital Transformation |
+Microservices | API Integration | Microsoft Dynamics 365 | DevOps |
+Production Reliability
+
+## Experience: East West Bank, current role
+East West Bank
+10 years 4 months
+FVP - Engineering Manager
+March 2022 - Present (4 years 10 months)
+Lead enterprise software engineering, solution architecture, and modernization
+across banking, payments, cloud platforms, and production operations. Partner
+with executives, architects, business leaders, and distributed engineering
+teams to turn business priorities into secure, scalable solutions.
+Key Achievements:
+• Payments Modernization: Led engineering delivery and architectural planning
+to modernize a 20-year-old wire payments platform using FIS Open Payment
+Framework, supporting approximately $1.5B in daily transaction value.
+• Cloud Architecture: Guided Azure-based microservices, secure APIs, event-
+driven integrations, and resilient distributed systems using .NET, Azure
+Kubernetes Service, and Azure Service Bus.
+• Enterprise Applications: Directed Microsoft Dynamics CRM 2016 migration to
+Dynamics 365 cloud, including integrations, hybrid connectivity, and production
+support.
+• Engineering Leadership: Built and led global teams across software
+development, quality engineering, production support, and robotic process
+automation.
+• Delivery Improvement: Increased cross-functional delivery speed by 25%
+through automation, clearer ownership, and stronger release practices.
+• Observability: Led an enterprise monitoring transformation, enabling
+proactive issue detection, faster incident investigation, and improved reliability.
+• Architecture Governance: Contributed to architecture reviews, technology
+evaluation, proofs of concept, security design, and production readiness.
+Technologies: Microsoft Azure, C#/.NET, AKS, Azure Service Bus, REST
+APIs, microservices, SQL Server, Dynamics 365, Power Platform, Jenkins,
+Grafana, Splunk, DevOps, CI/CD.
+
+## Experience: East West Bank, earlier roles
+Vice President - Software Development Manager
+March 2020 - March 2022 (2 years 1 month)
+El Monte, California, United States
+Associate Vice President - CRM Specialist, Lead Automation Engineer
+May 2018 - March 2020 (1 year 11 months)
+Providing complete solution to business in Dynamic CRM for different LOBs.
+(marketing, Sales, support)
+Development Responsibilities
+- Involve with business user, understand the business requirements & resolve
+their issue with technical solutions.
+- Design solution which solve business technical issues.
+- Design & develop reusable solution and implement in various CRM instance.
+- Setting up process to manage & implement development activities
+- Continues Integration & Continues Delivery using Jenkins (CloudBees)
+- Prepare, Develop & Integrate with Jenkins Dynamic CRM UI & Functional
+Automation Testing.
+- Auto deployment solution from DEV to QA to PROD
+- Train the team with CRM best practices
+- Managing product backlog, sprint user stories, sprint task list.
+- Responsible to close the sprint with all outstanding user stories by End date
+Support Responsibilities
+- Provide extensive support to CRM applications, Scribe, user queries.
+- Understand the pain of user with existing applications & create user stories to
+address the issue & get it resolve based on its priorities.
+- Provide ad hock training or training material to business administrator &
+users.
+Lead CRM Specialist
+September 2016 - May 2018 (1 year 9 months)
+El Monte, CA
+Providing complete solution to business in Dynamic CRM for different LOBs.
+(marketing, Sales, support)
+Development Responsibilities
+- Involve with business user, understand the business requirements & resolve
+their issue with technical solutions.
+- Design solution which solve business technical issues.
+- Design & develop reusable solution and implement in various CRM instance.
+- Setting up process to manage & implement development activities
+- Continues Integration & Continues Delivery using Jenkins (CloudBees)
+- Prepare, Develop & Integrate with Jenkins Dynamic CRM UI & Functional
+Automation Testing.
+- Auto deployment solution from DEV to QA to PROD
+- Train the team with CRM best practices
+- Managing product backlog, sprint user stories, sprint task list.
+- Responsible to close the sprint with all outstanding user stories by End date
+Support Responsibilities
+- Provide extensive support to CRM applications, Scribe, user queries.
+- Understand the pain of user with existing applications & create user stories to
+address the issue & get it resolve based on its priorities.
+- Provide ad hock training or training material to business administrator &
+users.
+
+## Experience: SunPlus Data Group, Inc.
+Customer Solutions Architect
+November 2012 - April 2017 (4 years 6 months)
+Delivered enterprise application development, solution architecture, and
+Microsoft Dynamics CRM implementations across client engagements in
+banking, education, and government.
+- Designed and implemented enterprise applications, custom CRM solutions,
+and system integrations using Microsoft technologies.
+- Translated business requirements into technical designs, integration
+solutions, and implementation plans.
+- Collaborated with clients, business stakeholders, and development teams to
+deliver maintainable enterprise systems.
+- Supported solution design, technical troubleshooting, application
+enhancements, and delivery coordination.
+Technology: Microsoft Dynamics CRM, C#/.NET, SQL Server, enterprise
+integration, web applications.
+
+## Experience: Bank of the West
+Lead CRM Specialist
+August 2015 - September 2016 (1 year 2 months)
+San Ramon
+Provide solution for enhancement / migration into CRM for all different LOBs.
+Gather complete requirement from users and put it into document, convert
+business requirement into technical requirement.
+Dev Team responsibilities
+Managing team, distribute the task & update the status, reviewing vendor's
+design document & approved their design after matching with business
+requirement.
+Support responsibilities
+Provide extensive support to PROD environment, managing & reviewing
+releases of each environment (DEV, QA, UAT & PROD).
+
+## Experience: Ascend Learning
+MS CRM Consultant
+January 2015 - August 2015 (8 months)
+Walnut creek
+Re-Architecture existing CRM 2013 implemented solution with efficient
+data sharing with different applications like ASP.net, GP, LMS (learning
+management system) & Paypal.
+
+## Experience: State of Wisconsin
+CRM Consultant
+November 2012 - December 2014 (2 years 2 months)
+Greater Madison Area
+Establishing system for State of Wisconsin, USA.
+Issue different kinds of licences to public who provide service, sales,
+manufacturing or agriculture. System manage licences information and their
+renewal information.
+System also communicate with other Department of the State of Wisconsin to
+managing above licences using below technologies.
+WCF, SSIS, Data Connector, ASP.Net portal. etc.
+
+## Experience: Synechron
+1 year 7 months
+Sr Software Associate
+May 2011 - November 2012 (1 year 7 months)
+Pune
+Working as Techno Functional,
+Discuss business requirement with client and design system accordingly.
+Customer Relationship Management Specialist
+May 2011 - October 2012 (1 year 6 months)
+Developed advanced customizations in Microsoft Dynamics CRM 4.0,2011
+for banking clients, enhancing system functionality and client satisfaction.
+Integrated ASP.NET and TIBCO services, expanding application capability
+and reliability, which improved system performance and user experience.
+Provided CRM training and mentorship, which improved team productivity and
+code quality, leading to more efficient project delivery. Delivered extensive
+operational support to the business, ensuring system stability and reliability.
+
+## Experience: Tata Consultancy Services
+11 months
+Senior Software Engineer
+September 2010 - May 2011 (9 months)
+Enhanced CRM customization and reporting features, which improved data
+visibility and improved user experience, leveraging AI-assisted development
+tools. Led data migration and release management for enterprise-wide
+deployments, which resulted in minimal downtime and seamless transitions
+by utilizing Agile methodologies. Provided training on MS Dynamics CRM
+4.0 to team members, supporting knowledge transfer and skill development.
+Supported the release processes by deploying CRM components, which
+ensured smooth transitions and improved environment performance.
+ITA - Sr. Software Engineer
+July 2010 - May 2011 (11 months)
+Bangalore
+Working as MS Dynamics CRM Techno Functional.
+
+## Experience: eInfochips
+Software Engineer
+February 2006 - July 2010 (4 years 6 months)
+Greater Ahmedabad Area
+Worked as Software developer in verious technologies (.Net, Database,
+BizTalk, Dynamics CRM & GP, Scribe, etc.)
+
+## Education
+S.K.Patel Institute of Management and Computer Studies,
+Gandhinagar
+MCA, Computer Engineering · (2003 - 2006)
+B. K. M. Scient College, South Gujarat University
+B. C. A, Computer Engineering · (2000 - 2003)
+Bai ava bai high school, Valsad
+Schooling, Study · (1988 - 2000)
+Gujarat University
+Master of Computer Applications
+Gujarat University
+Bachelor's Degree

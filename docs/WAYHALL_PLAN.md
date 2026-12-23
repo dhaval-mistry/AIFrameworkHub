@@ -9,7 +9,7 @@ AIFrameworkHub is one learning project that holds several small AI apps. Visitor
 - The repository stays `AIFrameworkHub`. The public name is **Wayhall**, with a small "by Mahantai".
 - Every screen is built in Gradio. There is no React, Node or separate API.
 - It is one app with one deployment, one address and one login. Projects are never hosted separately.
-- Apps so far: Stock Lens (in this repository, folder `projects/stock_picker`), Digital Twin and QueryQuest (to be added). More will follow.
+- Apps so far: Stock Lens (in this repository, folder `projects/stock_picker`), Digital Twin (`projects/digital_twin`) and QueryQuest (to be added). More will follow.
 
 ## Agreed
 
@@ -26,6 +26,7 @@ portal/                 the hallway only
   app.py                creates the one Gradio app and its routes
   hall.py               the doors
   registry.py           name, text, route, color and status of each project
+  room.py               shared top bar, exit door and title for new rooms
   theme.py              shared look
 projects/
   stock_picker/ui/      build_page(hall_url)
@@ -46,10 +47,10 @@ shared/                 code used by more than one project
 2. **Done:** hallway with Stock Picker as the only open door (commit `66eb468`).
 3. **Done:** remaining Stock Picker batches: confirmation, progress, results and the real service (commit `fd455ed`). One live run from the browser succeeded on 2026-12-22 (Live Test #5).
    - **Since then (offline-tested):** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count (`feature/stock-lens`).
-4. **Planned:** Digital Twin, then QueryQuest.
+4. **Digital Twin:** built on `feature/digital-twin` and offline-tested (2026-12-23). The knowledge index was rebuilt live the same day; no live answer has run yet. **QueryQuest:** planned next.
 5. **Planned:** AWS hosting.
 
-The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, Digital Twin and QueryQuest also appear as doors marked "Coming soon" that cannot be opened; only Stock Lens opens. Start it with `python run.py wayhall`.
+The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, QueryQuest appears as a door marked "Coming soon" that cannot be opened; Stock Lens and Digital Twin open. Start it with `python run.py wayhall`.
 
 ## Proposed hosting, for later
 
@@ -71,6 +72,9 @@ Stock Lens can run one research job at a time, because its output capture and ev
 - **Branch:** the UI work is on `feature/stock-picker-ui`, from `feature/stock-picker-sequential`.
 - **`on_started`:** approved and implemented as an optional argument on `execute_stock_picker()`; the command line does not use it.
 
+- **Digital Twin source:** copied from the `AIAgents` repository, which stays as it is. Imports, settings, email and the page changed; the search and prompts did not.
+- **Existing QueryQuest site and repositories:** they stay online and unchanged.
+
 ## Open questions
 
-- Where is the Digital Twin code today, and what must change to move it here?
+- Hosting: the Digital Twin chat model uses a Bedrock API key, but the plan above is an IAM role with no keys on the server. Choose one before hosting.

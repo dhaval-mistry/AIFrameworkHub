@@ -24,11 +24,13 @@ CLEAN_ENV = {
 
 
 class RegistryTest(unittest.TestCase):
-    def test_stock_picker_is_the_only_open_room(self):
-        self.assertEqual([room.name for room in open_rooms()], ["Stock Lens"])
+    def test_open_and_closed_rooms(self):
+        self.assertEqual(
+            [room.name for room in open_rooms()], ["Stock Lens", "Digital Twin"]
+        )
         self.assertEqual(
             {room.name for room in ROOMS if room.status == "coming_soon"},
-            {"Digital Twin", "QueryQuest"},
+            {"QueryQuest"},
         )
 
     def test_open_rooms_have_a_route_and_package(self):
@@ -85,7 +87,14 @@ class PortalTest(unittest.TestCase):
         app, _ = self._build()
         self.assertIsInstance(app, gr.Blocks)
         paths = {path: name for path, name, _ in app.pages}
-        self.assertEqual(paths, {"": "Home", "stock-picker": "Stock Lens"})
+        self.assertEqual(
+            paths,
+            {
+                "": "Home",
+                "stock-picker": "Stock Lens",
+                "digital-twin": "Digital Twin",
+            },
+        )
 
     def test_room_page_shows_the_exit_button(self):
         app, _ = self._build()
@@ -93,11 +102,13 @@ class PortalTest(unittest.TestCase):
             str(b.value) for b in app.blocks.values() if isinstance(b, gr.HTML)
         )
         self.assertIn('<a class="sp-exit" href="/">', html)
+        self.assertIn('<a class="wh-exit" href="/">', html)
 
     def test_css_combines_hall_and_room_styles(self):
         _, css = self._build()
         self.assertIn(".wh-hall", css)
         self.assertIn(".sp-room", css)
+        self.assertIn(".dt-room", css)
 
     def test_launch_is_local_only(self):
         with (

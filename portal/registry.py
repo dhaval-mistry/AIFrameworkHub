@@ -46,7 +46,9 @@ ROOMS = (
         color="#3730A3",
         frame_color="#D5D8FF",
         icon=PEOPLE_ICON,
-        status="coming_soon",
+        status="open",
+        route="/digital-twin",
+        package="projects.digital_twin.ui",
     ),
     Room(
         name="QueryQuest",

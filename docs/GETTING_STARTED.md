@@ -37,6 +37,19 @@ Installation, running and offline testing are covered once, in the [Stock Lens R
 
 Settings are validated at startup; for example, URLs, wildcards or overlarge domain lists are rejected. Don't change the model or provider to experiment without approval.
 
+## Digital Twin settings
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DIGITAL_TWIN_CHAT_BASE_URL` | required | Bedrock's OpenAI-compatible address |
+| `DIGITAL_TWIN_CHAT_API_KEY` | required | Bedrock API key for the chat model |
+| `DIGITAL_TWIN_CHAT_MODEL` | `openai.gpt-oss-20b` | Chat model |
+| `DIGITAL_TWIN_EMAIL_FROM` | empty (email off) | Sender, verified in Amazon SES |
+| `DIGITAL_TWIN_EMAIL_TO` | same as sender | Who receives the emails |
+| `DIGITAL_TWIN_EMBEDDING_REGION` | `AWS_DEFAULT_REGION` | Region for Titan embeddings |
+| `DIGITAL_TWIN_EMBEDDING_DIMENSIONS` | `1024` | Rebuild the index after changing it |
+| `DIGITAL_TWIN_MIN_SIMILARITY` | `0.0` | Ignore passages that score below this |
+
 ## Wayhall portal
 
 `run.py wayhall` takes no arguments and reads the same root `.env` as the command line.

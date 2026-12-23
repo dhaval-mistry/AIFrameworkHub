@@ -24,11 +24,15 @@ name = "aiframeworkhub"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "boto3" },
     { name = "botocore", extra = ["crt"] },
     { name = "crewai", extra = ["bedrock"] },
     { name = "crewai-tools" },
     { name = "gradio" },
+    { name = "numpy" },
+    { name = "openai" },
     { name = "python-dotenv" },
+    { name = "requests" },
 ]
 
 [package.dev-dependencies]
@@ -39,11 +43,15 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.43.46" },
     { name = "botocore", extras = ["crt"], specifier = ">=1.43.46" },
     { name = "crewai", extras = ["bedrock"], specifier = "==1.15.50" },
     { name = "crewai-tools", specifier = ">=1.15.50" },
     { name = "gradio", specifier = ">=6.33.0" },
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "openai", specifier = ">=2.54.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "requests", specifier = ">=2.34.2" },
 ]
 
 [package.metadata.requires-dev]

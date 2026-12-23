@@ -15,6 +15,7 @@ import gradio as gr
 
 from portal.hall import build_hall
 from portal.registry import open_rooms
+from portal.room import ROOM_CSS
 from portal.theme import HALL_CSS, build_theme
 
 HALL_URL = "/"
@@ -29,7 +30,7 @@ def build_portal() -> tuple[gr.Blocks, str]:
     for room, package in rooms:
         with app.route(room.name, room.route, show_in_navbar=False):
             package.build_page(hall_url=HALL_URL)
-    css = "\n".join([HALL_CSS, *(package.CSS for _, package in rooms)])
+    css = "\n".join([HALL_CSS, ROOM_CSS, *(package.CSS for _, package in rooms)])
     return app, css
 
 

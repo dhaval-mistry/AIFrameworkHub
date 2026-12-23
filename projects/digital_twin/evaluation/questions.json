@@ -1,0 +1,10 @@
+[
+  {"question": "Which AI projects have you built?", "expected_titles": ["master resume", "projects", "GitHub: dhaval-mistry/AIFrameworkHub"]},
+  {"question": "What is Stock Lens and how does it work?", "expected_titles": ["projects"]},
+  {"question": "Tell me about QueryQuest.", "expected_titles": ["projects", "GitHub: dhaval-mistry/QueryQuest"]},
+  {"question": "What does UNShaken Smart Coach do?", "expected_titles": ["projects", "GitHub: dhaval-mistry/unshaken-smart-coach"]},
+  {"question": "Can AI find the root cause in a million logs?", "expected_titles": ["AI Can Read a Million Logs. But Can It Find the Right Root Cause?", "AI Can Read 1 Million Logs. But Can It Find the Root Cause? 🔍 #Shorts"]},
+  {"question": "What is your leadership style?", "expected_titles": ["master resume", "professional summary", "linkedin profile"]},
+  {"question": "Where do you work and what is your role?", "expected_titles": ["master resume", "professional summary", "linkedin profile"]},
+  {"question": "What observability tools have you used?", "expected_titles": ["master resume", "skills", "projects", "GitHub: dhaval-mistry/grafana-poc"]}
+]
