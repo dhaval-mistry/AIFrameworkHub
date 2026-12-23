@@ -133,7 +133,7 @@ def main():
         f"[OK] {result['generated']} new embedding requests; {result['cached']} cache hits"
     )
     print(f"Index: {INDEX_DIR / 'vectors.npz'}")
-    print("Review chunks.json before committing. Restart Wayhall after refreshing.")
+    print("Review chunks.json before committing. The next question uses the new index.")
 
 
 if __name__ == "__main__":

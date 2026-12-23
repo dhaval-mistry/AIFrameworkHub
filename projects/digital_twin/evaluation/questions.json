@@ -1,4 +1,5 @@
 [
+  {"question": "What are the certifications he is carrying?", "expected_titles": ["master resume", "skills", "linkedin profile"]},
   {"question": "Which AI projects have you built?", "expected_titles": ["master resume", "projects", "GitHub: dhaval-mistry/AIFrameworkHub"]},
   {"question": "What is Stock Lens and how does it work?", "expected_titles": ["projects"]},
   {"question": "Tell me about QueryQuest.", "expected_titles": ["projects", "GitHub: dhaval-mistry/QueryQuest"]},

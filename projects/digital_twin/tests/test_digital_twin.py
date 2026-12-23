@@ -15,6 +15,7 @@ from botocore.exceptions import BotoCoreError
 
 from portal.room import ROOM_CSS
 from projects.digital_twin import chat_service, refresh_knowledge, tools
+from projects.digital_twin.rag import chat as rag_chat
 from projects.digital_twin.rag import sources
 from projects.digital_twin.rag.embeddings import EmbeddingConfig
 from projects.digital_twin.rag.vectors import LocalVectors, build_index
@@ -211,3 +212,17 @@ def test_room_styles_do_not_leak(css, scope):
         if "{" in rule and not selector.startswith("@"):
             for part in selector.split(","):
                 assert part.strip().startswith((scope, f"body:has({scope})")), part
+
+
+def test_rebuilt_index_loads_without_a_restart(tmp_path, monkeypatch):
+    loads = []
+    monkeypatch.setattr(rag_chat, "INDEX_DIR", tmp_path)
+    monkeypatch.setattr(rag_chat, "LocalVectors", lambda: loads.append(1) or len(loads))
+    rag_chat._load_index.cache_clear()
+    file = tmp_path / "vectors.npz"
+    file.write_bytes(b"old")
+    os.utime(file, ns=(1, 1))
+    assert (rag_chat.index(), rag_chat.index()) == (1, 1)
+    os.utime(file, ns=(2_000_000_000, 2_000_000_000))
+    assert rag_chat.index() == 2
+    rag_chat._load_index.cache_clear()

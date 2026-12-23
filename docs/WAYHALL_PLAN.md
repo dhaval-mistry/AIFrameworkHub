@@ -47,7 +47,7 @@ shared/                 code used by more than one project
 2. **Done:** hallway with Stock Picker as the only open door (commit `66eb468`).
 3. **Done:** remaining Stock Picker batches: confirmation, progress, results and the real service (commit `fd455ed`). One live run from the browser succeeded on 2026-12-22 (Live Test #5).
    - **Since then (offline-tested):** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count (`feature/stock-lens`).
-4. **Digital Twin:** built on `feature/digital-twin` and offline-tested (2026-12-23). The knowledge index was rebuilt live the same day; no live answer has run yet. **QueryQuest:** planned next.
+4. **Digital Twin:** built on `feature/digital-twin` and offline-tested (2026-12-23). The knowledge index was rebuilt live and the owner confirmed a live certifications answer from it the same day. Email has not run live yet. **QueryQuest:** planned next.
 5. **Planned:** AWS hosting.
 
 The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, QueryQuest appears as a door marked "Coming soon" that cannot be opened; Stock Lens and Digital Twin open. Start it with `python run.py wayhall`.

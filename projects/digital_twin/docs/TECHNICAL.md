@@ -49,4 +49,4 @@ Offline and free:
 | "The chat is not set up yet" | Add the chat URL and key to `.env` |
 | "My knowledge search is unavailable" | Run `aws login`, then try again |
 | "My knowledge index is unavailable" | [Rebuild the index](KNOWLEDGE.md#refresh-it) |
-| Old answers after a rebuild | Restart Wayhall |
+| Old answers after a rebuild | Start a new chat. The new index loads with the next question |

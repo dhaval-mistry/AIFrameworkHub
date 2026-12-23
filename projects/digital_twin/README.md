@@ -42,5 +42,6 @@ Each question makes small paid AWS calls.
 
 - **Offline-tested:** chat flow, search, email tool and page.
 - **Run live:** the index rebuild (315 passages). The 8 search checks ran on an earlier index, before the master resume was added.
-- **Not run live yet in Wayhall:** chat answers and email.
+- **Checked live by the owner:** the chat replies in Wayhall, and the certifications answer uses the newest index. Other answers have not been checked one by one.
+- **Not run live yet:** email.
 - See [Knowledge](docs/KNOWLEDGE.md) to refresh the index.

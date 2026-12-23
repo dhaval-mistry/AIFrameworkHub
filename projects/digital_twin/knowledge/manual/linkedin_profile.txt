@@ -10,16 +10,14 @@ Gujarati
 English
 Hindi
 Certifications
-Microsoft Dynamics CRM 4.0
-Extending Microsoft Dynamics
-Microsoft Dynamics 4.0
-Customization and Configuration
-Microsoft Certified: Azure AI
-Fundamentals
+Microsoft Certified: Multi-Agent AI Solutions Expert (AI-500)
+Microsoft Certified: Azure AI Cloud Developer Associate (AI-200)
+Microsoft Certified: Azure AI Apps and Agents Developer Associate (AI-103)
+Microsoft Certified: Azure Fundamentals
+Microsoft Certified: Azure AI Fundamentals
 Microsoft Certified Professional
-AI - 103, Microsoft Certified: Azure
-AI Apps and Agents Developer
-Associate
+Microsoft Dynamics CRM 4.0 Extending Microsoft Dynamics
+Microsoft Dynamics CRM 4.0 Customization and Configuration
 
 ## Profile summary
 Dhaval Mistry

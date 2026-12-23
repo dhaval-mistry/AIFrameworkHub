@@ -110,8 +110,6 @@ Dhaval's Microsoft certifications, newest first:
 - Microsoft Certified: Azure Fundamentals. Issued April 2025.
 - Microsoft Certified: Azure AI Fundamentals. Issued March 2025.
 
-The LinkedIn PDF export shows only some certifications. This list is more complete.
-
 ## Public Professional Links
 
 - LinkedIn: https://www.linkedin.com/in/dhavalmmistry/

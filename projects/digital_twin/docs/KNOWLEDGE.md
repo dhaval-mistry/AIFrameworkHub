@@ -20,7 +20,7 @@ For full video content, export captions from YouTube Studio. See [how to name th
 
 ```mermaid
 flowchart LR
-    A[1. Edit notes] --> B[2. Preview<br/>free] --> C[3. Rebuild<br/>small AWS cost] --> D[4. Restart Wayhall]
+    A[1. Edit notes] --> B[2. Preview<br/>free] --> C[3. Rebuild<br/>small AWS cost] --> D[4. Ask a question<br/>new index loads by itself]
 ```
 
 **Preview.** Read `knowledge/source_preview.json` before you continue:
@@ -35,7 +35,7 @@ flowchart LR
 .venv\Scripts\python.exe run.py projects/digital_twin/refresh_knowledge.py
 ```
 
-**Check.** Asks 8 test questions and shows which sources were found (small AWS cost):
+**Check.** Asks 9 test questions and shows which sources were found (small AWS cost):
 
 ```powershell
 .venv\Scripts\python.exe run.py projects/digital_twin/evaluate_retrieval.py projects/digital_twin/evaluation/questions.json

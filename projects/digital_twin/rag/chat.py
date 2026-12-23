@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 from projects.digital_twin.rag.settings import (
     CONFIG_FILE,
+    INDEX_DIR,
     LINKS,
     MAX_CONTEXT_CHARS,
     MAX_HISTORY_CHARS,
@@ -17,10 +18,17 @@ from projects.digital_twin.rag.vectors import LocalVectors
 
 
 @lru_cache(maxsize=1)
-# Load and validate the local vector snapshot once per application process.
-def index():
+# Keep one validated snapshot in memory. "version" changes when the file changes.
+def _load_index(version):
     # Never silently fall back to TF-IDF or an ungrounded chat when index is bad.
     return LocalVectors()
+
+
+# Return the current index. After a rebuild the file time changes, so the next
+# question loads the new index and Wayhall does not need a restart.
+def index():
+    file = INDEX_DIR / "vectors.npz"
+    return _load_index(file.stat().st_mtime_ns if file.exists() else None)
 
 
 # Merge owner-configured public links with safe defaults and reject non-HTTPS
