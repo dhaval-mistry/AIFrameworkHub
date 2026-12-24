@@ -76,10 +76,10 @@ def _answer(message: str, history: list) -> str:
             return "The answer service returned no response. Please try again."
         reply = response.choices[0].message
         if not reply.tool_calls:
-            return (
-                reply.content
-                or "I do not have enough verified information to answer that."
-            )
+            if not reply.content:
+                return "I do not have enough verified information to answer that."
+            # The model likes a special dash (U+2011) that breaks links.
+            return reply.content.replace("\u2011", "-")
         if round_number < MAX_TOOL_ROUNDS:
             messages.append(reply.model_dump(exclude_none=True))
             messages.extend(handle_tool_calls(reply.tool_calls))
