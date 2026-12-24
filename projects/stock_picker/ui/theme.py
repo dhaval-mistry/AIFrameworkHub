@@ -57,6 +57,8 @@ body:has(.sp-room) footer, body:has(.sp-room) .nav-holder {{ display: none !impo
 .sp-room .sp-exit:hover .sp-exit-leaf, .sp-room .sp-exit:focus-visible .sp-exit-leaf {{
   transform: perspective(200px) rotateY(48deg);
 }}
+.sp-room .sp-plan {{ padding: 12px 4px; font-weight: 600; color: #FFFFFF !important; text-decoration: underline; text-underline-offset: 4px; }}
+.sp-room .sp-plan:focus-visible {{ outline: 3px solid #FFFFFF; outline-offset: 2px; }}
 .sp-room .sp-exit:focus-visible {{ outline: 3px solid #818CF8; outline-offset: 3px; }}
 
 /* Content column, centred like the reference screens. */
@@ -270,7 +272,7 @@ body:has(.sp-room) footer, body:has(.sp-room) .nav-holder {{ display: none !impo
   .sp-room .sp-facts th {{ width: 40%; }}
   .sp-room .sp-title-door {{ width: 56px; height: 68px; }}
   .sp-room .sp-card {{ padding: 22px !important; }}
-  .sp-room .sp-by {{ display: none; }}
+  .sp-room .sp-by, .sp-room .sp-bar:has(.sp-plan) .sp-brand {{ display: none; }}
   .sp-room .sp-exit {{ min-height: 48px; padding: 0 16px 0 12px; }}
 }}
 @media (prefers-reduced-motion: reduce) {{

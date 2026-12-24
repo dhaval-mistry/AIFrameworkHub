@@ -27,11 +27,13 @@ portal/                 the hallway only
   hall.py               the doors
   registry.py           name, text, route, color and status of each project
   room.py               shared top bar, exit door and title for new rooms
+  blueprint.py          draws the "How it works" pages
   theme.py              shared look
 projects/
   stock_picker/ui/      build_page(hall_url)
   digital_twin/ui/      build_page(hall_url)
   query_quest/ui/       build_page(hall_url)
+  journal/ui/           build_page(hall_url)
 shared/                 code used by more than one project
 ```
 
@@ -51,7 +53,17 @@ shared/                 code used by more than one project
 5. **QueryQuest:** built and offline-tested (2026-12-23). One live report completed the same day. The first live email was refused: the AWS role lacks `ses:SendEmail`.
 6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and created in AWS on 2026-12-23. All three rooms completed a real run there the same day. It has its own web address, and the old QueryQuest stack was then deleted.
 
-The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all three doors open. Start it with `python run.py wayhall`.
+The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all doors open. Start it with `python run.py wayhall`.
+
+## Next release (approved 2026-12-24, not live yet)
+
+These go live together, after the owner has checked them.
+
+1. **Built, on a branch:** centered hall with the "Long corridor" background. Phones show two doors per row. Larger screens show four big doors in one row, or five smaller ones per row once there is a fifth door.
+2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Built, on a branch** for all three projects.
+3. **Built, on a branch:** a fourth door, [Mahantai Journal](../projects/journal/README.md), with cards that link to Medium and YouTube. New articles are added with a refresh command, not automatically.
+
+A project gets its page by exporting `BLUEPRINT` from its `ui` package and setting `has_plan=True` in `portal/registry.py`.
 
 ## Hosting
 

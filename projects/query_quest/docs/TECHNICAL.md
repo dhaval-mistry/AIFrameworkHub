@@ -14,6 +14,7 @@ agents/
   search.py             web search, no model
   writer.py             Writer prompt and output shape
 ui/                     the Wayhall page
+  how_it_works.py       facts for the public "How it works" page
 tests/                  offline tests
 ```
 

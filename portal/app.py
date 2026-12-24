@@ -13,6 +13,7 @@ import importlib
 
 import gradio as gr
 
+from portal.blueprint import BLUEPRINT_CSS, build_blueprint
 from portal.hall import build_hall
 from portal.registry import open_rooms
 from portal.room import ROOM_CSS
@@ -30,7 +31,13 @@ def build_portal() -> tuple[gr.Blocks, str]:
     for room, package in rooms:
         with app.route(room.name, room.route, show_in_navbar=False):
             package.build_page(hall_url=HALL_URL)
-    css = "\n".join([HALL_CSS, ROOM_CSS, *(package.CSS for _, package in rooms)])
+        if room.plan_url:
+            title = f"How {room.name} works"
+            with app.route(title, room.plan_url, show_in_navbar=False):
+                build_blueprint(package.BLUEPRINT, hall_url=HALL_URL)
+    css = "\n".join(
+        [HALL_CSS, ROOM_CSS, BLUEPRINT_CSS, *(package.CSS for _, package in rooms)]
+    )
     return app, css
 
 

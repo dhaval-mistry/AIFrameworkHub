@@ -48,7 +48,7 @@ COMMENTARY_LABEL = "Live agent commentary"
 
 
 def header_html(hall_url: str | None) -> str:
-    """Gradient bar; the exit button appears only when there is a hall to go to."""
+    """Gradient bar; the links appear only when the room is part of Wayhall."""
     exit_link = (
         f'<a class="sp-exit" href="{escape(hall_url, quote=True)}">'
         '<span class="sp-exit-door" aria-hidden="true"><span class="sp-exit-leaf">'
@@ -56,9 +56,15 @@ def header_html(hall_url: str | None) -> str:
         if hall_url
         else ""
     )
+    plan_link = (
+        '<a class="sp-plan" href="/stock-picker-how-it-works" target="_blank" '
+        'rel="noopener">How it works ↗</a>'
+        if hall_url
+        else ""
+    )
     return (
         '<header class="sp-bar"><div class="sp-bar-inner">'
-        f"{exit_link}"
+        f"{exit_link}{plan_link}"
         f'<span class="sp-brand">{logo_svg(on_dark=True)}'
         '<span class="sp-wordmark">Wayhall</span>'
         '<span class="sp-by">by Mahantai</span></span></div></header>'

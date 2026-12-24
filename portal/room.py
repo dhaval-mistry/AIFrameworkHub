@@ -10,8 +10,8 @@ from html import escape
 from portal.theme import SECONDARY_TEXT, TEXT, logo_svg
 
 
-def room_header_html(hall_url: str | None) -> str:
-    """Top bar. The exit door appears only when there is a hall to go to."""
+def room_header_html(hall_url: str | None, plan_url: str | None = None) -> str:
+    """Top bar. The links appear only when the room is part of Wayhall."""
     exit_link = (
         f'<a class="wh-exit" href="{escape(hall_url, quote=True)}">'
         '<span class="wh-exit-door" aria-hidden="true">'
@@ -19,8 +19,14 @@ def room_header_html(hall_url: str | None) -> str:
         if hall_url
         else ""
     )
+    plan_link = (
+        f'<a class="wh-bar-plan" href="{escape(plan_url, quote=True)}" '
+        'target="_blank" rel="noopener">How it works ↗</a>'
+        if hall_url and plan_url
+        else ""
+    )
     return (
-        f'<header class="wh-bar"><div class="wh-bar-inner">{exit_link}'
+        f'<header class="wh-bar"><div class="wh-bar-inner">{exit_link}{plan_link}'
         f'<span class="wh-bar-brand">{logo_svg(on_dark=True)}'
         "<strong>Wayhall</strong><span>by Mahantai</span></span></div></header>"
     )
@@ -55,6 +61,8 @@ body:has(.wh-room) footer, body:has(.wh-room) .nav-holder {{ display: none !impo
 .wh-room .wh-bar-brand > * {{ color: #FFFFFF !important; }}
 .wh-room .wh-bar-brand svg {{ width: 26px; height: 28px; }}
 .wh-room .wh-bar-brand strong {{ font-family: Manrope, system-ui, sans-serif; font-size: 20px; font-weight: 800; color: #FFFFFF; }}
+.wh-room .wh-bar-plan {{ padding: 12px 4px; font-weight: 600; color: #FFFFFF !important; text-decoration: underline; text-underline-offset: 4px; }}
+.wh-room .wh-bar-plan:focus-visible {{ outline: 3px solid #FFFFFF; outline-offset: 2px; }}
 .wh-room .wh-exit {{
   min-height: 52px; box-sizing: border-box; padding: 0 22px 0 14px; display: flex; align-items: center; gap: 12px;
   border-radius: 14px; background: #FFFFFF; color: {TEXT} !important; font-weight: 600; text-decoration: none !important;
@@ -90,6 +98,7 @@ body:has(.wh-room) footer, body:has(.wh-room) .nav-holder {{ display: none !impo
 
 @media (max-width: 640px) {{
   .wh-room .wh-bar-brand > span {{ display: none; }}
+  .wh-room .wh-bar:has(.wh-bar-plan) .wh-bar-brand {{ display: none; }}
   .wh-room .wh-exit {{ min-height: 48px; padding: 0 16px 0 12px; }}
   .wh-room .wh-card {{ padding: 14px !important; }}
 }}

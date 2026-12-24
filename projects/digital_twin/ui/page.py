@@ -37,7 +37,7 @@ def build_page(hall_url: str | None = None, answer=chat) -> dict:
     ``answer(message, history)`` can be replaced in tests, so no test calls AWS.
     """
     with gr.Column(elem_classes=["wh-room", "dt-room"]):
-        gr.HTML(room_header_html(hall_url), padding=False)
+        gr.HTML(room_header_html(hall_url, "/digital-twin-how-it-works"), padding=False)
         with gr.Column(elem_classes="wh-room-main"):
             gr.HTML(
                 room_title_html(

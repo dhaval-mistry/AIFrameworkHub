@@ -16,6 +16,8 @@ flowchart TD
 
 Read them in this order: `chat_service.py`, `rag/chat.py`, `rag/vectors.py`, `tools.py`.
 
+The public "How it works" page takes its facts from `ui/how_it_works.py`. Update that file when the design changes.
+
 ## Built with
 
 | Part | Choice |

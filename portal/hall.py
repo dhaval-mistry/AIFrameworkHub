@@ -24,12 +24,20 @@ def _door_body(room: Room) -> str:
 def door_html(room: Room) -> str:
     """An open room is a plain link, so the browser Back button just works."""
     name, tagline = escape(room.name), escape(room.tagline)
+    # A separate link below the door: HTML does not allow a link inside a link.
+    plan = (
+        f'<a class="wh-plan-link" href="{escape(room.plan_url, quote=True)}" '
+        f'target="_blank" rel="noopener" aria-label="How {name} works (opens a new tab)">'
+        "How it works ↗</a>"
+        if room.plan_url
+        else ""
+    )
     if room.status == "open" and room.route:
         return (
             f'<li><a class="wh-door" href="{escape(room.route, quote=True)}">'
             f'{_door_body(room)}<span class="wh-label"><strong>{name}</strong>'
             f'<span>{tagline}</span><span class="wh-enter">Open the door →</span>'
-            "</span></a></li>"
+            f"</span></a>{plan}</li>"
         )
     return (
         f'<li><div class="wh-door wh-soon" aria-disabled="true">'
@@ -47,7 +55,7 @@ def hall_html(rooms=ROOMS) -> str:
         f'<span class="wh-logo">{logo_svg()}Wayhall</span>'
         '<span class="wh-by">by Mahantai</span></header>'
         '<div class="wh-intro"><h1>Pick a door.</h1>'
-        "<p>Behind each one is a small AI project you can try right away.</p></div>"
+        "<p>AI projects to try, and stories behind them.</p></div>"
         f'<ul class="wh-doors" aria-label="Projects">{doors}</ul></div>'
     )
 

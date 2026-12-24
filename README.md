@@ -18,9 +18,13 @@ A chatbot that answers questions about Dhaval's work, projects, articles and vid
 
 Ask a question and get a short report with sources. Three small agents plan, search and write, in plain Python with Claude on AWS Bedrock. Its code lives in `projects/query_quest`. Start with its [README](projects/query_quest/README.md).
 
+## Mahantai Journal
+
+Cards that link to Dhaval's Medium articles and YouTube videos. It uses no AI. Its code lives in `projects/journal`. Start with its [README](projects/journal/README.md).
+
 ## Wayhall
 
-Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin and QueryQuest are open. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md) and [how it is deployed to AWS](deploy/README.md).
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin, QueryQuest and Mahantai Journal are open. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md) and [how it is deployed to AWS](deploy/README.md).
 
 ## Read in this order (about 15–20 minutes)
 

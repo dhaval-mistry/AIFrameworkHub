@@ -1,0 +1,62 @@
+[
+  {
+    "title": "AI Can Read a Million Logs. But Can It Find the Right Root Cause?",
+    "description": "Why context engineering makes AI-assisted incident investigation useful, safe, and credible.",
+    "category": "Observability",
+    "date": "2026-11-11",
+    "minutes": 7,
+    "article": "https://medium.com/@mahantai/ai-can-read-a-million-logs-but-can-it-find-the-right-root-cause-a119ce5f4ee7",
+    "video": "https://www.youtube.com/watch?v=h3WW1suFECk",
+    "cover": "a119ce5f4ee7.jpg"
+  },
+  {
+    "title": "We Have Dashboards, Logs, and Alerts. So Why Do Production Incidents Still Take Hours?",
+    "description": "How AI-assisted observability can help engineering teams investigate faster, without promising automatic recovery.",
+    "category": "Observability",
+    "date": "2026-10-15",
+    "minutes": 5,
+    "article": "https://medium.com/@mahantai/we-have-dashboards-logs-and-alerts-so-why-do-production-incidents-still-take-hours-21a4b2c132ec",
+    "video": "https://www.youtube.com/watch?v=9dO59OIhZEU",
+    "cover": "21a4b2c132ec.jpg"
+  },
+  {
+    "title": "How Much Autonomy Should You Give an AI Agent?",
+    "description": "An executive framework for deciding what AI can do without human approval.",
+    "category": "AI governance",
+    "date": "2026-09-16",
+    "minutes": 4,
+    "article": "https://medium.com/@mahantai/how-much-autonomy-should-you-give-an-ai-agent-85da5b1242ee",
+    "video": "https://www.youtube.com/watch?v=3iNBsSBz2aI",
+    "cover": "85da5b1242ee.jpg"
+  },
+  {
+    "title": "Answer, Act, Analyze, or Orchestrate? Choosing the Right Microsoft AI Agent Platform",
+    "description": "A practical guide to choosing Agent Builder, Copilot Studio, Fabric Data Agent, or Foundry Agent Service based on the job, cost, governance, and level of control.",
+    "category": "AI agents",
+    "date": "2026-08-31",
+    "minutes": 9,
+    "article": "https://medium.com/@mahantai/answer-act-analyze-or-orchestrate-choosing-the-right-microsoft-ai-agent-platform-64a49d7fc041",
+    "video": "https://www.youtube.com/watch?v=ppCB5m8ucUg",
+    "cover": "64a49d7fc041.jpg"
+  },
+  {
+    "title": "Not Every Prompt Needs a Genius",
+    "description": "How engineering leaders can lower AI operating cost without quietly lowering quality.",
+    "category": "AI strategy",
+    "date": "2026-08-16",
+    "minutes": 9,
+    "article": "https://medium.com/@mahantai/not-every-prompt-needs-a-genius-dbb5fd2307dd",
+    "video": "https://www.youtube.com/watch?v=l_oa1W59JDg",
+    "cover": "dbb5fd2307dd.jpg"
+  },
+  {
+    "title": "Your AI Demo Works. But Can Your Support Team Diagnose a Failure?",
+    "description": "A production-ready AI solution is not just accurate. It must also be explainable when something goes wrong.",
+    "category": "AI operations",
+    "date": "2026-08-05",
+    "minutes": 5,
+    "article": "https://medium.com/@mahantai/your-ai-demo-works-but-can-your-support-team-diagnose-a-failure-228813fe58a0",
+    "video": "https://www.youtube.com/watch?v=7juH0f5bNjM",
+    "cover": "228813fe58a0.jpg"
+  }
+]

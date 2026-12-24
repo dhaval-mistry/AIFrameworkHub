@@ -5,6 +5,8 @@ holds only shared basics: fonts, controls and the primary colour. Each room
 brings its own CSS, scoped to its own container class.
 """
 
+from urllib.parse import quote
+
 import gradio as gr
 
 BLUE = "#2563EB"
@@ -13,7 +15,7 @@ TEXT = "#0F172A"
 SECONDARY_TEXT = "#3F4A64"
 MUTED_TEXT = "#515C76"
 FIELD_BORDER = "#7B86A3"
-HALL_BACKGROUND = "#F5F6FC"
+HALL_BACKGROUND = "#E3E8F8"  # Shows before the corridor is drawn.
 
 
 def build_theme() -> gr.themes.Base:
@@ -80,6 +82,35 @@ def logo_svg(on_dark: bool = False) -> str:
     return LOGO_SVG.format(outer=INDIGO, middle="#3B82F6", inner="#14B8A6")
 
 
+# The corridor behind the doors: arches inside arches, lighter towards the end.
+CORRIDOR_COLORS = ("#D6DDF4", "#DFE5F8", "#E8EDFB", "#F1F4FD", "#FBFCFF")
+
+
+def corridor_url(width: int, height: int) -> str:
+    """Draw the corridor as an SVG that CSS can use directly, with no image file.
+
+    The arches are drawn for one screen shape and cropped, never stretched, so
+    the hall needs one wide drawing and one tall drawing.
+    """
+    arches = ""
+    for step, color in enumerate(CORRIDOR_COLORS):
+        scale = 1.05 * (1 - 0.19 * step)
+        w, h = width * scale, height * scale
+        left, top = (width - w) / 2, (height - h) / 2
+        radius = w / 2
+        # Each floor line stays low, so none runs behind the door names.
+        bottom = height * (1.02 - 0.045 * step)
+        arches += (
+            f'<path fill="{color}" d="M{left:.0f} {bottom:.0f}V{top + radius:.0f}'
+            f'a{radius:.0f} {radius:.0f} 0 0 1 {w:.0f} 0V{bottom:.0f}Z"/>'
+        )
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'preserveAspectRatio="xMidYMid slice">{arches}</svg>'
+    )
+    return f'url("data:image/svg+xml,{quote(svg)}")'
+
+
 # Every rule starts with .wh-hall, or body:has(.wh-hall) for the page and
 # Gradio's own chrome, so the hall's styles never reach a room.
 HALL_CSS = f"""
@@ -90,7 +121,17 @@ body:has(.wh-hall) .gradio-container > .main {{ padding: 0 !important; max-width
 body:has(.wh-hall) footer, body:has(.wh-hall) .nav-holder {{ display: none !important; }}
 .wh-hall .html-container {{ padding: 0 !important; }}
 
+/* A fixed layer keeps the corridor still while the doors scroll. */
+.wh-hall::before {{
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background: {corridor_url(1600, 900)} center / cover no-repeat;
+}}
+@media (orientation: portrait) {{
+  .wh-hall::before {{ background-image: {corridor_url(400, 860)}; }}
+}}
+
 .wh-hall .wh-page {{
+  position: relative; /* Above the corridor. */
   max-width: 1320px; margin: 0 auto; box-sizing: border-box;
   padding: 28px clamp(16px, 4vw, 56px) 64px; display: flex; flex-direction: column; gap: 40px;
   color: {TEXT}; font-size: 15px; line-height: 1.45;
@@ -101,22 +142,33 @@ body:has(.wh-hall) footer, body:has(.wh-hall) .nav-holder {{ display: none !impo
   font-family: Manrope, system-ui, sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -0.02em;
 }}
 .wh-hall .wh-by {{ color: {MUTED_TEXT}; }}
-.wh-hall .wh-intro {{ display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: flex-end; justify-content: space-between; }}
+.wh-hall .wh-intro {{ display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }}
 .wh-hall .wh-intro h1 {{
   margin: 0; font-family: Manrope, system-ui, sans-serif; font-weight: 800;
   font-size: clamp(40px, 5.4vw, 72px); line-height: 1.02; letter-spacing: -0.04em;
 }}
-.wh-hall .wh-intro p {{ margin: 0; flex: 0 1 380px; font-size: 18px; color: {SECONDARY_TEXT}; }}
+.wh-hall .wh-intro p {{ margin: 0; max-width: 560px; text-wrap: balance; font-size: 18px; color: {SECONDARY_TEXT}; }}
 
-/* Doors: a grid that wraps from three columns down to one. */
+/* Doors: centered rows, so a last single door is centered too. Four doors share
+   one row. From the fifth door on they are smaller, five per row. Phones: two. */
 .wh-hall .wh-doors {{
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 260px));
-  gap: 40px 28px; margin: 0; padding: 0; list-style: none;
+  display: flex; flex-wrap: wrap; justify-content: center;
+  --per-row: 4; --door-width: 260px; --gap: clamp(14px, 2.2vw, 28px);
+  gap: 32px var(--gap); margin: 0; padding: 0; list-style: none;
 }}
-.wh-hall .wh-doors li {{ margin: 0; padding: 0; }}
+.wh-hall .wh-doors:has(li:nth-child(5)) {{ --per-row: 5; --door-width: 190px; }}
+@media (max-width: 640px) {{
+  .wh-hall .wh-doors, .wh-hall .wh-doors:has(li:nth-child(5)) {{ --per-row: 2; }}
+}}
+.wh-hall .wh-doors li {{
+  /* The 0.1px keeps rounding from pushing the last door to a new row. */
+  width: calc((100% - (var(--per-row) - 1) * var(--gap)) / var(--per-row) - 0.1px);
+  max-width: var(--door-width); margin: 0; padding: 0;
+}}
+.wh-hall .wh-leaf svg {{ width: 25%; height: auto; }}
 .wh-hall .wh-door {{
   display: flex; flex-direction: column; gap: 14px; color: {TEXT} !important; text-decoration: none !important;
-  border-radius: 18px; padding: 0 !important; text-align: left !important; /* undo Gradio's link styling */
+  border-radius: 18px; padding: 0 !important; text-align: center !important; /* undo Gradio's link styling */
 }}
 .wh-hall a.wh-door:focus-visible {{ outline: 3px solid #818CF8; outline-offset: 6px; }}
 .wh-hall .wh-frame {{
@@ -134,13 +186,23 @@ body:has(.wh-hall) footer, body:has(.wh-hall) .nav-holder {{ display: none !impo
 .wh-hall .wh-label {{ display: flex; flex-direction: column; gap: 2px; }}
 .wh-hall .wh-label strong {{ font-family: Manrope, system-ui, sans-serif; font-size: 18px; font-weight: 700; }}
 .wh-hall .wh-label span {{ color: {MUTED_TEXT}; }}
-.wh-hall .wh-enter {{ margin-top: 4px; font-weight: 600; color: {BLUE} !important; }}
+@media (max-width: 1023px) {{
+  .wh-hall .wh-label {{ font-size: 14px; }}
+  .wh-hall .wh-label strong {{ font-size: 16px; }}
+}}
+.wh-hall .wh-enter {{ margin-top: 4px; font-weight: 600; color: #1D4ED8 !important; }}
+.wh-hall .wh-plan-link {{
+  display: block; width: fit-content; margin: 2px auto 0; padding: 8px 12px; font-size: 14px; font-weight: 500;
+  color: {SECONDARY_TEXT} !important; text-decoration: underline !important; text-underline-offset: 3px;
+}}
+.wh-hall .wh-plan-link:hover {{ color: {TEXT} !important; }}
+.wh-hall .wh-plan-link:focus-visible {{ outline: 3px solid #818CF8; outline-offset: 2px; }}
 
 /* Closed doors: greyed, no swing, not a link. */
 .wh-hall .wh-door.wh-soon {{ cursor: not-allowed; }}
 .wh-hall .wh-door.wh-soon .wh-leaf {{ filter: grayscale(0.55); opacity: 0.55; }}
 .wh-hall .wh-badge {{
-  align-self: flex-start; margin-top: 6px; padding: 3px 10px; border-radius: 999px;
+  align-self: center; margin-top: 6px; padding: 3px 10px; border-radius: 999px;
   background: #E4E7F2; color: {SECONDARY_TEXT} !important; font-size: 13px; font-weight: 600;
 }}
 

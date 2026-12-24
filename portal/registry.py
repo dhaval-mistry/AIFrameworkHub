@@ -14,6 +14,7 @@ PEOPLE_ICON = (
     "M16 3.5a4 4 0 0 1 0 7M18 14.5a7 7 0 0 1 4 6.5"
 )
 SEARCH_ICON = "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15M16 16l5 5"
+BOOK_ICON = "M12 6v14M12 6C9 4 5.5 4 2 5v14c3.5-1 7-1 10 1M12 6c3-2 6.5-2 10-1v14c-3.5-1-7-1-10 1"
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,12 @@ class Room:
     status: Literal["open", "coming_soon"]
     route: str | None = None  # Address of the room, for open rooms only.
     package: str | None = None  # Package exporting build_page and CSS.
+    has_plan: bool = False  # True when the package also exports BLUEPRINT.
+
+    @property
+    def plan_url(self) -> str | None:
+        """Address of the "How it works" page. Gradio allows no slash inside it."""
+        return f"{self.route}-how-it-works" if self.has_plan else None
 
 
 ROOMS = (
@@ -39,6 +46,7 @@ ROOMS = (
         status="open",
         route="/stock-picker",
         package="projects.stock_picker.ui",
+        has_plan=True,
     ),
     Room(
         name="Digital Twin",
@@ -49,6 +57,7 @@ ROOMS = (
         status="open",
         route="/digital-twin",
         package="projects.digital_twin.ui",
+        has_plan=True,
     ),
     Room(
         name="QueryQuest",
@@ -59,6 +68,17 @@ ROOMS = (
         status="open",
         route="/query-quest",
         package="projects.query_quest.ui",
+        has_plan=True,
+    ),
+    Room(
+        name="Mahantai Journal",
+        tagline="Read or watch my stories",
+        color="#B45309",
+        frame_color="#FDE3C4",
+        icon=BOOK_ICON,
+        status="open",
+        route="/journal",
+        package="projects.journal.ui",
     ),
 )
 

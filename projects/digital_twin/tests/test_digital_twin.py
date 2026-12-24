@@ -114,7 +114,10 @@ def test_tool_loop_stops(model, monkeypatch):
 
 def test_links_keep_a_normal_dash(model):
     model.replies.append(reply("https://example.com/query\u2011quest"))
-    assert chat_service.chat("Where can I try it?", []) == "https://example.com/query-quest"
+    assert (
+        chat_service.chat("Where can I try it?", [])
+        == "https://example.com/query-quest"
+    )
 
 
 def test_missing_settings_give_a_clear_message(monkeypatch):

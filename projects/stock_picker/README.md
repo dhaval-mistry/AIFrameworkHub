@@ -203,4 +203,6 @@ Each run creates `outputs/stock_picker/<UTC timestamp>_<id>/` (or a folder under
 7. [ui/runs.py](ui/runs.py): how a blocking service call runs in a background thread, one run at a time.
 8. [ui/progress.py](ui/progress.py): how the progress screen is built only from the run's saved events and logs, with no extra model calls.
 
+The public "How it works" page takes its facts from [ui/how_it_works.py](ui/how_it_works.py). Update that file when the workflow changes.
+
 Supporting plumbing you can skim: `services/artifacts.py`, `services/activity.py` and `services/execution_output.py` handle files and logs; `ui/page.py`, `ui/views.py` and `ui/theme.py` handle Gradio layout, escaped HTML and styling.

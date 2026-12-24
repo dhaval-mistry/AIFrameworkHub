@@ -134,7 +134,7 @@ def build_page(hall_url: str | None = None, steps=research_steps) -> dict:
     """
     can_email = bool(email_sender())
     with gr.Column(elem_classes=["wh-room", "qq-room"]):
-        gr.HTML(room_header_html(hall_url), padding=False)
+        gr.HTML(room_header_html(hall_url, "/query-quest-how-it-works"), padding=False)
         with gr.Column(elem_classes="wh-room-main"):
             gr.HTML(
                 room_title_html(
