@@ -48,7 +48,7 @@ All `QUERY_QUEST_*` settings are optional. See [QueryQuest technical details](..
 | Variable | Default | Purpose |
 |---|---|---|
 | `DIGITAL_TWIN_CHAT_BASE_URL` | required | Bedrock's OpenAI-compatible address |
-| `DIGITAL_TWIN_CHAT_API_KEY` | required | Bedrock API key for the chat model |
+| `DIGITAL_TWIN_CHAT_API_KEY` | empty | Bedrock API key for the chat model. Empty means requests are signed with your AWS profile or server role (offline-tested only) |
 | `DIGITAL_TWIN_CHAT_MODEL` | `openai.gpt-oss-20b` | Chat model |
 | `DIGITAL_TWIN_EMAIL_FROM` | empty (email off) | Sender, verified in Amazon SES |
 | `DIGITAL_TWIN_EMAIL_TO` | same as sender | Who receives the emails |
@@ -61,7 +61,7 @@ All `QUERY_QUEST_*` settings are optional. See [QueryQuest technical details](..
 `run.py wayhall` takes no arguments and reads the same root `.env` as the command line.
 
 - **Address:** `127.0.0.1` only, with no public share link. Gradio picks port 7860, or the next free one; set `GRADIO_SERVER_PORT` to choose another.
-- **No login yet:** anyone who can open the page can start a paid run. Keep it local until a login is added (see the [Wayhall plan](WAYHALL_PLAN.md)).
+- **No login or usage limit:** anyone who can open the page can start a paid run. This is the owner's choice for the public site too; see [Wayhall on AWS](../deploy/README.md#cost-and-limits).
 - **Analytics:** the portal sets `GRADIO_ANALYTICS_ENABLED=False` before importing Gradio.
 - **Downloads:** the Markdown report is copied to `<system temp>/wayhall_stock_picker/<run>/` and served from there; the run folder itself is never exposed.
 - **Runs:** one at a time per server process; screen state is kept in memory and is lost when the server restarts.

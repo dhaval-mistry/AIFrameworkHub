@@ -1,0 +1,15 @@
+[Unit]
+Description=Nginx in front of Wayhall
+Requires=docker.service
+After=docker.service wayhall.service
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=0
+ExecStartPre=-/usr/bin/docker rm -f wayhall-proxy
+ExecStart=/usr/bin/docker run --name wayhall-proxy --network host --mount type=bind,source=/etc/wayhall/nginx.conf,target=/etc/nginx/nginx.conf,readonly --log-opt max-size=5m --log-opt max-file=2 nginx:1.28-alpine
+ExecStop=/usr/bin/docker stop -t 10 wayhall-proxy
+
+[Install]
+WantedBy=multi-user.target

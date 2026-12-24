@@ -1,0 +1,19 @@
+# Settings for the server. Nothing here is secret: this file is public.
+# AWS access comes from the server's IAM role, so there are no keys.
+AWS_DEFAULT_REGION=us-east-2
+AWS_REGION_NAME=us-east-2
+RESEARCH_TIMEZONE=America/Los_Angeles
+GRADIO_SERVER_PORT=7860
+CREWAI_TRACING_ENABLED=false
+CREWAI_DISABLE_TELEMETRY=true
+
+# Digital Twin: no API key, so requests are signed with the server's role.
+DIGITAL_TWIN_CHAT_BASE_URL=https://bedrock-mantle.us-east-1.api.aws/v1
+DIGITAL_TWIN_CHAT_MODEL=openai.gpt-oss-20b
+
+# QueryQuest
+QUERY_QUEST_MODEL=us.anthropic.claude-sonnet-4-6
+
+# Stock Lens. Other settings keep the defaults from the code.
+STOCK_PICKER_MODEL=bedrock/deepseek.v3.2
+STOCK_PICKER_OUTPUT_DIR=/data/stock_picker

@@ -36,7 +36,8 @@ def build_portal() -> tuple[gr.Blocks, str]:
 
 def main() -> None:
     app, css = build_portal()
-    # Local only: anyone who can open the portal could later spend AWS money.
+    # Reachable from this machine only. On the server, Nginx runs beside it and
+    # passes visitors on. There is no login: anyone who gets in can spend AWS money.
     app.launch(
         server_name="127.0.0.1",
         share=False,

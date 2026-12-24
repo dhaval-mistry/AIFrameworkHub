@@ -8,7 +8,7 @@ AIFrameworkHub is one learning project that holds several small AI apps. Visitor
 
 - The repository stays `AIFrameworkHub`. The public name is **Wayhall**, with a small "by Mahantai".
 - Every screen is built in Gradio. There is no React, Node or separate API.
-- It is one app with one deployment, one address and one login. Projects are never hosted separately.
+- It is one app with one deployment and one address. Projects are never hosted separately.
 - Apps so far: Stock Lens (in this repository, folder `projects/stock_picker`), Digital Twin (`projects/digital_twin`) and QueryQuest (`projects/query_quest`). More will follow.
 
 ## Agreed
@@ -16,7 +16,7 @@ AIFrameworkHub is one learning project that holds several small AI apps. Visitor
 - Each project lives in `projects/<name>/` with its own backend, docs, tests and UI.
 - The hallway design is "Pick a door": arched doors that swing open on hover.
 - Each room has an "Exit to main hall" button at the top left.
-- It will be hosted on AWS for a small group of invited users, with no usage limits on them.
+- It will be hosted on AWS for a small group of users, with no login and no usage limits.
 
 ## Proposed structure
 
@@ -49,20 +49,20 @@ shared/                 code used by more than one project
    - **Since then (offline-tested):** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count (`feature/stock-lens`).
 4. **Digital Twin:** built on `feature/digital-twin` and offline-tested (2026-12-23). The knowledge index was rebuilt live and the owner confirmed a live certifications answer from it the same day. Email has not run live yet.
 5. **QueryQuest:** built on `feature/query-quest` and offline-tested (2026-12-23). One live report completed the same day. The first live email was refused: the AWS role lacks `ses:SendEmail`.
-6. **Planned:** AWS hosting.
+6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and rehearsed on a PC with containers (2026-12-23). Not created in AWS yet.
 
 The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all three doors open. Start it with `python run.py wayhall`.
 
-## Proposed hosting, for later
+## Hosting
 
-- One small EC2 server, starting at about 4 GB of memory, running one copy of the app.
+Approved 2026-12-23: a new stack beside the old QueryQuest site, which is deleted once Wayhall is tested. Details are in [Wayhall on AWS](../deploy/README.md).
+
+- One small EC2 server with 2 GB of memory plus swap, running one copy of the app. Move to 4 GB if a Stock Lens run needs it.
 - An IAM role for Bedrock access, with no keys stored on the server.
 - Reports stay on the server's disk.
-- A domain name with HTTPS.
-- Gradio's built-in login, with one account per invited person.
-- An AWS budget alert that emails the owner. It does not block anyone.
-
-Until then, bind to `127.0.0.1` with `share=False`.
+- HTTPS through a free CloudFront address. A domain name can come later.
+- No login and no usage limits for now (owner's decision, 2026-12-23): only a few people have the link.
+- **Planned:** an AWS budget alert that emails the owner. It does not block anyone.
 
 ## Known limit
 
@@ -75,8 +75,9 @@ Stock Lens can run one research job at a time, because its output capture and ev
 
 - **Digital Twin source:** copied from the `AIAgents` repository, which stays as it is. Imports, settings, email and the page changed; the search and prompts did not.
 - **QueryQuest source:** copied from the AWS version in the `QueryQuest` repository. The agents, prompts and order did not change; search, sign-in check and email now use the shared code.
-- **Existing QueryQuest site and repositories:** they stay online and unchanged.
+- **Existing QueryQuest site:** replaced by Wayhall after testing (changed 2026-12-23). The old repositories stay unchanged.
+- **Digital Twin chat key:** the server has none; it signs requests with its IAM role. Not live-verified yet.
 
 ## Open questions
 
-- Hosting: the Digital Twin chat model uses a Bedrock API key, but the plan above is an IAM role with no keys on the server. Choose one before hosting.
+- None for the first release.

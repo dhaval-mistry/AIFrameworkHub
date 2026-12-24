@@ -20,7 +20,7 @@ Ask a question and get a short report with sources. Three small agents plan, sea
 
 ## Wayhall
 
-Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin and QueryQuest are open. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin and QueryQuest are open. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md) and [how it is deployed to AWS](deploy/README.md).
 
 ## Read in this order (about 15–20 minutes)
 

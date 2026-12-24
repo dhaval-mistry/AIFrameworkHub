@@ -1,0 +1,16 @@
+[Unit]
+Description=Wayhall
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStartSec=0
+ExecStartPre=-/usr/bin/docker rm -f wayhall
+ExecStart=/usr/bin/docker run --name wayhall --network host --env-file /etc/wayhall/app-settings --mount type=bind,source=/var/lib/wayhall,target=/data --log-opt max-size=10m --log-opt max-file=3 wayhall:live
+ExecStop=/usr/bin/docker stop -t 20 wayhall
+
+[Install]
+WantedBy=multi-user.target

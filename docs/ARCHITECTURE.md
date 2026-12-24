@@ -83,7 +83,7 @@ When a result changes, everything that depends on it is invalidated:
 
 ## Wayhall and the browser UI
 
-[run.py](../run.py) `wayhall` starts [portal/app.py](../portal/app.py): one Gradio app that serves the hall at `/` and each open room at its own route, bound to `127.0.0.1` with no share link and no login. [portal/registry.py](../portal/registry.py) lists the rooms; the portal imports a room's `build_page(hall_url)` and CSS and holds no project logic.
+[run.py](../run.py) `wayhall` starts [portal/app.py](../portal/app.py): one Gradio app that serves the hall at `/` and each open room at its own route, bound to `127.0.0.1` with no share link and no login. On a server, Nginx passes on the traffic; see [Wayhall on AWS](../deploy/README.md). [portal/registry.py](../portal/registry.py) lists the rooms; the portal imports a room's `build_page(hall_url)` and CSS and holds no project logic.
 
 ```mermaid
 flowchart LR

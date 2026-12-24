@@ -1,0 +1,13 @@
+# Send only what the app needs; settings and saved reports never enter the image.
+*
+!pyproject.toml
+!uv.lock
+!run.py
+!portal
+!projects
+!shared
+**/__pycache__
+**/tests
+**/.env*
+**/*.env
+**/outputs

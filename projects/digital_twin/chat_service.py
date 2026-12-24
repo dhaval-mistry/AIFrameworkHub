@@ -5,9 +5,10 @@ Every failure becomes a short, safe message; details stay in the console.
 """
 
 import os
+import re
 from functools import lru_cache
 
-from openai import OpenAI, OpenAIError
+from openai import DefaultHttpxClient, OpenAI, OpenAIError
 
 from projects.digital_twin.context import TWIN_SYSTEM_PROMPT
 from projects.digital_twin.rag.chat import (
@@ -19,8 +20,11 @@ from projects.digital_twin.rag.embeddings import EmbeddingError
 from projects.digital_twin.rag.settings import MAX_TOOL_ROUNDS
 from projects.digital_twin.rag.vectors import IndexError as SemanticIndexError
 from projects.digital_twin.tools import available_tools, handle_tool_calls
+from shared.providers.aws.signing import AwsSignature
 
 DEFAULT_MODEL = "openai.gpt-oss-20b"
+# Only this AWS address may receive a request signed with our AWS identity.
+BEDROCK_URL = re.compile(r"https://bedrock-mantle\.([a-z0-9-]+)\.api\.aws/v1/?")
 
 
 class ChatNotConfigured(RuntimeError):
@@ -29,14 +33,30 @@ class ChatNotConfigured(RuntimeError):
 
 @lru_cache(maxsize=1)
 def chat_client() -> OpenAI:
-    """Build the client once. Bedrock's endpoint speaks the OpenAI format."""
+    """Build the client once. Bedrock's endpoint speaks the OpenAI format.
+
+    With an API key, use it. Without one, sign requests with the AWS profile or
+    server role, so the server has no key to store.
+    """
     key = os.getenv("DIGITAL_TWIN_CHAT_API_KEY")
     base_url = os.getenv("DIGITAL_TWIN_CHAT_BASE_URL")
-    if not key or not base_url:
+    if not base_url:
+        raise ChatNotConfigured("Set DIGITAL_TWIN_CHAT_BASE_URL in .env.")
+    if key:
+        return OpenAI(api_key=key, base_url=base_url, timeout=60, max_retries=2)
+    bedrock = BEDROCK_URL.fullmatch(base_url)
+    if not bedrock:
         raise ChatNotConfigured(
-            "Set DIGITAL_TWIN_CHAT_API_KEY and DIGITAL_TWIN_CHAT_BASE_URL in .env."
+            "Set DIGITAL_TWIN_CHAT_API_KEY, or use a Bedrock address to sign in"
+            " with AWS instead."
         )
-    return OpenAI(api_key=key, base_url=base_url, timeout=60, max_retries=2)
+    return OpenAI(
+        api_key="unused",  # The client requires a value; the signature replaces it.
+        base_url=base_url,
+        timeout=60,
+        max_retries=2,
+        http_client=DefaultHttpxClient(auth=AwsSignature("bedrock-mantle", bedrock[1])),
+    )
 
 
 def _answer(message: str, history: list) -> str:
