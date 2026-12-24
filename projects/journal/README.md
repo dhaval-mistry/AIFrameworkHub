@@ -44,4 +44,4 @@ Digital Twin has its own refresh, so run that too if it should know about the ar
 
 ## Status (2026-12-24)
 
-Offline-tested, and the refresh command has read the real feeds. Not on AWS yet.
+Offline-tested and live on AWS. The refresh command has read the real feeds.

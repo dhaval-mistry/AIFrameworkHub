@@ -55,13 +55,13 @@ shared/                 code used by more than one project
 
 The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all doors open. Start it with `python run.py wayhall`.
 
-## Next release (approved 2026-12-24, not live yet)
+## Second release (live since 2026-12-24)
 
-These go live together, after the owner has checked them.
+These went live together, after the owner checked them.
 
-1. **Built, on a branch:** centered hall with the "Long corridor" background. Phones show two doors per row. Larger screens show four big doors in one row, or five smaller ones per row once there is a fifth door.
-2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Built, on a branch** for all three projects.
-3. **Built, on a branch:** a fourth door, [Mahantai Journal](../projects/journal/README.md), with cards that link to Medium and YouTube. New articles are added with a refresh command, not automatically.
+1. **Live:** centered hall with the "Long corridor" background. Phones show two doors per row. Larger screens show four big doors in one row, or five smaller ones per row once there is a fifth door.
+2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Live** for all three projects.
+3. **Live:** a fourth door, [Mahantai Journal](../projects/journal/README.md), with cards that link to Medium and YouTube. New articles are added with a refresh command, not automatically.
 
 A project gets its page by exporting `BLUEPRINT` from its `ui` package and setting `has_plan=True` in `portal/registry.py`.
 
