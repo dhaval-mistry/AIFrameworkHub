@@ -4,7 +4,7 @@ These are personal learning projects shared with the community. They are not com
 
 ## Wayhall and AIFrameworkHub
 
-AIFrameworkHub is Dhaval's hands-on project for learning AI agent frameworks by building small, practical apps. Wayhall is its public name: one Gradio site with a main hall and a door for each app. The rooms are Stock Lens, Digital Twin and QueryQuest, which is planned to move in next. More rooms using other frameworks, such as LangChain and LangGraph, are planned and not built yet. Code: https://github.com/dhaval-mistry/AIFrameworkHub
+AIFrameworkHub is Dhaval's hands-on project for learning AI agent frameworks by building small, practical apps. Wayhall is its public name: one Gradio site with a main hall and a door for each app. The rooms are Stock Lens, Digital Twin and QueryQuest. Wayhall is live on AWS at https://wayhall.mahantai.com. More rooms using other frameworks, such as LangChain and LangGraph, are planned and not built yet. Code: https://github.com/dhaval-mistry/AIFrameworkHub
 
 ## Stock Lens
 
@@ -16,7 +16,7 @@ The Digital Twin answers questions about Dhaval's career, skills, projects, arti
 
 ## QueryQuest
 
-QueryQuest turns a question into a researched article with clickable sources. A Planner writes search queries, a Search step collects evidence, and a Writer produces the article. There are two versions: one uses the OpenAI Agents SDK with GPT, the other uses Claude on Amazon Bedrock with AWS web search. The AWS version is live as a public preview with daily limits, hosted on EC2 behind CloudFront. Preview: https://d2rof5vhi9w78g.cloudfront.net Code: https://github.com/dhaval-mistry/QueryQuest
+QueryQuest turns a question into a researched article with clickable sources. A Planner writes search queries, a Search step collects evidence, and a Writer produces the article. There are two versions: one uses the OpenAI Agents SDK with GPT, the other uses Claude on Amazon Bedrock with AWS web search. The AWS version is live as a room in Wayhall, hosted on EC2 behind CloudFront. Try it: https://wayhall.mahantai.com/query-quest Code: https://github.com/dhaval-mistry/AIFrameworkHub (original version: https://github.com/dhaval-mistry/QueryQuest)
 
 ## UNShaken Smart Coach
 

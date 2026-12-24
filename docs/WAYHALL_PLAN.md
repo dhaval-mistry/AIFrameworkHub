@@ -62,7 +62,7 @@ Approved 2026-12-23: a new stack beside the old QueryQuest site, which is delete
 - Reports stay on the server's disk.
 - HTTPS through a free CloudFront address. A custom name uses a free AWS certificate.
 - No login and no usage limits for now (owner's decision, 2026-12-23): only a few people have the link.
-- **Planned:** an AWS budget alert that emails the owner. It does not block anyone.
+- An AWS budget alert (`monthly-35`) emails the owner when a month passes $35, counted before credits. It does not block anyone or stop spending.
 
 ## Known limit
 
