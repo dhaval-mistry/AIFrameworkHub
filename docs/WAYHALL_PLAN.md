@@ -1,6 +1,6 @@
 # Wayhall plan
 
-Decisions from the owner's planning discussion on 2026-12-22. Steps 1 to 3 of the order below are implemented on `feature/stock-picker-ui` and offline-tested; the rest is planned. `AGENTS.md` still applies: explain each batch and wait for approval before writing code.
+Decisions from the owner's planning discussion on 2026-12-22. All steps in the order below are done and live on AWS since 2026-12-23. `AGENTS.md` still applies: explain each batch and wait for approval before writing code.
 
 ## The idea
 
@@ -46,10 +46,10 @@ shared/                 code used by more than one project
 1. **Done:** Stock Picker page, Batch 1 of its [UI brief](../projects/stock_picker/docs/ui/UI_BRIEF.md) (commit `66eb468`).
 2. **Done:** hallway with Stock Picker as the only open door (commit `66eb468`).
 3. **Done:** remaining Stock Picker batches: confirmation, progress, results and the real service (commit `fd455ed`). One live run from the browser succeeded on 2026-12-22 (Live Test #5).
-   - **Since then (offline-tested):** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count (`feature/stock-lens`).
-4. **Digital Twin:** built on `feature/digital-twin` and offline-tested (2026-12-23). The knowledge index was rebuilt live and the owner confirmed a live certifications answer from it the same day. Email has not run live yet.
-5. **QueryQuest:** built on `feature/query-quest` and offline-tested (2026-12-23). One live report completed the same day. The first live email was refused: the AWS role lacks `ses:SendEmail`.
-6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and created in AWS on 2026-12-23. All three rooms completed a real run there the same day. Next: add a custom web address, then delete the old QueryQuest stack.
+   - **Since then:** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count.
+4. **Digital Twin:** built and offline-tested (2026-12-23). The knowledge index was rebuilt live and the owner confirmed a live certifications answer from it the same day. Email has not run live yet.
+5. **QueryQuest:** built and offline-tested (2026-12-23). One live report completed the same day. The first live email was refused: the AWS role lacks `ses:SendEmail`.
+6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and created in AWS on 2026-12-23. All three rooms completed a real run there the same day. It has its own web address, and the old QueryQuest stack was then deleted.
 
 The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all three doors open. Start it with `python run.py wayhall`.
 
@@ -70,7 +70,7 @@ Stock Lens can run one research job at a time, because its output capture and ev
 
 ## Answered questions
 
-- **Branch:** the UI work is on `feature/stock-picker-ui`, from `feature/stock-picker-sequential`.
+- **Branch:** everything is on `main`, which matches the live site.
 - **`on_started`:** approved and implemented as an optional argument on `execute_stock_picker()`; the command line does not use it.
 
 - **Digital Twin source:** copied from the `AIAgents` repository, which stays as it is. Imports, settings, email and the page changed; the search and prompts did not.

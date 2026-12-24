@@ -1,8 +1,10 @@
 # Repository development and learning guidelines
 
-## Approved branch-specific workflow
+## Branches and approved workflow
 
-On `feature/stock-picker-sequential`, the owner approved native sequential execution with independent asynchronous Financial/Market/Risk tasks, no Research Manager, and disabled delegation. Main preserves the historical hierarchy. Do not merge this branch into main without explicit approval.
+`main` is the one baseline and matches what runs on AWS (owner's decision, 2026-12-23). Do new work on a short-lived branch and merge it into `main` only with explicit approval.
+
+Stock Lens uses native sequential execution with independent asynchronous Financial/Market/Risk tasks, no Research Manager, and disabled delegation. The older manager-led design is in Git history at commit `bf2ffcf`.
 
 ## Purpose and scope
 

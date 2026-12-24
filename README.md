@@ -6,8 +6,8 @@ Learn agentic AI by building small, practical applications and studying how they
 
 A CrewAI crew that researches one company, given by its ticker symbol, with AWS Bedrock (DeepSeek V3.2) and AgentCore Web Search. Python validates the evidence, scores the company and assembles the report. Its code lives in `projects/stock_picker`.
 
-- **Branch:** `feature/stock-picker-sequential` holds the sequential design with parallel research; `feature/stock-picker-ui` adds the browser UI on top, and `feature/stock-lens` switches to one ticker. `main` keeps the earlier hierarchical version.
-- **Status (2026-12-22):** completed end to end live from the command line (Live Test #3) and once from the browser (Live Test #5), one company each, before the switch to one ticker. Everything since, including the one-ticker input, is offline-tested only.
+- **Branch:** `main` holds everything and matches the live site. The earlier hierarchical version is in Git history at commit `bf2ffcf`.
+- **Status (2026-12-22):** completed end to end live from the command line (Live Test #3) and once from the browser (Live Test #5), one company each, before the switch to one ticker. A one-ticker run also succeeded on the AWS server on 2026-12-23.
 - **Not investment advice:** research output is experimental.
 
 ## Digital Twin

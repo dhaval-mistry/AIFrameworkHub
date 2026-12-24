@@ -4,7 +4,7 @@
 
 Digital Twin and QueryQuest have their own design pages: [Digital Twin](../projects/digital_twin/docs/DESIGN.md) and [QueryQuest](../projects/query_quest/docs/DESIGN.md).
 
-Design notes for Stock Lens (code in `projects/stock_picker`): the sequential design on `feature/stock-picker-sequential`, the browser UI on `feature/stock-picker-ui` and the one-ticker input on `feature/stock-lens`, reviewed 2026-12-22 against CrewAI 1.15.50 and Gradio 6.33.0. `main` keeps the earlier hierarchical (manager-delegation) design. Behavior here is offline-tested; the full workflow was live-verified with one company from the command line (Live Test #3) and from the browser (Live Test #5), both before the one-ticker change.
+Design notes for Stock Lens (code in `projects/stock_picker`): the sequential design, the browser UI and the one-ticker input, reviewed 2026-12-22 against CrewAI 1.15.50 and Gradio 6.33.0. The earlier hierarchical (manager-delegation) design is in Git history at commit `bf2ffcf`. Behavior here is offline-tested; the full workflow was live-verified with one company from the command line (Live Test #3) and from the browser (Live Test #5), both before the one-ticker change. A one-ticker run succeeded on the AWS server on 2026-12-23.
 
 ## Who owns what
 
@@ -109,9 +109,9 @@ flowchart LR
 
 Historical IDs are preserved. Status is as of 2026-12-22.
 
-- **SP-F01, SP-F10:** input validation is implemented (one ticker since `feature/stock-lens`; offline-tested only); suitability beyond the fixed scoring method is pending.
+- **SP-F01, SP-F10:** input validation is implemented (one ticker); suitability beyond the fixed scoring method is pending.
 - **SP-F02–SP-F05:** four research guardrails, contracts and search adapters are implemented and live-run once. Source accuracy is not verified.
-- **SP-F06, SP-F07, SP-F11:** crew configuration, task dependencies and environment-selected LLMs resolve offline. This branch replaces hierarchy with sequential plus asynchronous research, as approved.
+- **SP-F06, SP-F07, SP-F11:** crew configuration, task dependencies and environment-selected LLMs resolve offline. The current design replaces hierarchy with sequential plus asynchronous research, as approved.
 - **SP-F08:** hybrid scoring and ranking are tested offline and ran live for one company.
 - **SP-F09:** the report contract is implemented; approved AI reports were produced in Live Tests #3 and #5. The browser UI displays and downloads the report.
 - **SP-N01, SP-N05, SP-N10:** shared environment and credential-handling structure exist; no full security audit has been done.

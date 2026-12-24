@@ -10,7 +10,7 @@ Installation, running and offline testing are covered once, in the [Stock Lens R
 - **Precedence:** process environment variables override `.env` values (`load_dotenv(override=False)`). That is how a single run can redirect output without editing `.env`.
 - **Credentials:** never print or commit them. Use an AWS profile or `aws login` session locally and IAM roles elsewhere.
 - **Expired sessions:** the STS preflight fails rather than logging in automatically.
-- **Manager settings:** old Research Manager variables in an existing `.env` are ignored on this branch.
+- **Manager settings:** old Research Manager variables in an existing `.env` are ignored.
 
 ## Settings
 

@@ -8,7 +8,7 @@ A learning project that shows how a team of CrewAI agents can research one compa
 
 > **Not investment advice.** Research output is experimental. Scores are simple heuristics, and an approved report can still contain wrong or outdated facts.
 
-**Status (2026-12-22):** the full workflow has completed live with one company (NVIDIA): Live Test #3 from the command line (about 4 minutes, an estimated $0.20 of AWS usage) and Live Test #5 from the browser (2 minutes 40 seconds). Live Test #4 stopped when it reached its model-call limit. Everything else is verified by offline tests, including the reporting-period fix made after Live Test #5 and the one-ticker input (branch `feature/stock-lens`, 2026-12-22), which has not run live yet. Branch `feature/stock-picker-sequential` holds this sequential design and `feature/stock-picker-ui` adds the browser UI; `main` keeps the earlier hierarchical (manager-delegation) version and is not merged.
+**Status (2026-12-22):** the full workflow has completed live with one company (NVIDIA): Live Test #3 from the command line (about 4 minutes, an estimated $0.20 of AWS usage) and Live Test #5 from the browser (2 minutes 40 seconds). Live Test #4 stopped when it reached its model-call limit. A one-ticker run also succeeded on the AWS server on 2026-12-23. Everything else is verified by offline tests. The earlier hierarchical (manager-delegation) version is in Git history at commit `bf2ffcf`.
 
 ## 1. What it demonstrates
 
@@ -54,7 +54,7 @@ Every task output passes a **guardrail** (a Python check) before it is approved.
 | Risk Analyst (`evaluate_risks`) | Financial, competitive, regulatory, geopolitical, operational, valuation, technology risks (R01–R07) | Web search (ticker + intent) |
 | Stock Picker (`rank_companies`, `generate_final_report`) | Qualitative judgments and the report narrative | None |
 
-Agents live in [agents/](agents) and tasks in [crew.jsonc](crew.jsonc), which holds the exact instructions for each parameter. Delegation, memory and planning are disabled; the `main` branch keeps the older manager-led design.
+Agents live in [agents/](agents) and tasks in [crew.jsonc](crew.jsonc), which holds the exact instructions for each parameter. Delegation, memory and planning are disabled; the older manager-led design is in Git history at commit `bf2ffcf`.
 
 ## 4. AWS services and model
 
