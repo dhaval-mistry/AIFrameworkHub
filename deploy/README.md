@@ -2,7 +2,7 @@
 
 One small server runs the whole site. Everything is described in code, so it can be created, checked and deleted as one unit.
 
-**Status (2026-12-23):** built and rehearsed on a PC with containers. Not created in AWS yet.
+**Status (2026-12-23):** live on AWS. All three rooms have completed a real run there; memory peaked at about 600 MB during a Stock Lens run. Run `manage.py status` for the web address; it is not listed here because the site has no login.
 
 ```mermaid
 flowchart LR
@@ -52,6 +52,14 @@ flowchart LR
 
 `plan` changes nothing. `prepare` lists what AWS would create. **Costs start at `create`.**
 
+## Your own web address
+
+1. Run `manage.py certificate <name>`, for example with `wayhall.example.com`. It requests a free certificate and prints two DNS records.
+2. Add both CNAME records where the domain is managed (for example GoDaddy). Keep them: AWS uses the first one to renew the certificate.
+3. When the certificate is issued, run `manage.py domain <name>`. It stops if anything except the public address would change.
+
+Certificate names are listed publicly, so treat the address as public.
+
 ## Later
 
 - **New version:** commit, push, then run `manage.py update`. The site is down for under a minute.
@@ -64,7 +72,7 @@ flowchart LR
 - About $21 a month: server $15, public IP address $4, disk $2. AI usage is extra. Stopping the server still leaves the IP address and disk costs.
 - **There is no login and no usage limit** (owner's decision, 2026-12-23). Anyone with the link can spend credits. Check the balance often; to stop spending at once, stop the server in the EC2 console.
 - The last step, from CloudFront to the server, uses HTTP inside the firewall rule above. Browsers always use HTTPS.
-- 2 GB of memory may be tight during a Stock Lens run. The server has 2 GB of swap; change `SERVER_TYPE` if that is not enough.
+- 2 GB of memory is enough for one run at a time, with 2 GB of swap in reserve. Change `SERVER_TYPE` if several people use it at once.
 
 ## Tests
 

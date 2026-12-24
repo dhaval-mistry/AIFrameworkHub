@@ -48,7 +48,7 @@ All `QUERY_QUEST_*` settings are optional. See [QueryQuest technical details](..
 | Variable | Default | Purpose |
 |---|---|---|
 | `DIGITAL_TWIN_CHAT_BASE_URL` | required | Bedrock's OpenAI-compatible address |
-| `DIGITAL_TWIN_CHAT_API_KEY` | empty | Bedrock API key for the chat model. Empty means requests are signed with your AWS profile or server role (offline-tested only) |
+| `DIGITAL_TWIN_CHAT_API_KEY` | empty | Bedrock API key for the chat model. Empty means requests are signed with your AWS profile or server role |
 | `DIGITAL_TWIN_CHAT_MODEL` | `openai.gpt-oss-20b` | Chat model |
 | `DIGITAL_TWIN_EMAIL_FROM` | empty (email off) | Sender, verified in Amazon SES |
 | `DIGITAL_TWIN_EMAIL_TO` | same as sender | Who receives the emails |

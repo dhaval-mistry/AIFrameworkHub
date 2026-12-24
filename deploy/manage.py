@@ -6,6 +6,11 @@
     python run.py deploy/manage.py status    show progress and the web address
     python run.py deploy/manage.py update    put the latest pushed commit live
 
+For your own web address, such as wayhall.example.com:
+
+    python run.py deploy/manage.py certificate <name>   request it, show DNS records
+    python run.py deploy/manage.py domain <name>        use it, once it is issued
+
 Uses the AWS profile from the root .env. Deleting is left to the AWS console, so
 it can never happen by mistyping a command here.
 """
@@ -26,6 +31,7 @@ from shared.environment import REPOSITORY_ROOT
 STACK = "wayhall"
 CHANGE_SET = "first-release"
 REGION = "us-east-2"
+CERTIFICATE_REGION = "us-east-1"  # CloudFront accepts certificates from here only.
 
 
 def git(*args: str) -> str:
@@ -181,6 +187,79 @@ def update(aws) -> None:
         raise SystemExit(f"Update ended as {result['Status']}. See the lines above.")
 
 
+def find_certificate(acm, name: str) -> dict | None:
+    """Return our newest usable certificate for this name, if there is one."""
+    pages = acm.get_paginator("list_certificates").paginate(
+        CertificateStatuses=["PENDING_VALIDATION", "ISSUED"]
+    )
+    found = [
+        acm.describe_certificate(CertificateArn=item["CertificateArn"])["Certificate"]
+        for page in pages
+        for item in page["CertificateSummaryList"]
+        if item["DomainName"] == name
+    ]
+    return max(found, key=lambda item: item["CreatedAt"], default=None)
+
+
+def certificate(aws, name: str) -> None:
+    """Request a free certificate once, then show the DNS records to add."""
+    acm = aws.client("acm", region_name=CERTIFICATE_REGION)
+    if not find_certificate(acm, name):
+        acm.request_certificate(
+            DomainName=name,
+            ValidationMethod="DNS",
+            Tags=[{"Key": "Project", "Value": "Wayhall"}],
+        )
+    for _ in range(15):  # AWS needs a few seconds to prepare the record.
+        found = find_certificate(acm, name)
+        options = found["DomainValidationOptions"] if found else []
+        if options and "ResourceRecord" in options[0]:
+            break
+        time.sleep(3)
+    else:
+        raise SystemExit("The DNS record is not ready yet. Run this again in a minute.")
+    record = options[0]["ResourceRecord"]
+    site = outputs(aws)[1]["WebsiteUrl"].removeprefix("https://")
+    print(f"Certificate: {found['Status']}")
+    print("Add two CNAME records where the domain is managed, and keep both:")
+    print(f"  1. {record['Name']} -> {record['Value']}")
+    print(f"  2. {name} -> {site}")
+
+
+def domain(aws, name: str) -> None:
+    """Give the live site its own name. Only the public address may change."""
+    acm = aws.client("acm", region_name=CERTIFICATE_REGION)
+    found = find_certificate(acm, name)
+    if not found or found["Status"] != "ISSUED":
+        raise SystemExit("The certificate is not issued yet. Check the DNS records.")
+    new = {"SiteName": name, "CertificateArn": found["CertificateArn"]}
+    cloud = aws.client("cloudformation")
+    change_set = f"domain-{int(time.time())}"
+    where = {"StackName": STACK, "ChangeSetName": change_set}
+    cloud.create_change_set(
+        **where,
+        ChangeSetType="UPDATE",
+        TemplateBody=json.dumps(template()),
+        Capabilities=["CAPABILITY_IAM"],
+        Parameters=[
+            {"ParameterKey": key, "ParameterValue": new[key]}
+            if key in new
+            else {"ParameterKey": key, "UsePreviousValue": True}
+            for key in template()["Parameters"]
+        ],
+    )
+    cloud.get_waiter("change_set_create_complete").wait(
+        **where, WaiterConfig={"Delay": 3}
+    )
+    changes = cloud.describe_change_set(**where)["Changes"]
+    touched = [change["ResourceChange"]["LogicalResourceId"] for change in changes]
+    if touched != ["Website"]:
+        cloud.delete_change_set(**where)
+        raise SystemExit(f"Stopped: this would also change {touched}.")
+    cloud.execute_change_set(**where)
+    print(f"Adding https://{name}. It takes a few minutes; check with 'status'.")
+
+
 STEPS = {
     "plan": plan,
     "prepare": prepare,
@@ -188,17 +267,24 @@ STEPS = {
     "status": status,
     "update": update,
 }
+NAMED_STEPS = {"certificate": certificate, "domain": domain}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Manage Wayhall on AWS.")
-    parser.add_argument("step", choices=STEPS)
-    step = parser.parse_args().step
+    parser.add_argument("step", choices=[*STEPS, *NAMED_STEPS])
+    parser.add_argument("name", nargs="?", help="web address, for the last two steps")
+    options = parser.parse_args()
+    if (options.step in NAMED_STEPS) != bool(options.name):
+        parser.error("give a web address with 'certificate' and 'domain' only")
     aws = boto3.Session(region_name=REGION)
     try:
         account = aws.client("sts").get_caller_identity()["Account"]
         print(f"AWS account ending {account[-4:]}, region {REGION}")
-        STEPS[step](aws)
+        if options.name:
+            NAMED_STEPS[options.step](aws, options.name)
+        else:
+            STEPS[options.step](aws)
     except ClientError as error:
         detail = error.response["Error"]
         raise SystemExit(

@@ -28,6 +28,11 @@ def attribute(resource: str, name: str) -> dict:
     return {"Fn::GetAtt": [resource, name]}
 
 
+def when_named(yes, no) -> dict:
+    """Choose a value by whether the site has its own domain name."""
+    return {"Fn::If": ["HasSiteName", yes, no]}
+
+
 def allow(actions: list[str], resources: list[str]) -> dict:
     return {
         "Effect": "Allow",
@@ -228,7 +233,16 @@ def website() -> dict:
                     "CachePolicyId": NO_CACHE,
                     "OriginRequestPolicyId": ANY_VIEWER_HEADER,
                 },
-                "ViewerCertificate": {"CloudFrontDefaultCertificate": True},
+                # Our own name when we have one, otherwise only the AWS address.
+                "Aliases": when_named([ref("SiteName")], ref("AWS::NoValue")),
+                "ViewerCertificate": when_named(
+                    {
+                        "AcmCertificateArn": ref("CertificateArn"),
+                        "SslSupportMethod": "sni-only",
+                        "MinimumProtocolVersion": "TLSv1.2_2021",
+                    },
+                    {"CloudFrontDefaultCertificate": True},
+                ),
                 # Show the site again right after a restart, not a saved error.
                 "CustomErrorResponses": [
                     {"ErrorCode": code, "ErrorCachingMinTTL": 0}
@@ -256,6 +270,11 @@ def template() -> dict:
             },
             "Commit": {"Type": "String", "AllowedPattern": "[a-f0-9]{40}"},
             "OriginSecret": secret,
+            "SiteName": {"Type": "String", "Default": ""},
+            "CertificateArn": {"Type": "String", "Default": ""},
+        },
+        "Conditions": {
+            "HasSiteName": {"Fn::Not": [{"Fn::Equals": [ref("SiteName"), ""]}]}
         },
         "Resources": {
             "ServerRole": role(),

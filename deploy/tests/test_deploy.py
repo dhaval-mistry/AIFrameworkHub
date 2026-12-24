@@ -116,3 +116,70 @@ def test_only_committed_and_pushed_work_can_go_live(monkeypatch, state, branches
     monkeypatch.setattr(manage, "git", lambda *args: replies[args[0]])
     with pytest.raises(SystemExit):
         manage.pushed_commit()
+
+
+class FakeCloud:
+    """Stands in for the certificate service and CloudFormation."""
+
+    def __init__(self, touched, status="ISSUED"):
+        self.touched, self.status, self.calls = touched, status, []
+
+    def client(self, *_, **__):
+        return self
+
+    def get_paginator(self, _):
+        return self
+
+    def get_waiter(self, _):
+        return self
+
+    def wait(self, **_):
+        pass
+
+    def paginate(self, **_):
+        summary = {"DomainName": "way.example.com", "CertificateArn": "arn"}
+        return [{"CertificateSummaryList": [summary]}]
+
+    def describe_certificate(self, **_):
+        return {
+            "Certificate": {
+                "Status": self.status,
+                "CertificateArn": "arn",
+                "CreatedAt": 1,
+            }
+        }
+
+    def create_change_set(self, **values):
+        self.parameters = values["Parameters"]
+
+    def describe_change_set(self, **_):
+        changes = [{"ResourceChange": {"LogicalResourceId": n}} for n in self.touched]
+        return {"Changes": changes}
+
+    def execute_change_set(self, **_):
+        self.calls.append("execute")
+
+    def delete_change_set(self, **_):
+        self.calls.append("delete")
+
+
+def test_domain_changes_only_the_public_address():
+    cloud = FakeCloud(["Website"])
+    manage.domain(cloud, "way.example.com")
+    assert cloud.calls == ["execute"]
+    kept = {p["ParameterKey"] for p in cloud.parameters if p.get("UsePreviousValue")}
+    assert {"Commit", "ImageId", "OriginSecret"} <= kept
+
+
+def test_domain_stops_if_the_server_would_change():
+    cloud = FakeCloud(["Server", "Website"])
+    with pytest.raises(SystemExit):
+        manage.domain(cloud, "way.example.com")
+    assert cloud.calls == ["delete"]
+
+
+def test_domain_waits_for_the_certificate():
+    cloud = FakeCloud(["Website"], status="PENDING_VALIDATION")
+    with pytest.raises(SystemExit):
+        manage.domain(cloud, "way.example.com")
+    assert cloud.calls == []

@@ -49,7 +49,7 @@ shared/                 code used by more than one project
    - **Since then (offline-tested):** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count (`feature/stock-lens`).
 4. **Digital Twin:** built on `feature/digital-twin` and offline-tested (2026-12-23). The knowledge index was rebuilt live and the owner confirmed a live certifications answer from it the same day. Email has not run live yet.
 5. **QueryQuest:** built on `feature/query-quest` and offline-tested (2026-12-23). One live report completed the same day. The first live email was refused: the AWS role lacks `ses:SendEmail`.
-6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and rehearsed on a PC with containers (2026-12-23). Not created in AWS yet.
+6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and created in AWS on 2026-12-23. All three rooms completed a real run there the same day. Next: add a custom web address, then delete the old QueryQuest stack.
 
 The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all three doors open. Start it with `python run.py wayhall`.
 
@@ -60,7 +60,7 @@ Approved 2026-12-23: a new stack beside the old QueryQuest site, which is delete
 - One small EC2 server with 2 GB of memory plus swap, running one copy of the app. Move to 4 GB if a Stock Lens run needs it.
 - An IAM role for Bedrock access, with no keys stored on the server.
 - Reports stay on the server's disk.
-- HTTPS through a free CloudFront address. A domain name can come later.
+- HTTPS through a free CloudFront address. A custom name uses a free AWS certificate.
 - No login and no usage limits for now (owner's decision, 2026-12-23): only a few people have the link.
 - **Planned:** an AWS budget alert that emails the owner. It does not block anyone.
 
@@ -76,7 +76,7 @@ Stock Lens can run one research job at a time, because its output capture and ev
 - **Digital Twin source:** copied from the `AIAgents` repository, which stays as it is. Imports, settings, email and the page changed; the search and prompts did not.
 - **QueryQuest source:** copied from the AWS version in the `QueryQuest` repository. The agents, prompts and order did not change; search, sign-in check and email now use the shared code.
 - **Existing QueryQuest site:** replaced by Wayhall after testing (changed 2026-12-23). The old repositories stay unchanged.
-- **Digital Twin chat key:** the server has none; it signs requests with its IAM role. Not live-verified yet.
+- **Digital Twin chat key:** the server has none; it signs requests with its IAM role. Live-verified on 2026-12-23.
 
 ## Open questions
 
