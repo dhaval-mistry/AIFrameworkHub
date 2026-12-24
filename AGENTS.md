@@ -8,7 +8,7 @@ On `feature/stock-picker-sequential`, the owner approved native sequential execu
 
 AIFrameworkHub is a hands-on learning project, not an autonomous software delivery project. The owner must understand concepts, architecture, implementation decisions and execution behavior.
 
-Stock Lens (code in `projects/stock_picker`) using CrewAI is the first application, and Digital Twin (`projects/digital_twin`) is the second. In Stock Lens, the user enters one ticker; Discovery only confirms it and finds its industry from evidence, so never hardcode an industry or let an agent choose companies. Preserve Stock Lens's AWS Bedrock/DeepSeek V3.2 integration and its native sequential workflow of five specialist agents with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
+Stock Lens (code in `projects/stock_picker`) using CrewAI is the first application, Digital Twin (`projects/digital_twin`) is the second, and QueryQuest (`projects/query_quest`) is the third. In Stock Lens, the user enters one ticker; Discovery only confirms it and finds its industry from evidence, so never hardcode an industry or let an agent choose companies. Preserve Stock Lens's AWS Bedrock/DeepSeek V3.2 integration and its native sequential workflow of five specialist agents with explicit task assignments. Future applications may use other frameworks through one Gradio portal.
 
 ## Working agreement
 

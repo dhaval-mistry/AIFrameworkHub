@@ -9,7 +9,7 @@ import os
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.providers.aws.email import send_text_email
+from shared.providers.aws.email import send_email
 
 MAX_FIELD_CHARS = 1000
 
@@ -27,7 +27,7 @@ def notify_owner(subject: str, body: str) -> str:
     if settings is None:
         return "Not sent: email is not configured."
     try:
-        send_text_email(*settings, subject, body)
+        send_email(*settings, subject, body)
     except (BotoCoreError, ClientError) as error:
         print(f"[email] Not sent ({type(error).__name__})")
         return "Not sent: the email service failed. Offer the LinkedIn link."

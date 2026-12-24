@@ -6,6 +6,7 @@ LLM call can happen.
 
 import os
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
@@ -24,13 +25,10 @@ CLEAN_ENV = {
 
 
 class RegistryTest(unittest.TestCase):
-    def test_open_and_closed_rooms(self):
+    def test_open_rooms(self):
         self.assertEqual(
-            [room.name for room in open_rooms()], ["Stock Lens", "Digital Twin"]
-        )
-        self.assertEqual(
-            {room.name for room in ROOMS if room.status == "coming_soon"},
-            {"QueryQuest"},
+            [room.name for room in open_rooms()],
+            ["Stock Lens", "Digital Twin", "QueryQuest"],
         )
 
     def test_open_rooms_have_a_route_and_package(self):
@@ -56,13 +54,11 @@ class HallTest(unittest.TestCase):
         self.assertIn("by Mahantai", html)
 
     def test_coming_soon_doors_are_not_links(self):
-        for room in ROOMS:
-            if room.status == "coming_soon":
-                html = door_html(room)
-                with self.subTest(room.name):
-                    self.assertNotIn("<a ", html)
-                    self.assertIn('aria-disabled="true"', html)
-                    self.assertIn("Coming soon", html)
+        # Every room is open today, so use a made-up one.
+        html = door_html(replace(ROOMS[0], status="coming_soon", route=None))
+        self.assertNotIn("<a ", html)
+        self.assertIn('aria-disabled="true"', html)
+        self.assertIn("Coming soon", html)
 
     def test_door_text_is_escaped(self):
         room = Room(
@@ -93,6 +89,7 @@ class PortalTest(unittest.TestCase):
                 "": "Home",
                 "stock-picker": "Stock Lens",
                 "digital-twin": "Digital Twin",
+                "query-quest": "QueryQuest",
             },
         )
 
@@ -109,6 +106,7 @@ class PortalTest(unittest.TestCase):
         self.assertIn(".wh-hall", css)
         self.assertIn(".sp-room", css)
         self.assertIn(".dt-room", css)
+        self.assertIn(".qq-room", css)
 
     def test_launch_is_local_only(self):
         with (

@@ -14,9 +14,13 @@ A CrewAI crew that researches one company, given by its ticker symbol, with AWS 
 
 A chatbot that answers questions about Dhaval's work, projects, articles and videos. It finds matching text in a local index (RAG) and answers from it. Its code lives in `projects/digital_twin`. Start with its [README](projects/digital_twin/README.md).
 
+## QueryQuest
+
+Ask a question and get a short report with sources. Three small agents plan, search and write, in plain Python with Claude on AWS Bedrock. Its code lives in `projects/query_quest`. Start with its [README](projects/query_quest/README.md).
+
 ## Wayhall
 
-Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens and [Digital Twin](projects/digital_twin/README.md) are open; QueryQuest is marked "Coming soon". Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin and QueryQuest are open. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md).
 
 ## Read in this order (about 15–20 minutes)
 

@@ -37,6 +37,12 @@ Installation, running and offline testing are covered once, in the [Stock Lens R
 
 Settings are validated at startup; for example, URLs, wildcards or overlarge domain lists are rejected. Don't change the model or provider to experiment without approval.
 
+## QueryQuest settings
+
+All `QUERY_QUEST_*` settings are optional. See [QueryQuest technical details](../projects/query_quest/docs/TECHNICAL.md#settings).
+
+`AWS_SES_REGION` is shared: set it when your email sender is verified in a different region from the models.
+
 ## Digital Twin settings
 
 | Variable | Default | Purpose |

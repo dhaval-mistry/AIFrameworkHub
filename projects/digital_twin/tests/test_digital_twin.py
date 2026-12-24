@@ -85,7 +85,7 @@ def test_profile_link_needs_no_model_call(model):
 def test_contact_request_emails_only_the_owner(model, monkeypatch):
     mail = []
     monkeypatch.setenv("DIGITAL_TWIN_EMAIL_FROM", "owner@example.com")
-    monkeypatch.setattr(tools, "send_text_email", lambda *args: mail.append(args))
+    monkeypatch.setattr(tools, "send_email", lambda *args: mail.append(args))
     call = tool_call("record_user_details", email="visitor@example.com")
     model.replies.extend([reply(tool_calls=[call]), reply("Thanks!")])
     assert chat_service.chat("Please contact me", []) == "Thanks!"
@@ -100,7 +100,7 @@ def test_failed_email_is_reported_to_the_model(monkeypatch):
         raise BotoCoreError
 
     monkeypatch.setenv("DIGITAL_TWIN_EMAIL_FROM", "owner@example.com")
-    monkeypatch.setattr(tools, "send_text_email", fail)
+    monkeypatch.setattr(tools, "send_email", fail)
     assert tools.record_unknown_question("Why?").startswith("Not sent")
 
 

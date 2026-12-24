@@ -56,7 +56,9 @@ ROOMS = (
         color="#0F766E",
         frame_color="#BFF0E7",
         icon=SEARCH_ICON,
-        status="coming_soon",
+        status="open",
+        route="/query-quest",
+        package="projects.query_quest.ui",
     ),
 )
 

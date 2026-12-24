@@ -2,7 +2,7 @@
 
 [Home](../README.md) | [Stock Lens](../projects/stock_picker/README.md) | [Configuration reference](GETTING_STARTED.md)
 
-Digital Twin has its own [design page](../projects/digital_twin/docs/DESIGN.md).
+Digital Twin and QueryQuest have their own design pages: [Digital Twin](../projects/digital_twin/docs/DESIGN.md) and [QueryQuest](../projects/query_quest/docs/DESIGN.md).
 
 Design notes for Stock Lens (code in `projects/stock_picker`): the sequential design on `feature/stock-picker-sequential`, the browser UI on `feature/stock-picker-ui` and the one-ticker input on `feature/stock-lens`, reviewed 2026-12-22 against CrewAI 1.15.50 and Gradio 6.33.0. `main` keeps the earlier hierarchical (manager-delegation) design. Behavior here is offline-tested; the full workflow was live-verified with one company from the command line (Live Test #3) and from the browser (Live Test #5), both before the one-ticker change.
 
