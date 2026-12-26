@@ -10,6 +10,7 @@ import os
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 
 import importlib
+from pathlib import Path
 
 import gradio as gr
 
@@ -20,6 +21,8 @@ from portal.room import ROOM_CSS
 from portal.theme import HALL_CSS, build_theme
 
 HALL_URL = "/"
+# The door in the browser tab. Without it, every page shows the Gradio icon.
+FAVICON = Path(__file__).with_name("favicon.png")
 
 
 def build_portal() -> tuple[gr.Blocks, str]:
@@ -50,5 +53,6 @@ def main() -> None:
         share=False,
         theme=build_theme(),
         css=css,
+        favicon_path=FAVICON,
         footer_links=[],
     )

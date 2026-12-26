@@ -29,6 +29,7 @@ portal/                 the hallway only
   room.py               shared top bar, exit door and title for new rooms
   blueprint.py          draws the "How it works" pages
   theme.py              shared look
+  favicon.png           the door icon in the browser tab
 projects/
   stock_picker/ui/      build_page(hall_url)
   digital_twin/ui/      build_page(hall_url)

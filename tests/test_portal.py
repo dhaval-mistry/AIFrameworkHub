@@ -136,6 +136,7 @@ class PortalTest(unittest.TestCase):
         ):
             portal_app.main()
         options = launch.call_args.kwargs
+        self.assertTrue(options["favicon_path"].is_file())
         self.assertEqual(options["server_name"], "127.0.0.1")
         self.assertIs(options["share"], False)
 
