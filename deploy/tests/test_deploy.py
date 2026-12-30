@@ -208,3 +208,13 @@ def test_login_is_off_by_default_and_never_half_set(monkeypatch):
         monkeypatch.setenv("WAYHALL_LOGIN", wrong)
         with pytest.raises(SystemExit):
             login()
+
+
+def test_server_reads_the_same_sites_as_a_local_setup():
+    def sites(path):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return {line for line in lines if re.match(r"STOCK_PICKER_\w+_DOMAINS=.", line)}
+
+    server = sites(SERVER / "app-settings")
+    assert len([line for line in server if "_PREFERRED_" in line]) == 4
+    assert server == sites(REPOSITORY_ROOT / ".env.example")
