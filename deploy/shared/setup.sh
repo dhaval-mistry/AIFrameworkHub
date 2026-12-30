@@ -19,17 +19,25 @@ ask() {
     if [ "${4:-}" = hidden ]; then read -rsp "$3 (hidden): " answer; echo; else read -rp "$3: " answer; fi
   done
   sed -i "/^$2=/d" "$1"
+  # Never write onto the end of another line.
+  if [ -n "$(tail -c 1 "$1")" ]; then echo >>"$1"; fi
   printf '%s=%s\n' "$2" "$answer" >>"$1"
 }
 
 [ -f "$door/.env" ] || stop "Start the front door first. It belongs to the other app on this server."
 mkdir -p "$(dirname "$WAYHALL_PRIVATE")"
 touch "$WAYHALL_PRIVATE"
-ask "$door/.env" WAYHALL_ADDRESS "Web address, such as app.example.com"
+ask "$door/.env" WAYHALL_ADDRESS "Web address for Wayhall, such as wayhall.example.com"
 address=$(sed -n 's/^WAYHALL_ADDRESS=//p' "$door/.env")
 if [[ ! $address =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]]; then
   sed -i '/^WAYHALL_ADDRESS=/d' "$door/.env"
   stop "Type only the name, in small letters, without https:// or a / sign. Run this script again."
+fi
+# The front door can't start with one address for two apps.
+other=$(sed -n 's/^UNSHAKEN_ADDRESS=//p' "$door/.env" | tr -d "\"'")
+if [ "${other,,}" = "$address" ]; then
+  sed -i '/^WAYHALL_ADDRESS=/d' "$door/.env"
+  stop "That address belongs to the other app. Run this script again with Wayhall's own address."
 fi
 ask "$WAYHALL_PRIVATE" AWS_ACCESS_KEY_ID "AWS key for Wayhall: access key ID"
 ask "$WAYHALL_PRIVATE" AWS_SECRET_ACCESS_KEY "AWS key for Wayhall: secret access key" hidden
@@ -42,7 +50,7 @@ elif ! grep -q '^WAYHALL_LOGIN=' "$WAYHALL_PRIVATE"; then
   echo "WAYHALL_LOGIN=guest:$password" >>"$WAYHALL_PRIVATE"
 fi
 
-docker compose pull -q || stop "This version is not ready. Is its GitHub run green? Nothing was changed."
+docker compose pull -q || stop "This version is not ready. Is its GitHub run green, and is the image public? The running apps were not changed."
 docker compose up -d --wait
 (cd "$door" && docker compose up -d)
 

@@ -36,7 +36,7 @@ It asks for the address and the key, and makes a password for testing. Open the 
 
 | To | Run on the server |
 |---|---|
-| Update | `cd ~/wayhall && git pull && bash deploy/shared/setup.sh` |
+| Update | `cd ~/wayhall && git checkout main && git pull && bash deploy/shared/setup.sh` |
 | Go back | `cd ~/wayhall && git checkout OLD_COMMIT && bash deploy/shared/setup.sh` |
 | Change the address | Remove the `WAYHALL_ADDRESS` line with `nano ~/unshaken/deploy/front-door/.env`, then run the script |
 | Replace the key | Remove the two `AWS_` lines with `nano ~/.wayhall/private.env`, then run the script |
