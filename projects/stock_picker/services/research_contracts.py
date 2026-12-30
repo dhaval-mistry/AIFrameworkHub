@@ -123,7 +123,7 @@ def validate_research(result, stage, *, recover=False):
                     "(D01 name, D02 ticker, D03 exchange, D04 industry). "
                     "Keep every fact already supported; only fill the gap. "
                     "If a search remains, use intent exchange_listing with source_group=fallback for D03, "
-                    "or intent company_profile with source_group=fallback for D04. "
+                    "or intent company_profile with the source_group not used yet for D04. "
                     + omit_incomplete
                 )
             # Identity (name, ticker, exchange) must be quoted from a source.
