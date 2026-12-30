@@ -1,0 +1,42 @@
+# Wayhall on the server it shares with another app. It reaches visitors only
+# through the shared front door, and has its own network.
+name: wayhall
+
+services:
+  wayhall:
+    image: ghcr.io/dhaval-mistry/wayhall:${WAYHALL_VERSION:?Set WAYHALL_VERSION to the full commit to run}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - ../server/app-settings
+      # The AWS key and the test password. Only on the server.
+      - path: ${WAYHALL_PRIVATE:?Set WAYHALL_PRIVATE to the private settings file}
+        required: true
+    environment:
+      GRADIO_SERVER_NAME: 0.0.0.0
+      # Use only the key above, never the server's own identity.
+      AWS_EC2_METADATA_DISABLED: "true"
+    mem_limit: 800m
+    memswap_limit: 1600m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 7860), 5)"]
+      interval: 30s
+      start_period: 120s
+      start_interval: 3s
+    volumes:
+      - reports:/data
+    networks:
+      front:
+        aliases: [wayhall]
+
+networks:
+  front:
+    name: front-wayhall
+    external: true
+
+volumes:
+  reports:

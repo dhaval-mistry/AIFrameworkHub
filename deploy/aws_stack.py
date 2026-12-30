@@ -95,6 +95,22 @@ def permissions() -> list[dict]:
     ]
 
 
+def key_permissions(account: str, region: str) -> dict:
+    """The same rights for a stored key, for a server outside this stack."""
+    text = json.dumps([p for p in permissions() if "cloudformation" not in str(p)])
+    for name, value in {
+        "Partition": "aws",
+        "Region": region,
+        "AccountId": account,
+    }.items():
+        text = text.replace("${AWS::" + name + "}", value)
+    rights = [
+        {**p, "Resource": [r["Fn::Sub"] for r in p["Resource"]]}
+        for p in json.loads(text)
+    ]
+    return {"Version": "2012-10-17", "Statement": rights}
+
+
 def role() -> dict:
     """The server's identity, like a Managed Identity in Azure."""
     return {

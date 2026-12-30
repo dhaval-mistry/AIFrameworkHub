@@ -44,12 +44,24 @@ def build_portal() -> tuple[gr.Blocks, str]:
     return app, css
 
 
+def login() -> tuple[str, str] | None:
+    """Read WAYHALL_LOGIN, written as name:password. Empty means no login."""
+    text = os.getenv("WAYHALL_LOGIN", "").strip()
+    if not text:
+        return None
+    name, _, password = text.partition(":")
+    if not name or not password:
+        raise SystemExit("Write WAYHALL_LOGIN as name:password.")
+    return name, password
+
+
 def main() -> None:
     app, css = build_portal()
-    # Reachable from this machine only. On the server, Nginx runs beside it and
-    # passes visitors on. There is no login: anyone who gets in can spend AWS money.
+    # Reachable from this machine only, unless GRADIO_SERVER_NAME opens it for the
+    # front door. Without WAYHALL_LOGIN, anyone who gets in can spend AWS money.
     app.launch(
-        server_name="127.0.0.1",
+        server_name=os.getenv("GRADIO_SERVER_NAME") or "127.0.0.1",
+        auth=login(),
         share=False,
         theme=build_theme(),
         css=css,
