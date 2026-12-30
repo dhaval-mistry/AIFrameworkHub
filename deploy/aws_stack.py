@@ -5,6 +5,7 @@ Read it from top to bottom: permissions, firewall, server, public address.
 """
 
 import json
+import sys
 from pathlib import Path
 
 SERVER_TYPE = "t3.small"  # 2 GB memory, about $15 a month.
@@ -93,6 +94,22 @@ def permissions() -> list[dict]:
             ],
         ),
     ]
+
+
+def key_permissions(account: str, region: str) -> dict:
+    """The same rights for a stored key, for a server outside this stack."""
+    text = json.dumps([p for p in permissions() if "cloudformation" not in str(p)])
+    for name, value in {
+        "Partition": "aws",
+        "Region": region,
+        "AccountId": account,
+    }.items():
+        text = text.replace("${AWS::" + name + "}", value)
+    rights = [
+        {**p, "Resource": [r["Fn::Sub"] for r in p["Resource"]]}
+        for p in json.loads(text)
+    ]
+    return {"Version": "2012-10-17", "Statement": rights}
 
 
 def role() -> dict:
@@ -305,4 +322,7 @@ def template() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(template(), indent=2))
+    if sys.argv[1:2] == ["key"]:  # key ACCOUNT_ID
+        print(json.dumps(key_permissions(sys.argv[2], "us-east-2"), indent=2))
+    else:
+        print(json.dumps(template(), indent=2))

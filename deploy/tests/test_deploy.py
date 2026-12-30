@@ -8,7 +8,8 @@ import pytest
 from botocore.credentials import Credentials
 
 from deploy import manage
-from deploy.aws_stack import FIRST_START, template
+from deploy.aws_stack import FIRST_START, key_permissions, template
+from portal.app import login
 from projects.digital_twin import chat_service
 from shared.environment import REPOSITORY_ROOT
 from shared.providers.aws.signing import AwsSignature
@@ -183,3 +184,27 @@ def test_domain_waits_for_the_certificate():
     with pytest.raises(SystemExit):
         manage.domain(cloud, "way.example.com")
     assert cloud.calls == []
+
+
+def test_stored_key_can_do_only_what_the_role_does():
+    rights = key_permissions("123456789012", "us-east-2")["Statement"]
+    actions = {action for right in rights for action in right["Action"]}
+    assert actions == {
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream",
+        "bedrock-mantle:CreateInference",
+        "bedrock-agentcore:InvokeWebSearch",
+    }
+    assert "${" not in json.dumps(rights)
+    assert not [right for right in rights if "*" in right["Resource"]]
+
+
+def test_login_is_off_by_default_and_never_half_set(monkeypatch):
+    monkeypatch.delenv("WAYHALL_LOGIN", raising=False)
+    assert login() is None
+    monkeypatch.setenv("WAYHALL_LOGIN", "guest:a:b")
+    assert login() == ("guest", "a:b")
+    for wrong in ("guest", "guest:", ":secret"):
+        monkeypatch.setenv("WAYHALL_LOGIN", wrong)
+        with pytest.raises(SystemExit):
+            login()
