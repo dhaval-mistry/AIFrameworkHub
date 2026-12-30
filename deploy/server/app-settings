@@ -1,5 +1,5 @@
 # Settings for the server. Nothing here is secret: this file is public.
-# AWS access comes from the server's IAM role, so there are no keys.
+# AWS access is not set here: a private file on the server, or a server role, gives it.
 AWS_DEFAULT_REGION=us-east-2
 AWS_REGION_NAME=us-east-2
 RESEARCH_TIMEZONE=America/Los_Angeles
@@ -7,7 +7,7 @@ GRADIO_SERVER_PORT=7860
 CREWAI_TRACING_ENABLED=false
 CREWAI_DISABLE_TELEMETRY=true
 
-# Digital Twin: no API key, so requests are signed with the server's role.
+# Digital Twin: no API key, so requests are signed with the server's AWS access.
 DIGITAL_TWIN_CHAT_BASE_URL=https://bedrock-mantle.us-east-1.api.aws/v1
 DIGITAL_TWIN_CHAT_MODEL=openai.gpt-oss-20b
 

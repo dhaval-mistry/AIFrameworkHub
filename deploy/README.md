@@ -1,8 +1,8 @@
-# Wayhall on AWS
+# Wayhall on its own AWS server
+
+**Not in use since 2026-12-30.** Wayhall now runs on a [shared server](shared/README.md), and the server described here was deleted that day. This page and its code stay as a way to give Wayhall its own server again.
 
 One small server runs the whole site. Everything is described in code, so it can be created, checked and deleted as one unit.
-
-**Status (2026-12-23):** live on AWS. All three rooms have completed a real run there; memory peaked at about 600 MB during a Stock Lens run. Run `manage.py status` for the web address; it is not listed here because the site has no login.
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ flowchart LR
 | [manage.py](manage.py) | The commands below |
 | [server/first-start.sh](server/first-start.sh) | Runs once on a new server |
 | [server/release.sh](server/release.sh) | Puts one Git commit live |
-| [server/app-settings](server/app-settings) | Server settings; public, so never put a secret here |
+| [server/app-settings](server/app-settings) | Server settings, **also used by the shared server**; public, so never put a secret here |
 | [server/nginx.conf](server/nginx.conf) | Accepts traffic from CloudFront only |
 
 ## First release

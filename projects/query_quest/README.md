@@ -41,5 +41,5 @@ Each report makes paid AWS calls: usually 2 model calls and 2 web searches.
 
 - **Offline-tested:** agents, workflow, report, email and page.
 - **Run live:** one complete report (10 sources, 41 seconds). Its claims were not checked against the sources.
-- **Email does not work live yet:** the first test was refused because the AWS role lacks `ses:SendEmail`. It is switched off for now.
-- The older QueryQuest website is separate and did not change.
+- **Email does not work live yet:** the first test was refused because the server's AWS rights lack `ses:SendEmail`. It is switched off for now.
+- The older QueryQuest website was deleted after Wayhall replaced it.

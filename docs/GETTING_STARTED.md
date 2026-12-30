@@ -61,7 +61,7 @@ All `QUERY_QUEST_*` settings are optional. See [QueryQuest technical details](..
 `run.py wayhall` takes no arguments and reads the same root `.env` as the command line.
 
 - **Address:** `127.0.0.1` only, with no public share link. Gradio picks port 7860, or the next free one; set `GRADIO_SERVER_PORT` to choose another.
-- **No login or usage limit:** anyone who can open the page can start a paid run. This is the owner's choice for the public site too; see [Wayhall on AWS](../deploy/README.md#cost-and-limits).
+- **No login or usage limit:** anyone who can open the page can start a paid run. This is the owner's choice for the public site too; see [Hosting](WAYHALL_PLAN.md#hosting).
 - **Analytics:** the portal sets `GRADIO_ANALYTICS_ENABLED=False` before importing Gradio.
 - **Downloads:** the Markdown report is copied to `<system temp>/wayhall_stock_picker/<run>/` and served from there; the run folder itself is never exposed.
 - **Runs:** one at a time per server process; screen state is kept in memory and is lost when the server restarts.

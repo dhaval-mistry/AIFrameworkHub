@@ -1,5 +1,7 @@
 # Wayhall on a shared server
 
+**Live here since 2026-12-30.**
+
 ```mermaid
 flowchart LR
   V[Visitor] -->|HTTPS| F[Shared front door]
@@ -11,7 +13,7 @@ The front door belongs to the other app on the server, so that app must run firs
 
 ## 1. The limited AWS key
 
-It gets the same rights as the old server's role: the Bedrock models, the chat and web search. This prints them:
+It gets only the rights Wayhall needs: the Bedrock models, the chat and web search. This prints them:
 
 ```powershell
 .venv\Scripts\python.exe deploy/aws_stack.py key ACCOUNT_ID
