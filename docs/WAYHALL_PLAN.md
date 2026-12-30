@@ -1,6 +1,6 @@
 # Wayhall plan
 
-Decisions from the owner's planning discussion on 2026-12-22. All steps in the order below are done and live on AWS since 2026-12-23. `AGENTS.md` still applies: explain each batch and wait for approval before writing code.
+Decisions from the owner's planning discussion on 2026-12-22. All steps in the order below are done and live on AWS since 2026-12-23, and on a [shared server](../deploy/shared/README.md) since 2026-12-30. `AGENTS.md` still applies: explain each batch and wait for approval before writing code.
 
 ## The idea
 
@@ -52,7 +52,7 @@ shared/                 code used by more than one project
    - **Since then:** renamed on screen to Stock Lens; the user enters one ticker instead of an industry and a company count.
 4. **Digital Twin:** built and offline-tested (2026-12-23). The knowledge index was rebuilt live and the owner confirmed a live certifications answer from it the same day. Email has not run live yet.
 5. **QueryQuest:** built and offline-tested (2026-12-23). One live report completed the same day. The first live email was refused: the AWS role lacks `ses:SendEmail`.
-6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and created in AWS on 2026-12-23. All three rooms completed a real run there the same day. It has its own web address, and the old QueryQuest stack was then deleted.
+6. **AWS hosting:** files built in [deploy/](../deploy/README.md) and created in AWS on 2026-12-23. All three rooms completed a real run there the same day. It has its own web address, and the old QueryQuest stack was then deleted. On 2026-12-30 Wayhall moved to a shared server and this one was deleted.
 
 The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without its sample projects, filters or search. As implemented, all doors open. Start it with `python run.py wayhall`.
 
@@ -68,12 +68,12 @@ A project gets its page by exporting `BLUEPRINT` from its `ui` package and setti
 
 ## Hosting
 
-Approved 2026-12-23: a new stack beside the old QueryQuest site, which is deleted once Wayhall is tested. Details are in [Wayhall on AWS](../deploy/README.md).
+Since 2026-12-30 Wayhall shares one small server with another app. Details are in [Wayhall on a shared server](../deploy/shared/README.md). Its first own server is deleted; the [code for it](../deploy/README.md) stays.
 
-- One small EC2 server with 2 GB of memory plus swap, running one copy of the app. Move to 4 GB if a Stock Lens run needs it.
-- An IAM role for Bedrock access, with no keys stored on the server.
+- One server with 2 GB of memory, running one copy of the app.
+- A limited AWS key for Bedrock and web search, stored on the server.
 - Reports stay on the server's disk.
-- HTTPS through a free CloudFront address. A custom name uses a free AWS certificate.
+- HTTPS through the shared front door, which gets the certificate by itself.
 - No login and no usage limits for now (owner's decision, 2026-12-23): only a few people have the link.
 - An AWS budget alert (`monthly-35`) emails the owner when a month passes $35, counted before credits. It does not block anyone or stop spending.
 
@@ -89,7 +89,7 @@ Stock Lens can run one research job at a time, because its output capture and ev
 - **Digital Twin source:** copied from the `AIAgents` repository, which stays as it is. Imports, settings, email and the page changed; the search and prompts did not.
 - **QueryQuest source:** copied from the AWS version in the `QueryQuest` repository. The agents, prompts and order did not change; search, sign-in check and email now use the shared code.
 - **Existing QueryQuest site:** replaced by Wayhall after testing (changed 2026-12-23). The old repositories stay unchanged.
-- **Digital Twin chat key:** the server has none; it signs requests with its IAM role. Live-verified on 2026-12-23.
+- **Digital Twin chat key:** the server has none; it signs requests with the server's limited AWS key.
 
 ## Open questions
 
