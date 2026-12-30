@@ -70,7 +70,7 @@ A project gets its page by exporting `BLUEPRINT` from its `ui` package and setti
 
 Since 2026-12-30 Wayhall shares one small server with another app. Details are in [Wayhall on a shared server](../deploy/shared/README.md). Its first own server is deleted; the [code for it](../deploy/README.md) stays.
 
-- One server with 2 GB of memory, running one copy of the app.
+- One server with 2 GB of memory, running one copy of the app. Wayhall may use 800 MB of it; a Stock Lens run peaked at about 600 MB.
 - A limited AWS key for Bedrock and web search, stored on the server.
 - Reports stay on the server's disk.
 - HTTPS through the shared front door, which gets the certificate by itself.

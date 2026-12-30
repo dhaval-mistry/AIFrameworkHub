@@ -1,6 +1,6 @@
 """Sign HTTP requests with AWS credentials, so no API key has to be stored.
 
-On the server the credentials come from its IAM role and renew themselves.
+On the server the credentials come from its limited key, or from a server role.
 Signing works for any AWS address; the caller decides which one is safe to use.
 """
 
