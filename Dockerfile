@@ -7,7 +7,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
 # Web search calls the AWS CLI (see shared/providers/aws/web_search.py).
-FROM public.ecr.aws/aws-cli/aws-cli:2.42.3 AS awscli
+FROM amazon/aws-cli:2.42.3 AS awscli
 
 FROM python:3.13-slim-bookworm
 COPY --from=awscli /usr/local/aws-cli /usr/local/aws-cli

@@ -11,10 +11,11 @@ services:
       - ../server/app-settings
       # The AWS key and the test password. Only on the server.
       - path: ${WAYHALL_PRIVATE:?Set WAYHALL_PRIVATE to the private settings file}
-        required: true
+        # Keep every sign as it was typed, also $.
+        format: raw
     environment:
       GRADIO_SERVER_NAME: 0.0.0.0
-      # Use only the key above, never the server's own identity.
+      # The AWS tools use only the key above.
       AWS_EC2_METADATA_DISABLED: "true"
     mem_limit: 800m
     memswap_limit: 1600m

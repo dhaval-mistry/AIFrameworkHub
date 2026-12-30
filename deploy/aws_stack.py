@@ -5,6 +5,7 @@ Read it from top to bottom: permissions, firewall, server, public address.
 """
 
 import json
+import sys
 from pathlib import Path
 
 SERVER_TYPE = "t3.small"  # 2 GB memory, about $15 a month.
@@ -321,4 +322,7 @@ def template() -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(template(), indent=2))
+    if sys.argv[1:2] == ["key"]:  # key ACCOUNT_ID
+        print(json.dumps(key_permissions(sys.argv[2], "us-east-2"), indent=2))
+    else:
+        print(json.dumps(template(), indent=2))

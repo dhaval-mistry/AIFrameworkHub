@@ -1,3 +1,4 @@
 # Linux reads these files, so they must keep Linux line endings on Windows too.
 Dockerfile text eol=lf
 deploy/server/** text eol=lf
+deploy/shared/** text eol=lf

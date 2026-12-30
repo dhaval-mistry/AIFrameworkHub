@@ -57,11 +57,13 @@ def login() -> tuple[str, str] | None:
 
 def main() -> None:
     app, css = build_portal()
+    access = login()
+    print("Password:", "on" if access else "OFF, everyone can open Wayhall", flush=True)
     # Reachable from this machine only, unless GRADIO_SERVER_NAME opens it for the
     # front door. Without WAYHALL_LOGIN, anyone who gets in can spend AWS money.
     app.launch(
         server_name=os.getenv("GRADIO_SERVER_NAME") or "127.0.0.1",
-        auth=login(),
+        auth=access,
         share=False,
         theme=build_theme(),
         css=css,
