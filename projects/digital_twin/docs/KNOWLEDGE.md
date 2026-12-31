@@ -48,3 +48,4 @@ GitHub allows 60 free requests an hour, and one refresh uses about 25. The files
 - Emails and US-style phone numbers are removed automatically. Still read the preview.
 - Do not add private or company-confidential text. The index is public on GitHub.
 - Private repos are never read. Keep it that way, because anyone can chat with the twin.
+- If you make a repo private, refresh the knowledge. Until then the twin still knows its old text.

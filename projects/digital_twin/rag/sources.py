@@ -156,18 +156,36 @@ def useful_markdown(path: str, skip: list[str]) -> bool:
     )
 
 
-_CODE_BLOCK = re.compile(
-    r"^[ \t]*(?P<fence>`{3,}|~{3,})(?P<language>[^\n]*)\n(?P<body>.*?)^[ \t]*(?P=fence)[ \t]*$",
-    re.MULTILINE | re.DOTALL,
-)
+# A code fence, also inside a quote or a list.
+_FENCE = re.compile(r"^(?:[>\s]|[-*+]\s|\d+[.)]\s)*(`{3,}|~{3,})\s*([^`]*)$")
 
 
-# Commands and code samples say little about the work, so leave them out. The
-# words in a Mermaid diagram stay, because many of the docs explain with one.
-def without_code(text: str) -> str:
-    return _CODE_BLOCK.sub(
-        lambda block: block["body"] if "mermaid" in block["language"] else "", text
+# Diagrams and file maps explain the work. Long text blocks are program output.
+def _is_diagram(language: str, block: list[str]) -> bool:
+    language = language.lower()
+    return language.startswith("mermaid") or (
+        language in ("text", "txt") and len("\n".join(block)) <= 1000
     )
+
+
+# Commands and code samples say little about the work, so leave them out.
+# A fence that is never closed is not trusted, and its text stays.
+def without_code(text: str) -> str:
+    kept, block, fence, language = [], [], "", ""
+    for line in text.splitlines():
+        mark = _FENCE.match(line)
+        if not fence:
+            if mark:
+                fence, language, block = mark[1], mark[2].strip(), []
+            else:
+                kept.append(line)
+        elif mark and mark[1].startswith(fence) and not mark[2].strip():
+            if _is_diagram(language, block):
+                kept += block
+            fence = ""
+        else:
+            block.append(line)
+    return "\n".join(kept + block if fence else kept)
 
 
 # Collect every useful Markdown file of the public repositories, one document per
@@ -185,14 +203,19 @@ def fetch_github(
         if repo.get("fork") or repo.get("private") or repo.get("archived"):
             continue
         full_name = repo.get("full_name", "")
-        if not full_name.startswith(username + "/") or not repo.get("size"):
-            continue  # GitHub answers with an error for an empty repository.
+        if not full_name.startswith(username + "/"):
+            continue
         branch = repo.get("default_branch") or "main"
         # A failed request (often GitHub's 60-per-hour limit) must stop here. The
         # caller then keeps the last complete copy instead of saving a partial one.
-        tree = _github_get(
-            f"/repos/{full_name}/git/trees/{quote(branch, safe='')}?recursive=1"
-        )
+        try:
+            tree = _github_get(
+                f"/repos/{full_name}/git/trees/{quote(branch, safe='')}?recursive=1"
+            )
+        except requests.HTTPError as error:
+            if error.response is None or error.response.status_code != 409:
+                raise
+            tree = {"tree": []}  # GitHub's answer for an empty repository.
         if not tree or tree.get("truncated"):
             raise ValueError(f"GitHub did not list every file of {full_name}")
         paths = [
@@ -205,7 +228,8 @@ def fetch_github(
         }
         readme = next((path for path in paths if path.lower() == "readme.md"), None)
         if not texts and not repo.get("description"):
-            continue  # Nothing to learn from.
+            print(f"[github] Nothing to read in {full_name}")
+            continue
         parts = [
             f"Project: {repo.get('name', '')}",
             f"Description: {repo.get('description') or 'Not provided'}",

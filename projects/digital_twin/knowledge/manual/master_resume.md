@@ -282,7 +282,7 @@ A chat assistant that answers questions about Dhaval's career. It uses RAG: Amaz
 
 ## Resume: project, QueryQuest
 
-Turns a question into a researched article with clickable sources. A planner writes searches, a search step collects evidence and a writer creates the article. The OpenAI version uses GPT and the OpenAI Agents SDK. The AWS version uses Claude on Amazon Bedrock, AgentCore Web Search and SES. The AWS version is live as a room in Wayhall.
+Turns a question into a researched article with clickable sources. A planner writes searches, a search step collects evidence and a writer creates the article. The OpenAI version uses GPT and the OpenAI Agents SDK. The AWS version uses Claude on Amazon Bedrock and AgentCore Web Search, and is live as a room in Wayhall. Sending the article by email with SES is built but switched off there.
 
 ## Resume: project, AI agent foundations
 

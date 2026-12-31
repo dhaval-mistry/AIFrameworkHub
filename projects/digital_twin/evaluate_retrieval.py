@@ -8,6 +8,15 @@ from projects.digital_twin.rag.chat import retrieval_question
 from projects.digital_twin.rag.vectors import LocalVectors
 
 
+# A file inside an expected repository counts too: its title is the repository's
+# title, a space and the path.
+def expected_source(found: str, expected: str) -> bool:
+    found, expected = found.casefold(), expected.casefold()
+    return found == expected or (
+        expected.startswith("github: ") and found.startswith(expected + " ")
+    )
+
+
 # Run labeled questions against live retrieval and report whether an expected
 # source title appears among the top matches; this evaluates retrieval, not prose.
 def main():
@@ -23,8 +32,11 @@ def main():
         hits = library.search(
             retrieval_question(case["question"], case.get("history", []))
         )
-        expected = {s.casefold() for s in case["expected_titles"]}
-        ok = bool(expected & {h["title"].casefold() for h in hits})
+        ok = any(
+            expected_source(hit["title"], title)
+            for hit in hits
+            for title in case["expected_titles"]
+        )
         passed += int(ok)
         print(f"{'PASS' if ok else 'REVIEW'}: {case['question']}")
         print("  Retrieved: " + ", ".join(h["title"] for h in hits))

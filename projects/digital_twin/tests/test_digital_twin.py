@@ -15,6 +15,7 @@ from botocore.exceptions import BotoCoreError
 
 from portal.room import ROOM_CSS
 from projects.digital_twin import chat_service, refresh_knowledge, tools
+from projects.digital_twin.evaluate_retrieval import expected_source
 from projects.digital_twin.rag import chat as rag_chat
 from projects.digital_twin.rag import sources
 from projects.digital_twin.rag.embeddings import EmbeddingConfig
@@ -209,7 +210,7 @@ def test_every_useful_markdown_file_is_read(monkeypatch):
         "app.py",
     ]
     repos = [
-        repo("a", description="An app"),
+        repo("a", description="An app", size=0),  # GitHub rounds a tiny repo to 0.
         repo("empty", size=0, description="Empty"),
         repo("secret", private=True),
         repo("copy", fork=True),
@@ -222,6 +223,8 @@ def test_every_useful_markdown_file_is_read(monkeypatch):
         if path.startswith("/users/"):
             return repos
         listed.append(path)
+        if "/me/empty/" in path:
+            raise requests.HTTPError(response=SimpleNamespace(status_code=409))
         return {"tree": [{"type": "blob", "path": file} for file in files]}
 
     def get_file(full_name, branch, path):
@@ -230,8 +233,12 @@ def test_every_useful_markdown_file_is_read(monkeypatch):
 
     monkeypatch.setattr(sources, "_github_get", get)
     monkeypatch.setattr(sources, "_github_file", get_file)
-    readme, design = sources.fetch_github("me", skip=["*/agents.md", "*plan.md"])
-    assert listed == ["/repos/me/a/git/trees/main?recursive=1"]
+    readme, design, empty = sources.fetch_github("me", skip=["*/agents.md", "*plan.md"])
+    assert listed == [
+        "/repos/me/a/git/trees/main?recursive=1",
+        "/repos/me/empty/git/trees/main?recursive=1",
+    ]
+    assert "Description: Empty" in empty["text"]
     assert read == [("me/a", "README.md"), ("me/a", "docs/My Design.md")]
     assert readme["title"] == "GitHub: me/a"
     assert (
@@ -242,6 +249,78 @@ def test_every_useful_markdown_file_is_read(monkeypatch):
     assert "Phone" in design["text"] and design["text"].endswith("end")
     assert "middle" in design["text"]
     assert "run th" not in readme["text"] + design["text"]
+
+
+@pytest.mark.parametrize(
+    "text, kept, gone",
+    [
+        ("a\n```bash\nrun\n```\nb", ["a", "b"], ["run"]),
+        ("a\r\n```bash\r\nrun\r\n```\r\nb", ["a", "b"], ["run"]),
+        (
+            "```Mermaid\nPhone --> API\n```\nmid\n```\nrun\n```\nb",
+            ["Phone", "mid", "b"],
+            ["run"],
+        ),
+        ("```text\nMessage -> Safety -> Redis\n```\nb", ["Safety", "b"], []),
+        ("```text\n" + "log -> line\n" * 200 + "```\nb", ["b"], ["log"]),
+        ("> ```bash\n> run\n> ```\n> b", ["b"], ["run"]),
+        ("- ```bash\n  run\n  ```\n- b", ["b"], ["run"]),
+        ("````md\n```\nrun\n```\n````\nb", ["b"], ["run"]),
+        ("a\n```bash\nrun\n\nThe rest of the text", ["a", "The rest"], []),
+    ],
+)
+def test_code_goes_and_text_and_diagrams_stay(text, kept, gone):
+    result = sources.without_code(text)
+    assert all(words in result for words in kept)
+    assert not any(words in result for words in gone)
+
+
+def test_the_real_skip_list():
+    config = json.loads(sources.MANUAL_DIR.with_name("sources.json").read_text("utf-8"))
+
+    def reads(path):
+        return sources.useful_markdown(path, config["github_skip"])
+
+    for path in ("README.md", "docs/ARCHITECTURE.md", "projects/query_quest/README.md"):
+        assert reads(path), path
+    for path in (
+        "AGENTS.md",
+        "projects/x/CLAUDE.md",
+        "TASK_STATE.md",
+        ".github/README.md",
+        "deploy/README.md",
+        "agents/roles/tester.md",
+        "docs/WAYHALL_PLAN.md",
+        "knowledge/manual/skills.md",
+        "app.py",
+    ):
+        assert not reads(path), path
+
+
+def test_a_failed_file_stops_the_collection(monkeypatch):
+    def get(path):
+        if path.startswith("/users/"):
+            return [{"name": "a", "full_name": "me/a", "default_branch": "feature/x"}]
+        assert "/trees/feature%2Fx?" in path
+        return {
+            "tree": [{"type": "blob", "path": name} for name in ("README.md", "b.md")]
+        }
+
+    def get_file(full_name, branch, path):
+        if path == "b.md":
+            raise requests.ConnectionError
+        return "text"
+
+    monkeypatch.setattr(sources, "_github_get", get)
+    monkeypatch.setattr(sources, "_github_file", get_file)
+    with pytest.raises(requests.ConnectionError):
+        sources.fetch_github("me")
+
+
+def test_a_file_in_an_expected_repo_counts_as_found():
+    assert expected_source("GitHub: me/a docs/x.md", "GitHub: me/a")
+    assert not expected_source("GitHub: me/ab", "GitHub: me/a")
+    assert not expected_source("projects old", "projects")
 
 
 def test_an_incomplete_file_list_is_not_used(monkeypatch):
