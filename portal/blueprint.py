@@ -74,7 +74,7 @@ def _map(plan: Blueprint) -> str:
     It is HTML, not a picture, so the text stays readable on a phone. ``--row``
     lines a service up with its step on a wide screen; phones ignore it.
     """
-    # Rows 1 to 3 are the same for every project: browser, CloudFront, server name.
+    # Rows 1 to 3 are the same for every project: browser, front door, server name.
     title_row, last_row = 3, 3 + len(plan.steps)
     boxes, agent_rows = [], []
     for row, step in enumerate(plan.steps, start=title_row + 1):
@@ -114,9 +114,7 @@ def _map(plan: Blueprint) -> str:
         )
     inside = "".join(boxes)
     browser = _box("Your browser", "", "wh-map-person", 1)
-    cloudfront = _box(
-        "CloudFront", "Secure web address", "wh-plan-aws wh-map-next", row=2
-    )
+    front_door = _box("Shared front door", "Secure web address", "wh-map-next", row=2)
     panel_rows = f"--row: {title_row} / {last_row + 1}"
     wide = " wh-map-wide" if any(step.together for step in plan.steps) else ""
     used = {step.kind for step in plan.steps} | {"aws"}
@@ -126,14 +124,14 @@ def _map(plan: Blueprint) -> str:
         if kind in used
     )
     return (
-        f'<div class="wh-map{wide}">{browser}{cloudfront}'
+        f'<div class="wh-map{wide}">{browser}{front_door}'
         f'<div class="wh-map-panel" style="{panel_rows}"></div>'
         f'<div class="wh-map-panel wh-map-aws" style="{panel_rows}"></div>{team_panel}'
         '<div class="wh-map-server">'
         '<p class="wh-map-title wh-map-next">Wayhall server'
-        "<span>Docker on Amazon EC2</span></p>"
+        "<span>Docker on a shared AWS server</span></p>"
         '<p class="wh-map-title wh-map-aws">AWS AI services'
-        f"<span>Access by IAM role</span></p>{inside}</div>"
+        f"<span>Access by a limited AWS key</span></p>{inside}</div>"
         f'<div class="wh-map-return" style="--row: 1 / {last_row + 1}">'
         f"{_box(plan.result, plan.result_note, 'wh-map-person', 1)}</div></div>"
         f'<p class="wh-plan-measure"><span>{escape(plan.note)}</span></p>'

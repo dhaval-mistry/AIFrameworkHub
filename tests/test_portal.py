@@ -47,6 +47,12 @@ class RegistryTest(unittest.TestCase):
             if room.status != "open":
                 self.assertIsNone(room.route)
 
+    def test_every_open_door_leads_to_one_place(self):
+        for room in ROOMS:
+            if room.status == "open":
+                with self.subTest(room.name):
+                    self.assertNotEqual(bool(room.route), bool(room.url))
+
 
 class HallTest(unittest.TestCase):
     def test_open_door_is_a_plain_link(self):
@@ -62,6 +68,13 @@ class HallTest(unittest.TestCase):
         self.assertNotIn("<a ", html)
         self.assertIn('aria-disabled="true"', html)
         self.assertIn("Coming soon", html)
+
+    def test_door_to_another_app_opens_a_new_tab(self):
+        html = door_html(next(room for room in ROOMS if room.name == "UNShaken"))
+        self.assertIn('href="https://unshaken.mahantai.com" target="_blank"', html)
+        self.assertIn('aria-label="UNShaken (opens a new tab)"', html)
+        # Doors to our own rooms stay in the same tab.
+        self.assertNotIn("_blank", door_html(replace(ROOMS[0], has_plan=False)))
 
     def test_door_text_is_escaped(self):
         room = Room(
@@ -196,6 +209,9 @@ class BlueprintTest(unittest.TestCase):
         # One agent is not a team.
         self.assertNotIn("wh-map-team", html)
         self.assertIn("</i>AWS service", html)
+        # The server Wayhall runs on today.
+        self.assertIn("Shared front door", html)
+        self.assertNotIn("CloudFront", html)
 
     def test_agents_working_together_share_one_row_and_one_team(self):
         html = blueprint_html(import_module("projects.stock_picker.ui").BLUEPRINT)

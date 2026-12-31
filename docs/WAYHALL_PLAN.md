@@ -63,6 +63,7 @@ These went live together, after the owner checked them.
 1. **Live:** centered hall with the "Long corridor" background. Phones show two doors per row. Larger screens show four big doors in one row, or five smaller ones per row once there is a fifth door.
 2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Live** for all three projects.
 3. **Live:** a fourth door, [Mahantai Journal](../projects/journal/README.md), with cards that link to Medium and YouTube. New articles are added with a refresh command, not automatically.
+4. **A fifth door, UNShaken:** another app with its own address. It opens in a new tab. In `portal/registry.py` such a door has a `url` and no room.
 
 A project gets its page by exporting `BLUEPRINT` from its `ui` package and setting `has_plan=True` in `portal/registry.py`.
 

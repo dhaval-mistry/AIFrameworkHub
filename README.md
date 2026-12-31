@@ -24,7 +24,7 @@ Cards that link to Dhaval's Medium articles and YouTube videos. It uses no AI. I
 
 ## Wayhall
 
-Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin, QueryQuest and Mahantai Journal are open. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md) and [how it runs on the server](deploy/shared/README.md).
+Wayhall is the one Gradio portal for every app in this repository: a main hall with a door per app. Stock Lens, Digital Twin, QueryQuest and Mahantai Journal are open. A fifth door leads to UNShaken, a separate app. Start it with `.venv\Scripts\python.exe run.py wayhall`. It listens on this computer only. See the [Wayhall plan](docs/WAYHALL_PLAN.md) and [how it runs on the server](deploy/shared/README.md).
 
 ## Read in this order (about 15–20 minutes)
 
