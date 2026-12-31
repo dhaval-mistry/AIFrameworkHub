@@ -12,7 +12,7 @@ The twin knows only what is in its index. Refresh it when you publish something 
 | Full resume | Edit `knowledge/manual/master_resume.md`. Leave out phone, email and address |
 | Medium | Automatic, from the public feed |
 | YouTube | Automatic: titles and descriptions only |
-| GitHub | Automatic: the main README of each public repo |
+| GitHub | Automatic: every useful `.md` file in the public repos. Files to skip, such as AI tool instructions and plans, are listed in `knowledge/sources.json` |
 
 For full video content, export captions from YouTube Studio. See [how to name the files](../knowledge/manual/youtube/README.md).
 
@@ -41,9 +41,10 @@ flowchart LR
 .venv\Scripts\python.exe run.py projects/digital_twin/evaluate_retrieval.py projects/digital_twin/evaluation/questions.json
 ```
 
-GitHub allows 60 free requests an hour, and one refresh uses about 25. If the limit is reached, the last complete copy is used.
+GitHub allows 60 free requests an hour, and one refresh uses about 25. The files themselves do not count. If the limit is reached, the last complete copy is used.
 
 ## Keep it safe
 
 - Emails and US-style phone numbers are removed automatically. Still read the preview.
 - Do not add private or company-confidential text. The index is public on GitHub.
+- Private repos are never read. Keep it that way, because anyone can chat with the twin.

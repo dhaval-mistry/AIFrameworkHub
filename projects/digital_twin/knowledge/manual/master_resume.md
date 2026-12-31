@@ -212,7 +212,7 @@ Main strengths today: Azure architecture, C#/.NET, payments integration, enterpr
 ## Resume: skills, cloud and infrastructure
 
 - Azure: AKS, Container Registry, App Service, Functions, Service Bus, Cosmos DB, Cache for Redis, API Management, Front Door, ExpressRoute, Key Vault, Storage, Database for PostgreSQL, Monitor, Application Insights, Log Analytics, cost management.
-- AWS: Bedrock, AgentCore Web Search, SES, EC2 and CloudFront, used in personal projects.
+- AWS: Bedrock, AgentCore Web Search, SES, EC2, CloudFront and Lightsail, used in personal projects.
 - Infrastructure and containers: Docker, Docker Compose, Kubernetes, Terraform, Bicep, Azure CLI.
 - Security: OAuth, Okta, Microsoft Entra ID, role-based access, IP restrictions and mutual TLS.
 
@@ -270,7 +270,7 @@ Personal learning projects, shared with the community. They are not enterprise d
 
 ## Resume: project, Wayhall and AIFrameworkHub
 
-One Gradio site for learning AI agent frameworks. A main hall has a door for each app. It uses one Python environment, one deployment and shared code. Stock Lens and Digital Twin are built. QueryQuest is planned next, then apps with other frameworks and AWS hosting.
+One Gradio site for learning AI agent frameworks. A main hall has a door for each app. It uses one Python environment, one deployment and shared code. Stock Lens, Digital Twin, QueryQuest and Mahantai Journal are live on AWS, and one more door leads to UNShaken. Apps with other frameworks are planned.
 
 ## Resume: project, Stock Lens
 
@@ -278,11 +278,11 @@ Researches one company from its ticker. Built with CrewAI, DeepSeek V3.2 on Amaz
 
 ## Resume: project, Digital Twin
 
-A chat assistant that answers questions about Dhaval's career. It uses RAG: Amazon Titan embeddings, a local NumPy index with cosine similarity, and a GPT model on Amazon Bedrock. It reads notes, GitHub READMEs, Medium articles and YouTube descriptions. It has tools to email Dhaval about visitors and unanswered questions. It began as notebooks in the AIAgents repository.
+A chat assistant that answers questions about Dhaval's career. It uses RAG: Amazon Titan embeddings, a local NumPy index with cosine similarity, and a GPT model on Amazon Bedrock. It reads notes, the docs in his public GitHub repositories, Medium articles and YouTube descriptions. It has tools to email Dhaval about visitors and unanswered questions. It began as notebooks in the AIAgents repository.
 
 ## Resume: project, QueryQuest
 
-Turns a question into a researched article with clickable sources. A planner writes searches, a search step collects evidence and a writer creates the article. The OpenAI version uses GPT and the OpenAI Agents SDK. The AWS version uses Claude on Amazon Bedrock, AgentCore Web Search and SES. The AWS version is live as a public preview on EC2 behind CloudFront, with daily limits.
+Turns a question into a researched article with clickable sources. A planner writes searches, a search step collects evidence and a writer creates the article. The OpenAI version uses GPT and the OpenAI Agents SDK. The AWS version uses Claude on Amazon Bedrock, AgentCore Web Search and SES. The AWS version is live as a room in Wayhall.
 
 ## Resume: project, AI agent foundations
 
@@ -317,12 +317,13 @@ Happy Wallet Bank (grafana-poc) is a made-up bank for learning observability:
 - Transfers use account locking, atomic writes and safe retries.
 - Dashboards for customer experience, investigation and engineering.
 
-UNShaken Smart Coach is a shared fitness app project:
+UNShaken Smart Coach is a shared fitness app project, live at https://unshaken.mahantai.com:
 
 - FastAPI in Docker, PostgreSQL, Google sign-in, private sessions and CSRF protection.
 - APIs for exercises, workout templates, sessions and history.
-- Local HTTPS with Caddy, and optional Grafana monitoring.
-- The frontend, AI coaching, nutrition and cloud deployment are future work.
+- React screens for workouts, exercises, history, and body numbers with a chart.
+- Runs in Docker on AWS Lightsail, with nightly backups, GitHub Actions, and logs, metrics and traces in Grafana Cloud.
+- AI coaching and nutrition are planned and not built yet.
 
 ## Resume: writing and videos
 

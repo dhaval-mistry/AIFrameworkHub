@@ -177,15 +177,96 @@ def test_partial_github_fetch_keeps_the_last_complete_copy(tmp_path, monkeypatch
     cache.write_text(json.dumps(saved), "utf-8")
 
     def get(path):
-        if path.endswith("/readme"):
+        if "/git/trees/" in path:
             raise requests.HTTPError("403 rate limit exceeded")
-        return [{"name": "a", "full_name": "me/a", "description": "A repo"}]
+        return [{"name": "a", "full_name": "me/a", "description": "A repo", "size": 1}]
 
     monkeypatch.setattr(sources, "_github_get", get)
     monkeypatch.setattr(refresh_knowledge, "KNOWLEDGE_DIR", tmp_path)
     docs = refresh_knowledge.collect({"github_username": "me"})
     assert saved["github"][0] in docs
     assert json.loads(cache.read_text("utf-8"))["github"] == saved["github"]
+
+
+def test_every_useful_markdown_file_is_read(monkeypatch):
+    def repo(name, **more):
+        url = f"https://github.com/me/{name}"
+        return {
+            "name": name,
+            "full_name": f"me/{name}",
+            "html_url": url,
+            "size": 1,
+            "default_branch": "main",
+            **more,
+        }
+
+    files = [
+        "README.md",
+        "docs/My Design.md",
+        "AGENTS.md",
+        ".claude/agents/x.md",
+        "docs/big-plan.md",
+        "app.py",
+    ]
+    repos = [
+        repo("a", description="An app"),
+        repo("empty", size=0, description="Empty"),
+        repo("secret", private=True),
+        repo("copy", fork=True),
+        repo("old", archived=True),
+        repo("a", full_name="someone-else/a"),
+    ]
+    listed, read = [], []
+
+    def get(path):
+        if path.startswith("/users/"):
+            return repos
+        listed.append(path)
+        return {"tree": [{"type": "blob", "path": file} for file in files]}
+
+    def get_file(full_name, branch, path):
+        read.append((full_name, path))
+        return f"About {path}\n```powershell\nrun this\n```\n```mermaid\nA[Phone] --> B\n```\nmiddle\n```\nrun that\n```\nend"
+
+    monkeypatch.setattr(sources, "_github_get", get)
+    monkeypatch.setattr(sources, "_github_file", get_file)
+    readme, design = sources.fetch_github("me", skip=["*/agents.md", "*plan.md"])
+    assert listed == ["/repos/me/a/git/trees/main?recursive=1"]
+    assert read == [("me/a", "README.md"), ("me/a", "docs/My Design.md")]
+    assert readme["title"] == "GitHub: me/a"
+    assert (
+        "Description: An app" in readme["text"] and "About README.md" in readme["text"]
+    )
+    assert design["title"] == "GitHub: me/a docs/My Design.md"
+    assert design["url"] == "https://github.com/me/a/blob/main/docs/My%20Design.md"
+    assert "Phone" in design["text"] and design["text"].endswith("end")
+    assert "middle" in design["text"]
+    assert "run th" not in readme["text"] + design["text"]
+
+
+def test_an_incomplete_file_list_is_not_used(monkeypatch):
+    repos = [{"name": "a", "full_name": "me/a", "size": 1}]
+    monkeypatch.setattr(
+        sources,
+        "_github_get",
+        lambda path: repos if "/users/" in path else {"tree": [], "truncated": True},
+    )
+    with pytest.raises(ValueError, match="every file"):
+        sources.fetch_github("me")
+
+
+def test_github_files_are_read_without_the_token(monkeypatch):
+    seen = {}
+    monkeypatch.setenv("GITHUB_TOKEN", "not-a-real-token")
+
+    def get(url, headers, timeout):
+        seen.update(url=url, headers=headers)
+        return SimpleNamespace(content="é".encode(), raise_for_status=lambda: None)
+
+    monkeypatch.setattr(sources.requests, "get", get)
+    assert sources._github_file("me/a", "main", "docs/My Design.md") == "é"
+    assert seen["url"].endswith("/me/a/main/docs/My%20Design.md")
+    assert set(seen["headers"]) == {"User-Agent"}
 
 
 def test_room_chat_locks_then_unlocks_inputs():

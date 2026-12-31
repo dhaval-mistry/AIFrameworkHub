@@ -38,7 +38,9 @@ def collect(config, offline=False):
             "github",
             bool(config.get("github_username")),
             lambda: fetch_github(
-                config["github_username"], config.get("max_github_repos", 12)
+                config["github_username"],
+                config.get("max_github_repos", 12),
+                config.get("github_skip", []),
             ),
         ),
         (
