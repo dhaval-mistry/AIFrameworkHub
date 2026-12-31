@@ -6,8 +6,10 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" run.py projects/digital_twin/update_twin.py
-set result=%errorlevel%
-echo.
-pause
-exit /b %result%
+rem One block, because an update can replace this file while it runs.
+(
+  ".venv\Scripts\python.exe" run.py projects/digital_twin/update_twin.py
+  echo.
+  pause
+  exit /b
+)

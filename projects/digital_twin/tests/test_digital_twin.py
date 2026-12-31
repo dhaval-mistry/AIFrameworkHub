@@ -2,6 +2,8 @@
 
 import json
 import os
+import shutil
+import subprocess
 from types import SimpleNamespace
 
 # Set before Gradio is imported, so it sends no usage data.
@@ -91,6 +93,12 @@ def test_profile_link_needs_no_model_call(model):
         "http://www.github.com/Dhaval-Mistry/QueryQuest/",
         "github.com/dhaval-mistry/QueryQuest",
         "https://raw.githubusercontent.com/dhaval-mistry/QueryQuest/main/README.md",
+        "git@github.com:dhaval-mistry/QueryQuest.git",
+        "ssh://git@github.com/dhaval-mistry/QueryQuest.git",
+        "https://api.github.com/repos/dhaval-mistry/QueryQuest",
+        "https://codeload.github.com/dhaval-mistry/QueryQuest/zip/main",
+        "https://github.dev/dhaval-mistry/QueryQuest",
+        "https://github.com:443//dhaval-mistry/QueryQuest",
     ],
 )
 def test_a_repo_link_becomes_the_profile_link(model, link):
@@ -103,7 +111,8 @@ def test_a_repo_link_becomes_the_profile_link(model, link):
 def test_other_links_stay():
     text = (
         "https://github.com/dhaval-mistry, https://github.com/dhaval-mistry/ and "
-        "https://unshaken.mahantai.com and https://github.com/gradio-app/gradio"
+        "https://unshaken.mahantai.com and https://github.com/gradio-app/gradio "
+        "and https://notgithub.com/dhaval-mistry/x"
     )
     assert rag_chat.hide_repo_links(text) == text
 
@@ -431,59 +440,101 @@ def test_rebuilt_index_loads_without_a_restart(tmp_path, monkeypatch):
 
 @pytest.fixture
 def job(monkeypatch, tmp_path):
-    """The update job without Git, AWS or the internet. It starts on main."""
-    state = SimpleNamespace(
-        commands=[], built=[], answers=[], status="", branch="main", fail=None
-    )
+    """The update job in a real, temporary Git repository with its own remote.
+
+    Only GitHub's own program, AWS and the internet are fake.
+    """
+    if not shutil.which("git"):
+        pytest.skip("Git is not installed here")
+    remote, work, cache = (tmp_path / name for name in ("remote", "work", "cache"))
+    knowledge = work / update_twin.KNOWLEDGE
+    state = SimpleNamespace(answers=[], built=[], gh_fails=False, waiting="", failed=[])
     state.docs = [{"title": "projects", "source": "local", "text": "I build apps."}]
-    state.saved = []
+    state.work, state.knowledge = work, knowledge
+
+    def git(*command, cwd=work):
+        done = subprocess.run(
+            ["git", *command], cwd=cwd, check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    state.git = git
+    (knowledge / "index").mkdir(parents=True)
+    (knowledge / "manual").mkdir()
+    (knowledge / "index" / "chunks.json").write_text("[]")
+    (knowledge / "manual" / "notes.md").write_text("old")
+    (work / "app.py").write_text("app")
+    (work / ".gitignore").write_text("source_preview.json\n")
+    git("init", "-q", "--bare", "-b", "main", str(remote), cwd=tmp_path)
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "test")
+    git("config", "user.email", "test@example.com")
+    git("config", "commit.gpgsign", "false")
+    git("remote", "add", "origin", str(remote))
+    git("add", "-A")
+    git("commit", "-qm", "start")
+    git("push", "-q", "-u", "origin", "main")
+    real_run = update_twin.run
 
     def run(*command):
-        state.commands.append(" ".join(command[:2]))
-        if command[1] == state.fail:
-            raise update_twin.Stop("refused")
-        if command[1] == "status":
-            return state.status
-        if command[1] == "show":
-            return json.dumps(state.saved)
-        return state.branch if "--show-current" in command else ""
+        if command[0] != "gh":
+            return real_run(*command)
+        if command[1:3] == ("pr", "create") and state.gh_fails:
+            raise update_twin.Stop("GitHub refused")
+        return state.waiting if command[1:3] == ("pr", "list") else "link"
 
+    def collect(config, failed):
+        failed += state.failed
+        return state.docs
+
+    def build(docs, directory, embedder):
+        state.built.append(True)
+        chunks = json.dumps(update_twin.make_chunks(docs))
+        (knowledge / "index" / "chunks.json").write_text(chunks)
+
+    state.published = lambda: git("ls-remote", "--heads", "origin", "knowledge/*")
+    monkeypatch.chdir(work)
     monkeypatch.setattr(update_twin, "run", run)
-    monkeypatch.setattr(update_twin, "collect", lambda config: state.docs)
-    monkeypatch.setattr(update_twin, "KNOWLEDGE_DIR", tmp_path)
-    monkeypatch.setattr(update_twin, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(update_twin, "collect", collect)
+    monkeypatch.setattr(update_twin, "KNOWLEDGE_DIR", knowledge)
+    monkeypatch.setattr(update_twin, "CACHE_DIR", cache)
     monkeypatch.setattr(update_twin, "BedrockEmbedder", FakeEmbedder)
-    monkeypatch.setattr(
-        update_twin, "build_index", lambda *_, **__: state.built.append(True)
-    )
-    monkeypatch.setattr(update_twin, "evaluate", lambda cases: len(cases))
+    monkeypatch.setattr(update_twin, "build_index", build)
+    monkeypatch.setattr(update_twin, "evaluate", len)
     monkeypatch.setattr("builtins.input", lambda question: state.answers.pop(0))
     return state
 
 
-def test_update_asks_before_it_pays_and_before_it_publishes(job, capsys):
+def test_update_publishes_only_the_knowledge(job, capsys):
+    (job.knowledge / "manual" / "notes.md").write_text("new")
     job.answers = ["yes", "yes"]
     update_twin.main()
-    assert job.built and job.commands[-4:] == [
-        "git commit",
-        "git push",
-        "gh pr",
-        "git switch",
-    ]
-    assert "less than $0.01" in capsys.readouterr().out
+    branch = job.published().split("refs/heads/")[1]
+    files = job.git("diff", "--name-only", f"main..{branch}").splitlines()
+    assert [name.rsplit("/", 1)[1] for name in files] == ["chunks.json", "notes.md"]
+    assert job.git("branch", "--show-current") == "main"
+    output = capsys.readouterr().out
+    assert "less than $0.01" in output and "manual/notes.md" in output
 
 
 @pytest.mark.parametrize("answers, built", [(["no"], False), (["yes", "no"], True)])
 def test_a_no_stops_the_update(job, answers, built):
     job.answers = answers
     update_twin.main()
-    assert bool(job.built) == built
-    assert "git push" not in job.commands
+    assert bool(job.built) == built and not job.published()
 
 
-def test_nothing_new_costs_nothing(job):
-    job.saved = update_twin.make_chunks(job.docs)
+def test_nothing_new_costs_nothing(job, capsys):
+    chunks = json.dumps(update_twin.make_chunks(job.docs))
+    (job.knowledge / "index" / "chunks.json").write_text(chunks)
+    job.git("commit", "-qam", "same")
+    job.git("push", "-q")
     update_twin.main()
+    assert "up to date" in capsys.readouterr().out
+    job.failed = ["github"]
+    update_twin.main()
+    output = capsys.readouterr().out
+    assert "Could not read now: github" in output and "up to date" not in output
     assert not job.built
 
 
@@ -494,20 +545,51 @@ def test_a_key_in_the_text_stops_the_update(job):
     assert not job.built
 
 
-def test_other_unsaved_files_stop_the_update(job):
-    job.status = " M run.py\n M projects/digital_twin/knowledge/sources.json"
-    with pytest.raises(update_twin.Stop, match="run.py") as error:
+@pytest.mark.parametrize("name", ["app.py", "salary.xlsx", "moved.md"])
+def test_other_changed_files_stop_the_update(job, name):
+    if name == "app.py":
+        (job.work / name).write_text("changed")
+    elif name == "salary.xlsx":
+        (job.knowledge / name).write_text("private")
+    else:
+        job.git("mv", "app.py", f"{update_twin.KNOWLEDGE}/manual/{name}")
+    with pytest.raises(update_twin.Stop, match="do not belong"):
         update_twin.main()
-    assert "sources.json" not in str(error.value)
+
+
+def test_unpushed_work_is_never_published(job):
+    (job.work / "local.txt").write_text("not finished")
+    job.git("add", "-A")
+    job.git("commit", "-qm", "local work")
+    with pytest.raises(update_twin.Stop, match="not on GitHub yet"):
+        update_twin.main()
+    assert not job.published()
+
+
+def test_an_open_update_must_be_finished_first(job):
+    job.waiting = "https://example.com/pull/1"
+    with pytest.raises(update_twin.Stop, match="already waiting"):
+        update_twin.main()
 
 
 def test_another_branch_never_publishes(job):
-    job.branch, job.answers = "feature/x", ["yes"]
+    job.git("switch", "-qc", "feature/x")
+    job.answers = ["yes"]
     update_twin.main()
-    assert job.built and "git push" not in job.commands
+    assert job.built and not job.published()
 
 
-def test_a_failed_push_says_where_the_update_is(job):
-    job.answers, job.fail = ["yes", "yes"], "push"
+def test_a_failed_publish_can_be_run_again(job):
+    job.answers, job.gh_fails = ["yes", "yes"], True
     with pytest.raises(update_twin.Stop, match="safe on the branch knowledge/"):
         update_twin.main()
+    assert job.git("branch", "--show-current") == "main"
+    # The next run offers the same update again.
+    job.answers, job.gh_fails = ["yes", "no"], False
+    update_twin.main()
+    assert len(job.built) == 2
+
+
+def test_a_missing_program_is_named():
+    with pytest.raises(update_twin.Stop, match="no-such-program"):
+        update_twin.run("no-such-program")

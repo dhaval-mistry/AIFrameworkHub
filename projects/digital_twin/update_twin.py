@@ -29,6 +29,12 @@ from projects.digital_twin.refresh_knowledge import collect
 
 QUESTIONS = PROJECT_ROOT / "evaluation" / "questions.json"
 KNOWLEDGE = "projects/digital_twin/knowledge"
+# The only files this job may publish.
+MAY_PUBLISH = re.compile(
+    re.escape(KNOWLEDGE)
+    + r"/(sources\.json|external_cache\.json|index/(chunks\.json|metadata\.json|vectors\.npz)"
+    r"|manual/.+\.(md|txt|json|srt|vtt))"
+)
 # AWS price list, Titan Text Embeddings V2 in us-east-2, read on 2026-12-31.
 DOLLARS_PER_MILLION_TOKENS = 0.02
 SECRET = re.compile(
@@ -42,9 +48,12 @@ class Stop(Exception):
 
 
 def run(*command: str) -> str:
-    result = subprocess.run(
-        command, check=False, capture_output=True, text=True, encoding="utf-8"
-    )
+    try:
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True, encoding="utf-8"
+        )
+    except FileNotFoundError:
+        raise Stop(f"The program '{command[0]}' is not installed.") from None
     if result.returncode:
         raise Stop(f"'{' '.join(command[:3])}' failed: {result.stderr.strip()[-400:]}")
     return result.stdout.strip()
@@ -54,19 +63,37 @@ def yes(question: str) -> bool:
     return input(f"\n{question} Type yes or no: ").strip().lower() in ("y", "yes")
 
 
+def changed_files() -> list[str]:
+    """Every changed or new file, except the ones Git ignores."""
+    git = ("git", "-c", "core.quotepath=off")
+    changed = run(*git, "diff", "--name-only", "--no-renames", "HEAD")
+    new = run(*git, "ls-files", "--others", "--exclude-standard", "--full-name", ":/")
+    return sorted({*changed.splitlines(), *new.splitlines()})
+
+
 def prepare() -> bool:
     """Return True when the result can be published from main."""
-    outside = [
-        line
-        for line in run("git", "status", "--porcelain").splitlines()
-        if KNOWLEDGE not in line
-    ]
-    if outside:
-        raise Stop("Other files have unsaved changes:\n" + "\n".join(outside))
+    if other := [name for name in changed_files() if not MAY_PUBLISH.fullmatch(name)]:
+        raise Stop(
+            "These changed files do not belong to an update. Save them in Git or "
+            "move them away first:\n  " + "\n  ".join(other)
+        )
     if run("git", "branch", "--show-current") != "main":
         print("You are not on the main branch, so this run will not publish.")
         return False
-    run("git", "pull", "--ff-only")
+    run("gh", "auth", "status")
+    waiting = run(
+        *("gh", "pr", "list", "--state", "open", "--json", "headRefName,url"),
+        *("--jq", '.[] | select(.headRefName | startswith("knowledge/")) | .url'),
+    )
+    if waiting:
+        raise Stop(f"An update is already waiting. Merge or close it first: {waiting}")
+    before = run("git", "rev-parse", "HEAD")
+    run("git", "pull", "--ff-only", "origin", "main")
+    if run("git", "rev-list", "origin/main..HEAD"):
+        raise Stop("Your main branch has work that is not on GitHub yet.")
+    if run("git", "rev-parse", "HEAD") != before:
+        raise Stop("A newer version was downloaded. Please start again.")
     return True
 
 
@@ -97,12 +124,14 @@ def show_changes(docs: list[dict], old: list[dict], identity: dict) -> int:
     return len(before ^ after)
 
 
-def publish() -> None:
+def publish(files: list[str]) -> None:
     branch = f"knowledge/{datetime.now():%Y%m%d-%H%M%S}"
     run("git", "switch", "-c", branch)
+    place = "on this computer"
     try:
-        run("git", "add", KNOWLEDGE)
-        run("git", "commit", "-m", "Update the Digital Twin's knowledge")
+        run("git", "add", "--", *files)
+        run("git", "commit", "-m", "Update the Digital Twin's knowledge", "--", *files)
+        place = f"on the branch {branch}"
         run("git", "push", "-u", "origin", branch)
         link = run(
             *("gh", "pr", "create", "--base", "main", "--head", branch),
@@ -110,8 +139,10 @@ def publish() -> None:
             *("--body", "Made by `update_digital_twin.bat`. Merge, then redeploy."),
         )
     except Stop as error:
-        raise Stop(f"{error}\nYour update is safe on the branch {branch}.") from error
-    run("git", "switch", "main")
+        raise Stop(f"{error}\nNot published. Your update is safe {place}.") from error
+    finally:
+        # Always go back, so the next run starts from main again.
+        run("git", "switch", "main")
     print(f"\nPull request: {link}\nMerge it, then update Wayhall on the server.")
 
 
@@ -119,7 +150,8 @@ def main() -> None:
     can_publish = prepare()
 
     print("\n1. Collect")
-    docs = collect(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+    failed = []
+    docs = collect(json.loads(CONFIG_FILE.read_text(encoding="utf-8")), failed=failed)
     atomic_json(KNOWLEDGE_DIR / "source_preview.json", docs)
     if found := find_secrets(docs):
         raise Stop("This text looks like a password or key: " + ", ".join(found))
@@ -129,8 +161,12 @@ def main() -> None:
     # not published is offered again.
     old = json.loads(run("git", "show", f"HEAD:{KNOWLEDGE}/index/chunks.json"))
     embedder = BedrockEmbedder()
+    if failed:
+        print(f"\nCould not read now: {', '.join(failed)}. The last copy is used.")
+        print("GitHub has an hourly limit, so try again in an hour.")
     if not show_changes(docs, old, embedder.config.identity()):
-        print("\nNothing changed. Your twin is up to date.")
+        if not failed:
+            print("\nNothing changed. Your twin is up to date.")
         return
     print(f"Read the full text here: {KNOWLEDGE}/source_preview.json")
     if not yes("Teach this to your twin?"):
@@ -141,13 +177,19 @@ def main() -> None:
     build_index(docs, INDEX_DIR, embedder=embedder)
 
     print("\n4. Test")
-    evaluate(json.loads(QUESTIONS.read_text(encoding="utf-8")))
+    cases = json.loads(QUESTIONS.read_text(encoding="utf-8"))
+    passed = evaluate(cases)
 
     print("\n5. Publish")
     if not can_publish:
         print("Not published. The new files are in your current branch.")
-    elif yes("Open a pull request with this update?"):
-        publish()
+        return
+    files = changed_files()
+    if other := [name for name in files if not MAY_PUBLISH.fullmatch(name)]:
+        raise Stop("Unexpected changed files: " + ", ".join(other))
+    print("These files become public on GitHub:\n  " + "\n  ".join(files))
+    if yes(f"{passed} of {len(cases)} test questions passed. Open a pull request?"):
+        publish(files)
     else:
         print("Not published. The new files stay on this computer.")
 

@@ -17,7 +17,7 @@ from projects.digital_twin.rag.vectors import atomic_json, build_index, make_chu
 
 # Merge local documents, optional public feeds, and last-known external cache
 # into one deduplicated collection for previewing or indexing.
-def collect(config, offline=False):
+def collect(config, offline=False, failed=None):
     docs = local_documents() + transcript_documents()
     print(f"[local] Read {len(docs)} documents")
     cache_file = KNOWLEDGE_DIR / "external_cache.json"
@@ -71,6 +71,8 @@ def collect(config, offline=False):
                 print(f"[{name}] {len(rows)} fetched; {len(refreshed[name])} available")
             except Exception as error:  # noqa: BLE001
                 refreshed[name] = cache.get(name, [])
+                if failed is not None:
+                    failed.append(name)
                 print(
                     f"[{name}] Fetch failed ({type(error).__name__}); using {len(refreshed[name])} cached documents"
                 )

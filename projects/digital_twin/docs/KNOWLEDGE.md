@@ -27,7 +27,8 @@ flowchart LR
 
 Then merge the pull request and update Wayhall on the server. The live twin never visits GitHub, Medium or YouTube. It answers only from the saved index.
 
-- **Before you start:** sign in with `aws login`, and be on the `main` branch.
+- **Before you start:** sign in with `aws login` and `gh auth login`, and be on the `main` branch.
+- **It publishes only knowledge files,** and lists them before it asks.
 - **At step 2:** read `knowledge/source_preview.json`. It is exactly what the twin will learn.
 - **Text that did not change** is reused, so it costs nothing again.
 
@@ -44,5 +45,5 @@ GitHub allows 60 free requests an hour, and one refresh uses about 25. The files
 - Emails and US-style phone numbers are removed automatically. Still read the preview.
 - Do not add private or company-confidential text. The index is public on GitHub.
 - Private repos are never read. For private work, write a short summary in `knowledge/manual/projects.md` with no code, names or links.
-- The twin shares only the GitHub profile link. Code replaces every link to one of your repos.
+- The twin shares only the GitHub profile link. Code replaces links to your repos in its answers.
 - If you make a repo private, refresh the knowledge, then merge and deploy it. Until then the twin still knows its old text.
