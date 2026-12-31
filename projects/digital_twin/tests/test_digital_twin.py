@@ -81,6 +81,13 @@ def test_answer_comes_from_the_model(model):
     assert "tools" not in model.sent[0]  # Email is not set up, so no tools.
 
 
+def test_source_marks_are_removed(model):
+    model.replies.append(
+        reply("I use Grafana【1†source】 and Loki 【local | skills】.")
+    )
+    assert chat_service.chat("Tools?", []) == "I use Grafana and Loki."
+
+
 def test_profile_link_needs_no_model_call(model):
     assert "linkedin.com" in chat_service.chat("What is your LinkedIn link?", [])
     assert model.sent == []

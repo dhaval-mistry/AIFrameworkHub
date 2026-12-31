@@ -5,6 +5,7 @@ It answers only from the index file that this job makes.
 """
 
 import json
+import os
 import re
 import subprocess
 from datetime import datetime
@@ -210,5 +211,7 @@ if __name__ == "__main__":
         # EmbeddingError and IndexError are RuntimeErrors with a readable text.
         print(f"\nStopped: {error}")
         if not isinstance(error, Stop):
-            print("If AWS refused, sign in with 'aws login' and start again.")
+            profile = os.getenv("AWS_PROFILE", "default")
+            print("If AWS refused, sign in with this command and start again:")
+            print(f"  aws login --profile {profile}")
         raise SystemExit(1) from None

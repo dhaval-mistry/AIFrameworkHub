@@ -27,7 +27,7 @@ flowchart LR
 
 Then merge the pull request and update Wayhall on the server. The live twin never visits GitHub, Medium or YouTube. It answers only from the saved index.
 
-- **Before you start:** sign in with `aws login` and `gh auth login`, and be on the `main` branch.
+- **Before you start:** sign in with `aws login --profile` and the `AWS_PROFILE` name from your `.env`, and with `gh auth login`, and be on the `main` branch.
 - **It publishes only knowledge files,** and lists them before it asks.
 - **At step 2:** read `knowledge/source_preview.json`. It is exactly what the twin will learn.
 - **Text that did not change** is reused, so it costs nothing again.
