@@ -30,7 +30,7 @@ Happy Wallet Bank is a made-up banking app used to learn observability. It follo
 
 Dhaval has hands-on experience with Azure AI inference and Azure AI Search. Examples from his personal projects, whose code is private:
 
-- Calling GPT models hosted on Azure from Python through Microsoft Foundry, and checking the response and token usage.
+- Calling a GPT model hosted on Azure from Python through Microsoft Foundry, and checking the response and token usage.
 - Searching software incidents with Azure AI Search: keyword search and vector search, with embeddings and HNSW, on made-up data.
 - Creating the Azure resources with Bicep: validate, preview, then deploy.
 
