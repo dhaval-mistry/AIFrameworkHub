@@ -26,6 +26,16 @@ UNShaken Smart Coach is a collaborative learning project: a web app to plan work
 
 Happy Wallet Bank is a made-up banking app used to learn observability. It follows one customer action from a React page through FastAPI to PostgreSQL, using OpenTelemetry, Grafana, Loki, Prometheus, Tempo and Alloy. All customers and accounts are synthetic. Code: https://github.com/dhaval-mistry/grafana-poc
 
+## Azure AI inference and search
+
+Dhaval has hands-on experience with Azure AI inference and Azure AI Search. Examples from his personal projects, whose code is private:
+
+- Calling GPT models hosted on Azure from Python through Microsoft Foundry, and checking the response and token usage.
+- Searching software incidents with Azure AI Search: keyword search and vector search, with embeddings and HNSW, on made-up data.
+- Creating the Azure resources with Bicep: validate, preview, then deploy.
+
+These are a few examples of his wider Azure work, which also includes payment modernization on Azure at work, Microsoft Azure certifications and a series of Azure AI agent projects.
+
 ## Azure AI agent series
 
 A set of small Python projects built while studying Azure AI. Each one teaches one idea:
