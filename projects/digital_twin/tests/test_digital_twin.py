@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+from datetime import datetime
 from types import SimpleNamespace
 
 # Set before Gradio is imported, so it sends no usage data.
@@ -99,6 +100,7 @@ def test_profile_link_needs_no_model_call(model):
         "https://codeload.github.com/dhaval-mistry/QueryQuest/zip/main",
         "https://github.dev/dhaval-mistry/QueryQuest",
         "https://github.com:443//dhaval-mistry/QueryQuest",
+        "//github.com/dhaval-mistry/QueryQuest",
     ],
 )
 def test_a_repo_link_becomes_the_profile_link(model, link):
@@ -115,6 +117,13 @@ def test_other_links_stay():
         "and https://notgithub.com/dhaval-mistry/x"
     )
     assert rag_chat.hide_repo_links(text) == text
+
+
+def test_a_repo_link_in_italics_is_hidden():
+    text = rag_chat.hide_repo_links(
+        "_https://github.com/dhaval-mistry/X_ -https://github.com/dhaval-mistry/X"
+    )
+    assert "/X" not in text
 
 
 def test_the_model_never_sees_a_repo_link():
@@ -579,15 +588,37 @@ def test_another_branch_never_publishes(job):
     assert job.built and not job.published()
 
 
-def test_a_failed_publish_can_be_run_again(job):
+class LaterTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2030, 1, 1)
+
+
+def test_a_failed_publish_can_be_run_again(job, monkeypatch):
+    notes = job.knowledge / "manual" / "notes.md"
+    notes.write_text("edited")
     job.answers, job.gh_fails = ["yes", "yes"], True
     with pytest.raises(update_twin.Stop, match="safe on the branch knowledge/"):
         update_twin.main()
     assert job.git("branch", "--show-current") == "main"
     # The next run offers the same update again.
-    job.answers, job.gh_fails = ["yes", "no"], False
+    job.answers, job.gh_fails = ["yes", "yes"], False
+    assert notes.read_text() == "edited"
+    monkeypatch.setattr(update_twin, "datetime", LaterTime)
     update_twin.main()
-    assert len(job.built) == 2
+    second = job.published().split("refs/heads/")[-1]
+    assert job.git("show", f"{second}:{update_twin.KNOWLEDGE}/manual/notes.md") == (
+        "edited"
+    )
+
+
+def test_a_renamed_note_is_published(job):
+    folder = f"{update_twin.KNOWLEDGE}/manual"
+    job.git("mv", f"{folder}/notes.md", f"{folder}/new.md")
+    job.answers = ["yes", "yes"]
+    update_twin.main()
+    branch = job.published().split("refs/heads/")[1]
+    assert job.git("ls-tree", "--name-only", f"{branch}:{folder}") == "new.md"
 
 
 def test_a_missing_program_is_named():

@@ -50,7 +50,7 @@ def public_links():
 
 # A link to one of the owner's repositories, however the model writes it.
 _REPO_LINK = re.compile(
-    r"(?<![\w.@/-])(?:(?:https?|ssh|git)://)?(?:git@)?(?:[\w-]+\.)*"
+    r"(?:(?:(?:https?|ssh|git):)?//|(?<![a-z0-9.@/-]))(?:git@)?(?:[\w-]{1,63}\.){0,4}"
     r"github(?:usercontent)?\.(?:com|dev)(?::\d+)?[:/]+(?:repos/+)?"
     + re.escape(urlparse(LINKS["github"]).path.strip("/"))
     + r"/+[\w.~%/?#=&+-]*[\w~%/#=&+-]",

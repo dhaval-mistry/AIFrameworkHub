@@ -89,7 +89,13 @@ def prepare() -> bool:
     if waiting:
         raise Stop(f"An update is already waiting. Merge or close it first: {waiting}")
     before = run("git", "rev-parse", "HEAD")
-    run("git", "pull", "--ff-only", "origin", "main")
+    try:
+        run("git", "pull", "--ff-only", "origin", "main")
+    except Stop as error:
+        raise Stop(
+            "The newest version could not be downloaded. Your changed files may "
+            f"clash with it, or the internet is down.\n{error}"
+        ) from error
     if run("git", "rev-list", "origin/main..HEAD"):
         raise Stop("Your main branch has work that is not on GitHub yet.")
     if run("git", "rev-parse", "HEAD") != before:
@@ -129,7 +135,8 @@ def publish(files: list[str]) -> None:
     run("git", "switch", "-c", branch)
     place = "on this computer"
     try:
-        run("git", "add", "--", *files)
+        run("git", "reset", "--quiet")  # So deleted and renamed notes work too.
+        run("git", "add", "--all", "--", *files)
         run("git", "commit", "-m", "Update the Digital Twin's knowledge", "--", *files)
         place = f"on the branch {branch}"
         run("git", "push", "-u", "origin", branch)
@@ -139,10 +146,12 @@ def publish(files: list[str]) -> None:
             *("--body", "Made by `update_digital_twin.bat`. Merge, then redeploy."),
         )
     except Stop as error:
+        # Go back to main but keep every file as it is, edited notes included, so
+        # the next run offers the same update again.
+        run("git", "symbolic-ref", "HEAD", "refs/heads/main")
+        run("git", "reset", "--quiet")
         raise Stop(f"{error}\nNot published. Your update is safe {place}.") from error
-    finally:
-        # Always go back, so the next run starts from main again.
-        run("git", "switch", "main")
+    run("git", "switch", "main")
     print(f"\nPull request: {link}\nMerge it, then update Wayhall on the server.")
 
 
