@@ -32,11 +32,17 @@ def door_html(room: Room) -> str:
         if room.plan_url
         else ""
     )
-    if room.status == "open" and room.route:
+    if room.status == "open" and (address := room.route or room.url):
+        # Another app has no exit button back to the hall, so it gets its own tab.
+        tab, enter = "", "Open the door →"
+        if not room.route:
+            words = f"{name}. {tagline}. Open the door (opens a new tab)"
+            tab = f' target="_blank" rel="noopener" aria-label="{words}"'
+            enter = "Open the door ↗"
         return (
-            f'<li><a class="wh-door" href="{escape(room.route, quote=True)}">'
+            f'<li><a class="wh-door" href="{escape(address, quote=True)}"{tab}>'
             f'{_door_body(room)}<span class="wh-label"><strong>{name}</strong>'
-            f'<span>{tagline}</span><span class="wh-enter">Open the door →</span>'
+            f'<span>{tagline}</span><span class="wh-enter">{enter}</span>'
             f"</span></a>{plan}</li>"
         )
     return (

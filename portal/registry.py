@@ -2,6 +2,7 @@
 
 The portal holds no project logic. An open room names the Python package that
 provides ``build_page(hall_url)`` and ``CSS``; the portal imports it lazily.
+A door to an app that runs somewhere else has only a ``url``.
 """
 
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ PEOPLE_ICON = (
     "M16 3.5a4 4 0 0 1 0 7M18 14.5a7 7 0 0 1 4 6.5"
 )
 SEARCH_ICON = "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15M16 16l5 5"
+DUMBBELL_ICON = "M2 10v4M5.5 6v12M18.5 6v12M22 10v4M5.5 12h13"
 BOOK_ICON = "M12 6v14M12 6C9 4 5.5 4 2 5v14c3.5-1 7-1 10 1M12 6c3-2 6.5-2 10-1v14c-3.5-1-7-1-10 1"
 
 
@@ -27,12 +29,13 @@ class Room:
     status: Literal["open", "coming_soon"]
     route: str | None = None  # Address of the room, for open rooms only.
     package: str | None = None  # Package exporting build_page and CSS.
+    url: str | None = None  # Web address of an app outside Wayhall.
     has_plan: bool = False  # True when the package also exports BLUEPRINT.
 
     @property
     def plan_url(self) -> str | None:
         """Address of the "How it works" page. Gradio allows no slash inside it."""
-        return f"{self.route}-how-it-works" if self.has_plan else None
+        return f"{self.route}-how-it-works" if self.has_plan and self.route else None
 
 
 ROOMS = (
@@ -80,8 +83,18 @@ ROOMS = (
         route="/journal",
         package="projects.journal.ui",
     ),
+    Room(
+        name="UNShaken",
+        tagline="Plan and log your workouts",
+        color="#BE185D",
+        frame_color="#FBCFE8",
+        icon=DUMBBELL_ICON,
+        status="open",
+        url="https://unshaken.mahantai.com",
+    ),
 )
 
 
 def open_rooms() -> list[Room]:
-    return [room for room in ROOMS if room.status == "open"]
+    """The open rooms inside Wayhall. A door to another app has no room here."""
+    return [room for room in ROOMS if room.status == "open" and room.route]
