@@ -35,7 +35,7 @@ class Room:
     @property
     def plan_url(self) -> str | None:
         """Address of the "How it works" page. Gradio allows no slash inside it."""
-        return f"{self.route}-how-it-works" if self.has_plan else None
+        return f"{self.route}-how-it-works" if self.has_plan and self.route else None
 
 
 ROOMS = (

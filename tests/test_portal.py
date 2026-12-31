@@ -72,7 +72,9 @@ class HallTest(unittest.TestCase):
     def test_door_to_another_app_opens_a_new_tab(self):
         html = door_html(next(room for room in ROOMS if room.name == "UNShaken"))
         self.assertIn('href="https://unshaken.mahantai.com" target="_blank"', html)
-        self.assertIn('aria-label="UNShaken (opens a new tab)"', html)
+        self.assertIn(
+            'Plan and log your workouts. Open the door (opens a new tab)"', html
+        )
         # Doors to our own rooms stay in the same tab.
         self.assertNotIn("_blank", door_html(replace(ROOMS[0], has_plan=False)))
 
@@ -211,7 +213,8 @@ class BlueprintTest(unittest.TestCase):
         self.assertIn("</i>AWS service", html)
         # The server Wayhall runs on today.
         self.assertIn("Shared front door", html)
-        self.assertNotIn("CloudFront", html)
+        self.assertIn("Docker on a shared AWS server", html)
+        self.assertIn("Access by a limited AWS key", html)
 
     def test_agents_working_together_share_one_row_and_one_team(self):
         html = blueprint_html(import_module("projects.stock_picker.ui").BLUEPRINT)

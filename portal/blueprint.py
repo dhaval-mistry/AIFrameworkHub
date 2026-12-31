@@ -114,7 +114,9 @@ def _map(plan: Blueprint) -> str:
         )
     inside = "".join(boxes)
     browser = _box("Your browser", "", "wh-map-person", 1)
-    front_door = _box("Shared front door", "Secure web address", "wh-map-next", row=2)
+    front_door = _box(
+        "Shared front door", "Secure web address", "wh-map-person wh-map-next", row=2
+    )
     panel_rows = f"--row: {title_row} / {last_row + 1}"
     wide = " wh-map-wide" if any(step.together for step in plan.steps) else ""
     used = {step.kind for step in plan.steps} | {"aws"}

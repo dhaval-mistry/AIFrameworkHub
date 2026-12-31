@@ -36,9 +36,8 @@ def door_html(room: Room) -> str:
         # Another app has no exit button back to the hall, so it gets its own tab.
         tab, enter = "", "Open the door →"
         if not room.route:
-            tab = (
-                f' target="_blank" rel="noopener" aria-label="{name} (opens a new tab)"'
-            )
+            words = f"{name}. {tagline}. Open the door (opens a new tab)"
+            tab = f' target="_blank" rel="noopener" aria-label="{words}"'
             enter = "Open the door ↗"
         return (
             f'<li><a class="wh-door" href="{escape(address, quote=True)}"{tab}>'
