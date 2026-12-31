@@ -19,13 +19,7 @@ def expected_source(found: str, expected: str) -> bool:
 
 # Run labeled questions against live retrieval and report whether an expected
 # source title appears among the top matches; this evaluates retrieval, not prose.
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "cases", type=Path, help="JSON list of questions and expected source titles"
-    )
-    args = parser.parse_args()
-    cases = json.loads(args.cases.read_text(encoding="utf-8"))
+def evaluate(cases) -> int:
     library = LocalVectors()
     passed = 0
     for case in cases:
@@ -46,7 +40,16 @@ def main():
     print(
         "This checks source retrieval only. Review factual answer quality separately."
     )
-    raise SystemExit(0 if passed == len(cases) else 1)
+    return passed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "cases", type=Path, help="JSON list of questions and expected source titles"
+    )
+    cases = json.loads(parser.parse_args().cases.read_text(encoding="utf-8"))
+    raise SystemExit(0 if evaluate(cases) == len(cases) else 1)
 
 
 if __name__ == "__main__":

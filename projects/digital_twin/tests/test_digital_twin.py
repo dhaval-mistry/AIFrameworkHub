@@ -14,7 +14,7 @@ import requests
 from botocore.exceptions import BotoCoreError
 
 from portal.room import ROOM_CSS
-from projects.digital_twin import chat_service, refresh_knowledge, tools
+from projects.digital_twin import chat_service, refresh_knowledge, tools, update_twin
 from projects.digital_twin.evaluate_retrieval import expected_source
 from projects.digital_twin.rag import chat as rag_chat
 from projects.digital_twin.rag import sources
@@ -81,6 +81,39 @@ def test_answer_comes_from_the_model(model):
 def test_profile_link_needs_no_model_call(model):
     assert "linkedin.com" in chat_service.chat("What is your LinkedIn link?", [])
     assert model.sent == []
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://github.com/dhaval-mistry/QueryQuest",
+        "https://github.com/dhaval-mistry/QueryQuest/blob/main/docs/My%20Design.md#top",
+        "http://www.github.com/Dhaval-Mistry/QueryQuest/",
+        "github.com/dhaval-mistry/QueryQuest",
+        "https://raw.githubusercontent.com/dhaval-mistry/QueryQuest/main/README.md",
+    ],
+)
+def test_a_repo_link_becomes_the_profile_link(model, link):
+    model.replies.append(reply(f"See [the code]({link}). Or {link}."))
+    profile = "https://github.com/dhaval-mistry"
+    answer = chat_service.chat("Tell me about QueryQuest", [])
+    assert answer == f"See [the code]({profile}). Or {profile}."
+
+
+def test_other_links_stay():
+    text = (
+        "https://github.com/dhaval-mistry, https://github.com/dhaval-mistry/ and "
+        "https://unshaken.mahantai.com and https://github.com/gradio-app/gradio"
+    )
+    assert rag_chat.hide_repo_links(text) == text
+
+
+def test_the_model_never_sees_a_repo_link():
+    link = "https://github.com/dhaval-mistry/QueryQuest"
+    hit = {"source": "github", "title": "QueryQuest", "url": link, "text": f"At {link}"}
+    library = SimpleNamespace(search=lambda question: [hit])
+    messages, _ = rag_chat.prompt_messages("rules", [], "QueryQuest?", library)
+    assert link not in str(messages)
 
 
 def test_contact_request_emails_only_the_owner(model, monkeypatch):
@@ -394,3 +427,87 @@ def test_rebuilt_index_loads_without_a_restart(tmp_path, monkeypatch):
     os.utime(file, ns=(2_000_000_000, 2_000_000_000))
     assert rag_chat.index() == 2
     rag_chat._load_index.cache_clear()
+
+
+@pytest.fixture
+def job(monkeypatch, tmp_path):
+    """The update job without Git, AWS or the internet. It starts on main."""
+    state = SimpleNamespace(
+        commands=[], built=[], answers=[], status="", branch="main", fail=None
+    )
+    state.docs = [{"title": "projects", "source": "local", "text": "I build apps."}]
+    state.saved = []
+
+    def run(*command):
+        state.commands.append(" ".join(command[:2]))
+        if command[1] == state.fail:
+            raise update_twin.Stop("refused")
+        if command[1] == "status":
+            return state.status
+        if command[1] == "show":
+            return json.dumps(state.saved)
+        return state.branch if "--show-current" in command else ""
+
+    monkeypatch.setattr(update_twin, "run", run)
+    monkeypatch.setattr(update_twin, "collect", lambda config: state.docs)
+    monkeypatch.setattr(update_twin, "KNOWLEDGE_DIR", tmp_path)
+    monkeypatch.setattr(update_twin, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(update_twin, "BedrockEmbedder", FakeEmbedder)
+    monkeypatch.setattr(
+        update_twin, "build_index", lambda *_, **__: state.built.append(True)
+    )
+    monkeypatch.setattr(update_twin, "evaluate", lambda cases: len(cases))
+    monkeypatch.setattr("builtins.input", lambda question: state.answers.pop(0))
+    return state
+
+
+def test_update_asks_before_it_pays_and_before_it_publishes(job, capsys):
+    job.answers = ["yes", "yes"]
+    update_twin.main()
+    assert job.built and job.commands[-4:] == [
+        "git commit",
+        "git push",
+        "gh pr",
+        "git switch",
+    ]
+    assert "less than $0.01" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("answers, built", [(["no"], False), (["yes", "no"], True)])
+def test_a_no_stops_the_update(job, answers, built):
+    job.answers = answers
+    update_twin.main()
+    assert bool(job.built) == built
+    assert "git push" not in job.commands
+
+
+def test_nothing_new_costs_nothing(job):
+    job.saved = update_twin.make_chunks(job.docs)
+    update_twin.main()
+    assert not job.built
+
+
+def test_a_key_in_the_text_stops_the_update(job):
+    job.docs[0]["text"] = "Use AKIA" + "A" * 16
+    with pytest.raises(update_twin.Stop, match="projects"):
+        update_twin.main()
+    assert not job.built
+
+
+def test_other_unsaved_files_stop_the_update(job):
+    job.status = " M run.py\n M projects/digital_twin/knowledge/sources.json"
+    with pytest.raises(update_twin.Stop, match="run.py") as error:
+        update_twin.main()
+    assert "sources.json" not in str(error.value)
+
+
+def test_another_branch_never_publishes(job):
+    job.branch, job.answers = "feature/x", ["yes"]
+    update_twin.main()
+    assert job.built and "git push" not in job.commands
+
+
+def test_a_failed_push_says_where_the_update_is(job):
+    job.answers, job.fail = ["yes", "yes"], "push"
+    with pytest.raises(update_twin.Stop, match="safe on the branch knowledge/"):
+        update_twin.main()

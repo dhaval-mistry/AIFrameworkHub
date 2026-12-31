@@ -13,6 +13,7 @@ from openai import DefaultHttpxClient, OpenAI, OpenAIError
 from projects.digital_twin.context import TWIN_SYSTEM_PROMPT
 from projects.digital_twin.rag.chat import (
     direct_profile_link,
+    hide_repo_links,
     log_usage,
     prompt_messages,
 )
@@ -79,7 +80,7 @@ def _answer(message: str, history: list) -> str:
             if not reply.content:
                 return "I do not have enough verified information to answer that."
             # The model likes a special dash (U+2011) that breaks links.
-            return reply.content.replace("\u2011", "-")
+            return hide_repo_links(reply.content.replace("\u2011", "-"))
         if round_number < MAX_TOOL_ROUNDS:
             messages.append(reply.model_dump(exclude_none=True))
             messages.extend(handle_tool_calls(reply.tool_calls))
