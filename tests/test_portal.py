@@ -75,6 +75,8 @@ class HallTest(unittest.TestCase):
         self.assertIn(
             'Plan and log your workouts. Open the door (opens a new tab)"', html
         )
+        # Its "How it works" page is here, in Wayhall.
+        self.assertIn('href="/unshaken-how-it-works"', html)
         # Doors to our own rooms stay in the same tab.
         self.assertNotIn("_blank", door_html(replace(ROOMS[0], has_plan=False)))
 
@@ -112,6 +114,7 @@ class PortalTest(unittest.TestCase):
                 "stock-picker-how-it-works": "How Stock Lens works",
                 "digital-twin-how-it-works": "How Digital Twin works",
                 "query-quest-how-it-works": "How QueryQuest works",
+                "unshaken-how-it-works": "How UNShaken works",
             },
         )
 
@@ -129,12 +132,13 @@ class PortalTest(unittest.TestCase):
         html = " ".join(
             str(b.value) for b in app.blocks.values() if isinstance(b, gr.HTML)
         )
-        for room in open_rooms():
+        for room in ROOMS:
             if room.plan_url:
                 with self.subTest(room.name):
                     self.assertIn(room.plan_url, paths)
-                    # Once under the door and once in the room's top bar.
-                    self.assertEqual(html.count(f'href="{room.plan_url}"'), 2)
+                    # Under the door, and in the top bar when it has a room here.
+                    links = 2 if room.route else 1
+                    self.assertEqual(html.count(f'href="{room.plan_url}"'), links)
 
     def test_css_combines_hall_and_room_styles(self):
         _, css = self._build()
@@ -223,6 +227,19 @@ class BlueprintTest(unittest.TestCase):
         for agent in ("Finance", "Market", "Risk"):
             self.assertRegex(html, rf"\d\. {agent}</strong>")
         self.assertIn("not investment advice", html)
+
+    def test_separate_app_names_its_own_parts(self):
+        room = next(room for room in ROOMS if room.name == "UNShaken")
+        plan = import_module(room.package).BLUEPRINT
+        html = blueprint_html(plan)
+        self.assertEqual(plan.room_url, room.url)
+        for text in ("UNShaken<span>", "Outside services<span>", "Each one has"):
+            self.assertIn(text, html)
+        self.assertIn("</i>Part of UNShaken", html)
+        self.assertIn("</i>Outside service<", html)
+        # Words that are true only for the rooms inside Wayhall.
+        for text in ("Wayhall server", "AWS AI services", "AWS key", "Python code"):
+            self.assertNotIn(text, html)
 
     def test_css_is_scoped(self):
         for selector in re.findall(r"^([^\s@/}][^{]*)\{", BLUEPRINT_CSS, re.MULTILINE):

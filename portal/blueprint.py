@@ -14,18 +14,10 @@ import gradio as gr
 
 from portal.room import room_header_html
 
-# How each kind of box is named in the legend.
-KINDS = {
-    "agent": "Agent",
-    "assistant": "AI assistant",
-    "code": "Python code",
-    "aws": "AWS service",
-}
-
 
 @dataclass(frozen=True)
 class Step:
-    """One box inside the server, and the AWS service it calls, if any.
+    """One box inside the server, and the outside service it calls, if any.
 
     An agent is the part that has a job. The model or search it calls is a
     service, so the two are always drawn as separate boxes.
@@ -58,6 +50,12 @@ class Blueprint:
     sheet: str
     date: str
     team: str = "Agent team"  # Label on the frame around several agents.
+    # The defaults fit a room in Wayhall. A separate app names its own parts.
+    server: str = "Wayhall server"
+    services: str = "AWS AI services"
+    services_note: str = "Access by a limited AWS key"
+    code_label: str = "Python code"  # In the legend.
+    service_label: str = "AWS service"  # In the legend.
 
 
 def _box(name: str, note: str, classes: str, row: int) -> str:
@@ -69,7 +67,7 @@ def _box(name: str, note: str, classes: str, row: int) -> str:
 
 
 def _map(plan: Blueprint) -> str:
-    """The architecture map: visitor, server and AWS services.
+    """The architecture map: visitor, server and the services it calls.
 
     It is HTML, not a picture, so the text stays readable on a phone. ``--row``
     lines a service up with its step on a wide screen; phones ignore it.
@@ -120,9 +118,15 @@ def _map(plan: Blueprint) -> str:
     panel_rows = f"--row: {title_row} / {last_row + 1}"
     wide = " wh-map-wide" if any(step.together for step in plan.steps) else ""
     used = {step.kind for step in plan.steps} | {"aws"}
+    kinds = {
+        "agent": "Agent",
+        "assistant": "AI assistant",
+        "code": plan.code_label,
+        "aws": plan.service_label,
+    }
     legend = "".join(
-        f'<li><i class="wh-plan-{kind}"></i>{label}</li>'
-        for kind, label in KINDS.items()
+        f'<li><i class="wh-plan-{kind}"></i>{escape(label)}</li>'
+        for kind, label in kinds.items()
         if kind in used
     )
     return (
@@ -130,10 +134,10 @@ def _map(plan: Blueprint) -> str:
         f'<div class="wh-map-panel" style="{panel_rows}"></div>'
         f'<div class="wh-map-panel wh-map-aws" style="{panel_rows}"></div>{team_panel}'
         '<div class="wh-map-server">'
-        '<p class="wh-map-title wh-map-next">Wayhall server'
+        f'<p class="wh-map-title wh-map-next">{escape(plan.server)}'
         "<span>Docker on a shared AWS server</span></p>"
-        '<p class="wh-map-title wh-map-aws">AWS AI services'
-        f"<span>Access by a limited AWS key</span></p>{inside}</div>"
+        f'<p class="wh-map-title wh-map-aws">{escape(plan.services)}'
+        f"<span>{escape(plan.services_note)}</span></p>{inside}</div>"
         f'<div class="wh-map-return" style="--row: 1 / {last_row + 1}">'
         f"{_box(plan.result, plan.result_note, 'wh-map-person', 1)}</div></div>"
         f'<p class="wh-plan-measure"><span>{escape(plan.note)}</span></p>'

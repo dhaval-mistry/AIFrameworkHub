@@ -2,7 +2,8 @@
 
 The portal holds no project logic. An open room names the Python package that
 provides ``build_page(hall_url)`` and ``CSS``; the portal imports it lazily.
-A door to an app that runs somewhere else has only a ``url``.
+A door to an app that runs somewhere else has a ``url`` and no room. It may still
+have a "How it works" page here.
 """
 
 from dataclasses import dataclass
@@ -28,14 +29,18 @@ class Room:
     icon: str
     status: Literal["open", "coming_soon"]
     route: str | None = None  # Address of the room, for open rooms only.
-    package: str | None = None  # Package exporting build_page and CSS.
+    # Exports build_page and CSS. For an outside app, only BLUEPRINT.
+    package: str | None = None
     url: str | None = None  # Web address of an app outside Wayhall.
     has_plan: bool = False  # True when the package also exports BLUEPRINT.
 
     @property
     def plan_url(self) -> str | None:
         """Address of the "How it works" page. Gradio allows no slash inside it."""
-        return f"{self.route}-how-it-works" if self.has_plan and self.route else None
+        if not self.has_plan:
+            return None
+        start = self.route or "/" + self.name.lower().replace(" ", "-")
+        return f"{start}-how-it-works"
 
 
 ROOMS = (
@@ -91,6 +96,8 @@ ROOMS = (
         icon=DUMBBELL_ICON,
         status="open",
         url="https://unshaken.mahantai.com",
+        package="projects.unshaken.how_it_works",
+        has_plan=True,
     ),
 )
 

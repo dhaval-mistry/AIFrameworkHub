@@ -16,7 +16,7 @@ import gradio as gr
 
 from portal.blueprint import BLUEPRINT_CSS, build_blueprint
 from portal.hall import build_hall
-from portal.registry import open_rooms
+from portal.registry import ROOMS, open_rooms
 from portal.room import ROOM_CSS
 from portal.theme import HALL_CSS, build_theme
 
@@ -34,10 +34,13 @@ def build_portal() -> tuple[gr.Blocks, str]:
     for room, package in rooms:
         with app.route(room.name, room.route, show_in_navbar=False):
             package.build_page(hall_url=HALL_URL)
+    # An app outside Wayhall has no room here, but it can have this page.
+    for room in ROOMS:
         if room.plan_url:
+            plan = importlib.import_module(room.package).BLUEPRINT
             title = f"How {room.name} works"
             with app.route(title, room.plan_url, show_in_navbar=False):
-                build_blueprint(package.BLUEPRINT, hall_url=HALL_URL)
+                build_blueprint(plan, hall_url=HALL_URL)
     css = "\n".join(
         [HALL_CSS, ROOM_CSS, BLUEPRINT_CSS, *(package.CSS for _, package in rooms)]
     )
