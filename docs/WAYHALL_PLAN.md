@@ -65,11 +65,13 @@ These went live together, after the owner checked them.
 2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Live** for the three AI projects.
 3. **Live:** a fourth door, [Mahantai Journal](../projects/journal/README.md), with cards that link to Medium and YouTube. New articles are added with a refresh command, not automatically.
 
-4. **Live:** a fifth door, UNShaken. It is another app with its own address, so it opens in a new tab. In `portal/registry.py` such a door has a `url` and no room.
-
-**Next: a "How it works" page for UNShaken.** The page is in Wayhall; the app stays separate. Its facts are in `projects/unshaken/how_it_works.py`. Update that file when UNShaken's design changes.
-
 A project gets its page by exporting `BLUEPRINT` from its `ui` package and setting `has_plan=True` in `portal/registry.py`. A separate app also names its own server and services there.
+
+## UNShaken
+
+**Live:** a fifth door, UNShaken. It is another app with its own address, so it opens in a new tab. In `portal/registry.py` such a door has a `url` and no room.
+
+It also has a "How it works" page. The page is in Wayhall; the app stays separate. Its facts are in `projects/unshaken/how_it_works.py`. Update that file when UNShaken's design changes.
 
 ## Hosting
 
