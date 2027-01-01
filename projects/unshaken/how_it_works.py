@@ -17,8 +17,8 @@ BLUEPRINT = Blueprint(
     pattern="Web app: screens, an API and a database",
     parts_title="What each part is responsible for",
     teamwork=(
-        "GitHub tests every change and builds the app. The owner then updates the "
-        "server with one command."
+        "GitHub tests every change, and builds the app after a merge. The owner then "
+        "updates the server with one command."
     ),
     steps=(
         Step(
@@ -71,7 +71,7 @@ BLUEPRINT = Blueprint(
         ("Caddy", "Serves the screens and passes calls to the API."),
         ("Docker", "Runs each part in its own box on the server."),
         ("OpenTelemetry", "Records logs, metrics and traces for Grafana."),
-        ("GitHub Actions", "Tests and builds every change."),
+        ("GitHub Actions", "Tests every change, and builds the app after a merge."),
     ),
     decisions=(
         (
