@@ -35,6 +35,7 @@ projects/
   digital_twin/ui/      build_page(hall_url)
   query_quest/ui/       build_page(hall_url)
   journal/ui/           build_page(hall_url)
+  unshaken/             only the facts for its "How it works" page
 shared/                 code used by more than one project
 ```
 
@@ -61,12 +62,16 @@ The hallway follows `projects/stock_picker/docs/ui/screens/00_hall.png`, without
 These went live together, after the owner checked them.
 
 1. **Live:** centered hall with the "Long corridor" background. Phones show two doors per row. Larger screens show four big doors in one row, or five smaller ones per row once there is a fifth door.
-2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Live** for all three projects.
+2. **"How it works" pages:** a blueprint-style page per project with one architecture map, opened in a new tab from the hall and the room. **Live** for the three AI projects.
 3. **Live:** a fourth door, [Mahantai Journal](../projects/journal/README.md), with cards that link to Medium and YouTube. New articles are added with a refresh command, not automatically.
 
-**Next: a fifth door, UNShaken.** It is another app with its own address, so it opens in a new tab. In `portal/registry.py` such a door has a `url` and no room. It goes live only after UNShaken's sign-in is open to everyone.
+A project gets its page by exporting `BLUEPRINT` from its `ui` package and setting `has_plan=True` in `portal/registry.py`. A separate app also names its own server and services there.
 
-A project gets its page by exporting `BLUEPRINT` from its `ui` package and setting `has_plan=True` in `portal/registry.py`.
+## UNShaken
+
+**Live:** a fifth door, UNShaken. It is another app with its own address, so it opens in a new tab. In `portal/registry.py` such a door has a `url` and no room.
+
+It also has a "How it works" page. The page is in Wayhall; the app stays separate. Its facts are in `projects/unshaken/how_it_works.py`. Update that file when UNShaken's design changes.
 
 ## Hosting
 
