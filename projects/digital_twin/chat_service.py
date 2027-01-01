@@ -66,7 +66,8 @@ def _answer(message: str, history: list) -> str:
     request = {
         "model": os.getenv("DIGITAL_TWIN_CHAT_MODEL") or DEFAULT_MODEL,
         "messages": messages,
-        "temperature": 0.2,  # Low: stay close to the references.
+        # Low: stay close to the references. Some other models refuse this setting.
+        "temperature": 0.2,
     }
     if tools := available_tools():
         request["tools"] = tools
@@ -78,11 +79,11 @@ def _answer(message: str, history: list) -> str:
             return "The answer service returned no response. Please try again."
         reply = response.choices[0].message
         if not reply.tool_calls:
-            if not reply.content:
-                return "I do not have enough verified information to answer that."
             # The model likes a special dash (U+2011) that breaks links, and
             # source marks such as 【1†source】 that mean nothing to a visitor.
-            text = re.sub(r"\s?【[^】]{0,80}】", "", reply.content)
+            text = re.sub(r"[ \t]?【[^】]{0,80}】", "", reply.content or "")
+            if not text.strip():
+                return "I do not have enough verified information to answer that."
             return hide_repo_links(text.replace("\u2011", "-"))
         if round_number < MAX_TOOL_ROUNDS:
             messages.append(reply.model_dump(exclude_none=True))

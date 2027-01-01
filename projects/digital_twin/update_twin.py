@@ -204,6 +204,14 @@ def main() -> None:
         print("Not published. The new files stay on this computer.")
 
 
+def sign_in_hint():
+    profile = os.getenv("AWS_PROFILE") or "default"
+    return (
+        "If AWS refused, sign in with this command and start again:\n"
+        f"  aws login --profile {profile}"
+    )
+
+
 if __name__ == "__main__":
     try:
         main()
@@ -211,7 +219,5 @@ if __name__ == "__main__":
         # EmbeddingError and IndexError are RuntimeErrors with a readable text.
         print(f"\nStopped: {error}")
         if not isinstance(error, Stop):
-            profile = os.getenv("AWS_PROFILE", "default")
-            print("If AWS refused, sign in with this command and start again:")
-            print(f"  aws login --profile {profile}")
+            print(sign_in_hint())
         raise SystemExit(1) from None

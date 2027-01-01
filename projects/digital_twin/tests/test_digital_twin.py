@@ -79,6 +79,7 @@ def test_answer_comes_from_the_model(model):
     model.replies.append(reply("I build AI apps."))
     assert chat_service.chat("What do you do?", []) == "I build AI apps."
     assert "tools" not in model.sent[0]  # Email is not set up, so no tools.
+    assert model.sent[0]["temperature"] == 0.2
 
 
 def test_source_marks_are_removed(model):
@@ -86,6 +87,24 @@ def test_source_marks_are_removed(model):
         reply("I use Grafana【1†source】 and Loki 【local | skills】.")
     )
     assert chat_service.chat("Tools?", []) == "I use Grafana and Loki."
+
+
+def test_source_marks_keep_the_lines_apart(model):
+    model.replies.append(reply("- Grafana\n【1†source】- Loki"))
+    assert chat_service.chat("Tools?", []) == "- Grafana\n- Loki"
+
+
+@pytest.mark.parametrize("content", [None, "", "【1†source】"])
+def test_answer_without_text_says_so(model, content):
+    model.replies.append(reply(content))
+    assert "enough verified information" in chat_service.chat("Tools?", [])
+
+
+def test_sign_in_hint_names_the_profile(monkeypatch):
+    monkeypatch.setenv("AWS_PROFILE", "my-profile")
+    assert "aws login --profile my-profile" in update_twin.sign_in_hint()
+    monkeypatch.delenv("AWS_PROFILE")
+    assert "aws login --profile default" in update_twin.sign_in_hint()
 
 
 def test_profile_link_needs_no_model_call(model):
