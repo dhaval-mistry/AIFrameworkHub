@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import base64
 import html
 import json
 import os
 import re
 import xml.etree.ElementTree as ET
+from fnmatch import fnmatchcase
 from html.parser import HTMLParser
+from urllib.parse import quote
 
 import requests
 
@@ -132,19 +133,102 @@ def _github_get(path: str, raw: bool = False):
     return response.json()
 
 
-# Collect public repository metadata and README text as project evidence.
-def fetch_github(username: str, max_repos: int = 12) -> list[dict]:
+# Read one file of a public repository. No token is sent, so a private file can
+# never be read here, and it does not count towards GitHub's API limit.
+def _github_file(full_name: str, branch: str, path: str) -> str:
+    response = requests.get(
+        f"https://raw.githubusercontent.com/{full_name}/{quote(branch)}/{quote(path)}",
+        headers={"User-Agent": AGENT},
+        timeout=TIMEOUT,
+    )
+    response.raise_for_status()
+    return response.content.decode("utf-8", errors="replace")
+
+
+# Keep Markdown files that describe the work. Hidden folders hold tool settings,
+# and ``skip`` lists more patterns, such as "*/AGENTS.md" (see sources.json).
+def useful_markdown(path: str, skip: list[str]) -> bool:
+    name = "/" + path.lower()
+    return (
+        name.endswith(".md")
+        and "/." not in name
+        and not any(fnmatchcase(name, pattern.lower()) for pattern in skip)
+    )
+
+
+# A code fence, also inside a quote or a list.
+_FENCE = re.compile(r"^(?:[>\s]|[-*+]\s|\d+[.)]\s)*(`{3,}|~{3,})\s*([^`]*)$")
+
+
+# Diagrams and file maps explain the work. Long text blocks are program output.
+def _is_diagram(language: str, block: list[str]) -> bool:
+    language = language.lower()
+    return language.startswith("mermaid") or (
+        language in ("text", "txt") and len("\n".join(block)) <= 1000
+    )
+
+
+# Commands and code samples say little about the work, so leave them out.
+# A fence that is never closed is not trusted, and its text stays.
+def without_code(text: str) -> str:
+    kept, block, fence, language = [], [], "", ""
+    for line in text.splitlines():
+        mark = _FENCE.match(line)
+        if not fence:
+            if mark:
+                fence, language, block = mark[1], mark[2].strip(), []
+            else:
+                kept.append(line)
+        elif mark and mark[1].startswith(fence) and not mark[2].strip():
+            if _is_diagram(language, block):
+                kept += block
+            fence = ""
+        else:
+            block.append(line)
+    return "\n".join(kept + block if fence else kept)
+
+
+# Collect every useful Markdown file of the public repositories, one document per
+# file. The main README also carries the repository's description and topics.
+def fetch_github(
+    username: str, max_repos: int = 12, skip: list[str] | None = None
+) -> list[dict]:
     if not username:
         return []
     repos = _github_get(f"/users/{username}/repos?per_page=100&sort=updated") or []
     if not isinstance(repos, list):
         raise TypeError("Unexpected GitHub API response")
-    docs = []
+    docs, used = [], 0
     for repo in repos:
         if repo.get("fork") or repo.get("private") or repo.get("archived"):
             continue
         full_name = repo.get("full_name", "")
         if not full_name.startswith(username + "/"):
+            continue
+        branch = repo.get("default_branch") or "main"
+        # A failed request (often GitHub's 60-per-hour limit) must stop here. The
+        # caller then keeps the last complete copy instead of saving a partial one.
+        try:
+            tree = _github_get(
+                f"/repos/{full_name}/git/trees/{quote(branch, safe='')}?recursive=1"
+            )
+        except requests.HTTPError as error:
+            if error.response is None or error.response.status_code != 409:
+                raise
+            tree = {"tree": []}  # GitHub's answer for an empty repository.
+        if not tree or tree.get("truncated"):
+            raise ValueError(f"GitHub did not list every file of {full_name}")
+        paths = [
+            item["path"]
+            for item in tree["tree"]
+            if item["type"] == "blob" and useful_markdown(item["path"], skip or [])
+        ]
+        texts = {
+            path: without_code(_github_file(full_name, branch, path)) for path in paths
+        }
+        readme = next((path for path in paths if path.lower() == "readme.md"), None)
+        if not texts and not repo.get("description"):
+            print(f"[github] Nothing to read in {full_name}")
             continue
         parts = [
             f"Project: {repo.get('name', '')}",
@@ -152,23 +236,15 @@ def fetch_github(username: str, max_repos: int = 12) -> list[dict]:
             f"Main language: {repo.get('language') or 'Not specified'}",
             f"Topics: {', '.join(repo.get('topics') or [])}",
         ]
-        # A failed request (often GitHub's 60-per-hour limit) must stop here. The
-        # caller then keeps the last complete copy instead of saving a partial one.
-        readme = _github_get(f"/repos/{full_name}/readme")
-        if readme and readme.get("content") and readme.get("encoding") == "base64":
-            raw = base64.b64decode(readme["content"]).decode("utf-8", errors="replace")
-            parts.append("README:\n" + raw[:35000])
-        if len(parts) == 4 and not repo.get("description"):
-            continue  # No README and no description: nothing to learn from.
-        docs.append(
-            document(
-                "github",
-                f"GitHub: {full_name}",
-                "\n".join(parts),
-                repo.get("html_url", ""),
-            )
-        )
-        if len(docs) >= max_repos:
+        if readme:
+            parts.append("README:\n" + texts.pop(readme))
+        url = repo.get("html_url", "")
+        docs.append(document("github", f"GitHub: {full_name}", "\n".join(parts), url))
+        for path, text in texts.items():
+            link = f"{url}/blob/{quote(branch)}/{quote(path)}"
+            docs.append(document("github", f"GitHub: {full_name} {path}", text, link))
+        used += 1
+        if used >= max_repos:
             break
     return docs
 

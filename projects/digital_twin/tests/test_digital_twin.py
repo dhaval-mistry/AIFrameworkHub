@@ -2,6 +2,9 @@
 
 import json
 import os
+import shutil
+import subprocess
+from datetime import datetime
 from types import SimpleNamespace
 
 # Set before Gradio is imported, so it sends no usage data.
@@ -14,7 +17,8 @@ import requests
 from botocore.exceptions import BotoCoreError
 
 from portal.room import ROOM_CSS
-from projects.digital_twin import chat_service, refresh_knowledge, tools
+from projects.digital_twin import chat_service, refresh_knowledge, tools, update_twin
+from projects.digital_twin.evaluate_retrieval import expected_source
 from projects.digital_twin.rag import chat as rag_chat
 from projects.digital_twin.rag import sources
 from projects.digital_twin.rag.embeddings import EmbeddingConfig
@@ -75,11 +79,85 @@ def test_answer_comes_from_the_model(model):
     model.replies.append(reply("I build AI apps."))
     assert chat_service.chat("What do you do?", []) == "I build AI apps."
     assert "tools" not in model.sent[0]  # Email is not set up, so no tools.
+    assert model.sent[0]["temperature"] == 0.2
+
+
+def test_source_marks_are_removed(model):
+    model.replies.append(
+        reply("I use Grafana【1†source】 and Loki 【local | skills】.")
+    )
+    assert chat_service.chat("Tools?", []) == "I use Grafana and Loki."
+
+
+def test_source_marks_keep_the_lines_apart(model):
+    model.replies.append(reply("- Grafana\n【1†source】- Loki"))
+    assert chat_service.chat("Tools?", []) == "- Grafana\n- Loki"
+
+
+@pytest.mark.parametrize("content", [None, "", "【1†source】"])
+def test_answer_without_text_says_so(model, content):
+    model.replies.append(reply(content))
+    assert "enough verified information" in chat_service.chat("Tools?", [])
+
+
+def test_sign_in_hint_names_the_profile(monkeypatch):
+    monkeypatch.setenv("AWS_PROFILE", "my-profile")
+    assert "aws login --profile my-profile" in update_twin.sign_in_hint()
+    monkeypatch.delenv("AWS_PROFILE")
+    assert "aws login --profile default" in update_twin.sign_in_hint()
 
 
 def test_profile_link_needs_no_model_call(model):
     assert "linkedin.com" in chat_service.chat("What is your LinkedIn link?", [])
     assert model.sent == []
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://github.com/dhaval-mistry/QueryQuest",
+        "https://github.com/dhaval-mistry/QueryQuest/blob/main/docs/My%20Design.md#top",
+        "http://www.github.com/Dhaval-Mistry/QueryQuest/",
+        "github.com/dhaval-mistry/QueryQuest",
+        "https://raw.githubusercontent.com/dhaval-mistry/QueryQuest/main/README.md",
+        "git@github.com:dhaval-mistry/QueryQuest.git",
+        "ssh://git@github.com/dhaval-mistry/QueryQuest.git",
+        "https://api.github.com/repos/dhaval-mistry/QueryQuest",
+        "https://codeload.github.com/dhaval-mistry/QueryQuest/zip/main",
+        "https://github.dev/dhaval-mistry/QueryQuest",
+        "https://github.com:443//dhaval-mistry/QueryQuest",
+        "//github.com/dhaval-mistry/QueryQuest",
+    ],
+)
+def test_a_repo_link_becomes_the_profile_link(model, link):
+    model.replies.append(reply(f"See [the code]({link}). Or {link}."))
+    profile = "https://github.com/dhaval-mistry"
+    answer = chat_service.chat("Tell me about QueryQuest", [])
+    assert answer == f"See [the code]({profile}). Or {profile}."
+
+
+def test_other_links_stay():
+    text = (
+        "https://github.com/dhaval-mistry, https://github.com/dhaval-mistry/ and "
+        "https://unshaken.mahantai.com and https://github.com/gradio-app/gradio "
+        "and https://notgithub.com/dhaval-mistry/x"
+    )
+    assert rag_chat.hide_repo_links(text) == text
+
+
+def test_a_repo_link_in_italics_is_hidden():
+    text = rag_chat.hide_repo_links(
+        "_https://github.com/dhaval-mistry/X_ -https://github.com/dhaval-mistry/X"
+    )
+    assert "/X" not in text
+
+
+def test_the_model_never_sees_a_repo_link():
+    link = "https://github.com/dhaval-mistry/QueryQuest"
+    hit = {"source": "github", "title": "QueryQuest", "url": link, "text": f"At {link}"}
+    library = SimpleNamespace(search=lambda question: [hit])
+    messages, _ = rag_chat.prompt_messages("rules", [], "QueryQuest?", library)
+    assert link not in str(messages)
 
 
 def test_contact_request_emails_only_the_owner(model, monkeypatch):
@@ -177,15 +255,174 @@ def test_partial_github_fetch_keeps_the_last_complete_copy(tmp_path, monkeypatch
     cache.write_text(json.dumps(saved), "utf-8")
 
     def get(path):
-        if path.endswith("/readme"):
+        if "/git/trees/" in path:
             raise requests.HTTPError("403 rate limit exceeded")
-        return [{"name": "a", "full_name": "me/a", "description": "A repo"}]
+        return [{"name": "a", "full_name": "me/a", "description": "A repo", "size": 1}]
 
     monkeypatch.setattr(sources, "_github_get", get)
     monkeypatch.setattr(refresh_knowledge, "KNOWLEDGE_DIR", tmp_path)
     docs = refresh_knowledge.collect({"github_username": "me"})
     assert saved["github"][0] in docs
     assert json.loads(cache.read_text("utf-8"))["github"] == saved["github"]
+
+
+def test_every_useful_markdown_file_is_read(monkeypatch):
+    def repo(name, **more):
+        url = f"https://github.com/me/{name}"
+        return {
+            "name": name,
+            "full_name": f"me/{name}",
+            "html_url": url,
+            "size": 1,
+            "default_branch": "main",
+            **more,
+        }
+
+    files = [
+        "README.md",
+        "docs/My Design.md",
+        "AGENTS.md",
+        ".claude/agents/x.md",
+        "docs/big-plan.md",
+        "app.py",
+    ]
+    repos = [
+        repo("a", description="An app", size=0),  # GitHub rounds a tiny repo to 0.
+        repo("empty", size=0, description="Empty"),
+        repo("secret", private=True),
+        repo("copy", fork=True),
+        repo("old", archived=True),
+        repo("a", full_name="someone-else/a"),
+    ]
+    listed, read = [], []
+
+    def get(path):
+        if path.startswith("/users/"):
+            return repos
+        listed.append(path)
+        if "/me/empty/" in path:
+            raise requests.HTTPError(response=SimpleNamespace(status_code=409))
+        return {"tree": [{"type": "blob", "path": file} for file in files]}
+
+    def get_file(full_name, branch, path):
+        read.append((full_name, path))
+        return f"About {path}\n```powershell\nrun this\n```\n```mermaid\nA[Phone] --> B\n```\nmiddle\n```\nrun that\n```\nend"
+
+    monkeypatch.setattr(sources, "_github_get", get)
+    monkeypatch.setattr(sources, "_github_file", get_file)
+    readme, design, empty = sources.fetch_github("me", skip=["*/agents.md", "*plan.md"])
+    assert listed == [
+        "/repos/me/a/git/trees/main?recursive=1",
+        "/repos/me/empty/git/trees/main?recursive=1",
+    ]
+    assert "Description: Empty" in empty["text"]
+    assert read == [("me/a", "README.md"), ("me/a", "docs/My Design.md")]
+    assert readme["title"] == "GitHub: me/a"
+    assert (
+        "Description: An app" in readme["text"] and "About README.md" in readme["text"]
+    )
+    assert design["title"] == "GitHub: me/a docs/My Design.md"
+    assert design["url"] == "https://github.com/me/a/blob/main/docs/My%20Design.md"
+    assert "Phone" in design["text"] and design["text"].endswith("end")
+    assert "middle" in design["text"]
+    assert "run th" not in readme["text"] + design["text"]
+
+
+@pytest.mark.parametrize(
+    "text, kept, gone",
+    [
+        ("a\n```bash\nrun\n```\nb", ["a", "b"], ["run"]),
+        ("a\r\n```bash\r\nrun\r\n```\r\nb", ["a", "b"], ["run"]),
+        (
+            "```Mermaid\nPhone --> API\n```\nmid\n```\nrun\n```\nb",
+            ["Phone", "mid", "b"],
+            ["run"],
+        ),
+        ("```text\nMessage -> Safety -> Redis\n```\nb", ["Safety", "b"], []),
+        ("```text\n" + "log -> line\n" * 200 + "```\nb", ["b"], ["log"]),
+        ("> ```bash\n> run\n> ```\n> b", ["b"], ["run"]),
+        ("- ```bash\n  run\n  ```\n- b", ["b"], ["run"]),
+        ("````md\n```\nrun\n```\n````\nb", ["b"], ["run"]),
+        ("a\n```bash\nrun\n\nThe rest of the text", ["a", "The rest"], []),
+    ],
+)
+def test_code_goes_and_text_and_diagrams_stay(text, kept, gone):
+    result = sources.without_code(text)
+    assert all(words in result for words in kept)
+    assert not any(words in result for words in gone)
+
+
+def test_the_real_skip_list():
+    config = json.loads(sources.MANUAL_DIR.with_name("sources.json").read_text("utf-8"))
+
+    def reads(path):
+        return sources.useful_markdown(path, config["github_skip"])
+
+    for path in ("README.md", "docs/ARCHITECTURE.md", "projects/query_quest/README.md"):
+        assert reads(path), path
+    for path in (
+        "AGENTS.md",
+        "projects/x/CLAUDE.md",
+        "TASK_STATE.md",
+        ".github/README.md",
+        "deploy/README.md",
+        "agents/roles/tester.md",
+        "docs/WAYHALL_PLAN.md",
+        "knowledge/manual/skills.md",
+        "app.py",
+    ):
+        assert not reads(path), path
+
+
+def test_a_failed_file_stops_the_collection(monkeypatch):
+    def get(path):
+        if path.startswith("/users/"):
+            return [{"name": "a", "full_name": "me/a", "default_branch": "feature/x"}]
+        assert "/trees/feature%2Fx?" in path
+        return {
+            "tree": [{"type": "blob", "path": name} for name in ("README.md", "b.md")]
+        }
+
+    def get_file(full_name, branch, path):
+        if path == "b.md":
+            raise requests.ConnectionError
+        return "text"
+
+    monkeypatch.setattr(sources, "_github_get", get)
+    monkeypatch.setattr(sources, "_github_file", get_file)
+    with pytest.raises(requests.ConnectionError):
+        sources.fetch_github("me")
+
+
+def test_a_file_in_an_expected_repo_counts_as_found():
+    assert expected_source("GitHub: me/a docs/x.md", "GitHub: me/a")
+    assert not expected_source("GitHub: me/ab", "GitHub: me/a")
+    assert not expected_source("projects old", "projects")
+
+
+def test_an_incomplete_file_list_is_not_used(monkeypatch):
+    repos = [{"name": "a", "full_name": "me/a", "size": 1}]
+    monkeypatch.setattr(
+        sources,
+        "_github_get",
+        lambda path: repos if "/users/" in path else {"tree": [], "truncated": True},
+    )
+    with pytest.raises(ValueError, match="every file"):
+        sources.fetch_github("me")
+
+
+def test_github_files_are_read_without_the_token(monkeypatch):
+    seen = {}
+    monkeypatch.setenv("GITHUB_TOKEN", "not-a-real-token")
+
+    def get(url, headers, timeout):
+        seen.update(url=url, headers=headers)
+        return SimpleNamespace(content="é".encode(), raise_for_status=lambda: None)
+
+    monkeypatch.setattr(sources.requests, "get", get)
+    assert sources._github_file("me/a", "main", "docs/My Design.md") == "é"
+    assert seen["url"].endswith("/me/a/main/docs/My%20Design.md")
+    assert set(seen["headers"]) == {"User-Agent"}
 
 
 def test_room_chat_locks_then_unlocks_inputs():
@@ -234,3 +471,182 @@ def test_rebuilt_index_loads_without_a_restart(tmp_path, monkeypatch):
     os.utime(file, ns=(2_000_000_000, 2_000_000_000))
     assert rag_chat.index() == 2
     rag_chat._load_index.cache_clear()
+
+
+@pytest.fixture
+def job(monkeypatch, tmp_path):
+    """The update job in a real, temporary Git repository with its own remote.
+
+    Only GitHub's own program, AWS and the internet are fake.
+    """
+    if not shutil.which("git"):
+        pytest.skip("Git is not installed here")
+    remote, work, cache = (tmp_path / name for name in ("remote", "work", "cache"))
+    knowledge = work / update_twin.KNOWLEDGE
+    state = SimpleNamespace(answers=[], built=[], gh_fails=False, waiting="", failed=[])
+    state.docs = [{"title": "projects", "source": "local", "text": "I build apps."}]
+    state.work, state.knowledge = work, knowledge
+
+    def git(*command, cwd=work):
+        done = subprocess.run(
+            ["git", *command], cwd=cwd, check=True, capture_output=True, text=True
+        )
+        return done.stdout.strip()
+
+    state.git = git
+    (knowledge / "index").mkdir(parents=True)
+    (knowledge / "manual").mkdir()
+    (knowledge / "index" / "chunks.json").write_text("[]")
+    (knowledge / "manual" / "notes.md").write_text("old")
+    (work / "app.py").write_text("app")
+    (work / ".gitignore").write_text("source_preview.json\n")
+    git("init", "-q", "--bare", "-b", "main", str(remote), cwd=tmp_path)
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "test")
+    git("config", "user.email", "test@example.com")
+    git("config", "commit.gpgsign", "false")
+    git("remote", "add", "origin", str(remote))
+    git("add", "-A")
+    git("commit", "-qm", "start")
+    git("push", "-q", "-u", "origin", "main")
+    real_run = update_twin.run
+
+    def run(*command):
+        if command[0] != "gh":
+            return real_run(*command)
+        if command[1:3] == ("pr", "create") and state.gh_fails:
+            raise update_twin.Stop("GitHub refused")
+        return state.waiting if command[1:3] == ("pr", "list") else "link"
+
+    def collect(config, failed):
+        failed += state.failed
+        return state.docs
+
+    def build(docs, directory, embedder):
+        state.built.append(True)
+        chunks = json.dumps(update_twin.make_chunks(docs))
+        (knowledge / "index" / "chunks.json").write_text(chunks)
+
+    state.published = lambda: git("ls-remote", "--heads", "origin", "knowledge/*")
+    monkeypatch.chdir(work)
+    monkeypatch.setattr(update_twin, "run", run)
+    monkeypatch.setattr(update_twin, "collect", collect)
+    monkeypatch.setattr(update_twin, "KNOWLEDGE_DIR", knowledge)
+    monkeypatch.setattr(update_twin, "CACHE_DIR", cache)
+    monkeypatch.setattr(update_twin, "BedrockEmbedder", FakeEmbedder)
+    monkeypatch.setattr(update_twin, "build_index", build)
+    monkeypatch.setattr(update_twin, "evaluate", len)
+    monkeypatch.setattr("builtins.input", lambda question: state.answers.pop(0))
+    return state
+
+
+def test_update_publishes_only_the_knowledge(job, capsys):
+    (job.knowledge / "manual" / "notes.md").write_text("new")
+    job.answers = ["yes", "yes"]
+    update_twin.main()
+    branch = job.published().split("refs/heads/")[1]
+    files = job.git("diff", "--name-only", f"main..{branch}").splitlines()
+    assert [name.rsplit("/", 1)[1] for name in files] == ["chunks.json", "notes.md"]
+    assert job.git("branch", "--show-current") == "main"
+    output = capsys.readouterr().out
+    assert "less than $0.01" in output and "manual/notes.md" in output
+
+
+@pytest.mark.parametrize("answers, built", [(["no"], False), (["yes", "no"], True)])
+def test_a_no_stops_the_update(job, answers, built):
+    job.answers = answers
+    update_twin.main()
+    assert bool(job.built) == built and not job.published()
+
+
+def test_nothing_new_costs_nothing(job, capsys):
+    chunks = json.dumps(update_twin.make_chunks(job.docs))
+    (job.knowledge / "index" / "chunks.json").write_text(chunks)
+    job.git("commit", "-qam", "same")
+    job.git("push", "-q")
+    update_twin.main()
+    assert "up to date" in capsys.readouterr().out
+    job.failed = ["github"]
+    update_twin.main()
+    output = capsys.readouterr().out
+    assert "Could not read now: github" in output and "up to date" not in output
+    assert not job.built
+
+
+def test_a_key_in_the_text_stops_the_update(job):
+    job.docs[0]["text"] = "Use AKIA" + "A" * 16
+    with pytest.raises(update_twin.Stop, match="projects"):
+        update_twin.main()
+    assert not job.built
+
+
+@pytest.mark.parametrize("name", ["app.py", "salary.xlsx", "moved.md"])
+def test_other_changed_files_stop_the_update(job, name):
+    if name == "app.py":
+        (job.work / name).write_text("changed")
+    elif name == "salary.xlsx":
+        (job.knowledge / name).write_text("private")
+    else:
+        job.git("mv", "app.py", f"{update_twin.KNOWLEDGE}/manual/{name}")
+    with pytest.raises(update_twin.Stop, match="do not belong"):
+        update_twin.main()
+
+
+def test_unpushed_work_is_never_published(job):
+    (job.work / "local.txt").write_text("not finished")
+    job.git("add", "-A")
+    job.git("commit", "-qm", "local work")
+    with pytest.raises(update_twin.Stop, match="not on GitHub yet"):
+        update_twin.main()
+    assert not job.published()
+
+
+def test_an_open_update_must_be_finished_first(job):
+    job.waiting = "https://example.com/pull/1"
+    with pytest.raises(update_twin.Stop, match="already waiting"):
+        update_twin.main()
+
+
+def test_another_branch_never_publishes(job):
+    job.git("switch", "-qc", "feature/x")
+    job.answers = ["yes"]
+    update_twin.main()
+    assert job.built and not job.published()
+
+
+class LaterTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2030, 1, 1)
+
+
+def test_a_failed_publish_can_be_run_again(job, monkeypatch):
+    notes = job.knowledge / "manual" / "notes.md"
+    notes.write_text("edited")
+    job.answers, job.gh_fails = ["yes", "yes"], True
+    with pytest.raises(update_twin.Stop, match="safe on the branch knowledge/"):
+        update_twin.main()
+    assert job.git("branch", "--show-current") == "main"
+    # The next run offers the same update again.
+    job.answers, job.gh_fails = ["yes", "yes"], False
+    assert notes.read_text() == "edited"
+    monkeypatch.setattr(update_twin, "datetime", LaterTime)
+    update_twin.main()
+    second = job.published().split("refs/heads/")[-1]
+    assert job.git("show", f"{second}:{update_twin.KNOWLEDGE}/manual/notes.md") == (
+        "edited"
+    )
+
+
+def test_a_renamed_note_is_published(job):
+    folder = f"{update_twin.KNOWLEDGE}/manual"
+    job.git("mv", f"{folder}/notes.md", f"{folder}/new.md")
+    job.answers = ["yes", "yes"]
+    update_twin.main()
+    branch = job.published().split("refs/heads/")[1]
+    assert job.git("ls-tree", "--name-only", f"{branch}:{folder}") == "new.md"
+
+
+def test_a_missing_program_is_named():
+    with pytest.raises(update_twin.Stop, match="no-such-program"):
+        update_twin.run("no-such-program")

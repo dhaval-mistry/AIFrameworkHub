@@ -2,3 +2,5 @@
 Dockerfile text eol=lf
 deploy/server/** text eol=lf
 deploy/shared/** text eol=lf
+# Windows reads these files.
+*.bat text eol=crlf

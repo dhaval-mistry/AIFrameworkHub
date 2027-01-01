@@ -38,10 +38,10 @@ Each question makes small paid AWS calls.
 | Answer only from evidence | [rag/chat.py](rag/chat.py) |
 | Let a model use a tool | [tools.py](tools.py) |
 
-## Status (2026-12-23)
+## Status (2026-12-31)
 
 - **Offline-tested:** chat flow, search, email tool and page.
-- **Run live:** the index rebuild (315 passages). The 8 search checks ran on an earlier index, before the master resume was added.
-- **Checked live by the owner:** the chat replies in Wayhall, and the certifications answer uses the newest index. Other answers have not been checked one by one.
+- **Run live:** the index rebuild (539 passages). All 9 search checks pass on it.
+- **Checked live by the owner:** the chat replies in Wayhall, with an earlier index. The small chat model can still add a detail that is not in the notes.
 - **Not run live yet:** email.
 - See [Knowledge](docs/KNOWLEDGE.md) to refresh the index.
